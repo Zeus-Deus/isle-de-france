@@ -1,0 +1,181 @@
+"""Rebuild the portable source library, or re-author this generated map via Epic UE 5.9 MCP.
+Normal play needs neither Python nor the cache. Use an isolated copy before re-authoring.
+"""
+from pathlib import Path
+import argparse,sys,os,json,subprocess
+BASE=Path(__file__).resolve().parent
+PROJECT=BASE.parent
+
+
+def run(script,*args):
+    cmd=[sys.executable,'-B',str(BASE/(script+'.py')),*(str(s) for s in args)]
+    print('+',script,*(str(s) for s in args),flush=True)
+    # Desktop tools can launch us with the host application's site packages
+    # on PYTHONPATH. A child importing its Pillow from another Python ABI
+    # cannot load the corresponding binary extension, even in a local venv.
+    child_env=dict(os.environ,PYTHONNOUSERSITE='1')
+    child_env.pop('PYTHONPATH',None)
+    subprocess.run(cmd,check=True,cwd=PROJECT,env=child_env)
+
+
+def prepare(root):
+    root.mkdir(exist_ok=True,parents=True)
+    compiled=root/'compiled';compiled.mkdir(exist_ok=True)
+    run('coast/acquire',root/'source');run('tests/check_scans',root/'source')
+    for key in ('massif','wrack','filao','stride'):
+        out=root/key/'out';out.mkdir(exist_ok=True,parents=True)
+        run(key+'/generate','--out',out,*(['--native'] if key=='filao' else []))
+    run('massif/branchlets',root/'massif')
+    for key in ('optics','scrub','coconut','ensemble'): run('coast/'+key,root)
+    for key in ('geology','contact','tracks','shirt','sole','windrow','litter','field','deposition','datum','comber','flume','backtrace','wetlace','wetrim','wet_toe','lodgement','tidegrid','capillary','rafts','crumble','library'):run('coast/'+key,compiled)
+    run('coast/foley',root/'refs')
+
+
+def validate(root):
+    for name in ('mesh','shore','grains','worn','field_audio'): run('tests/check_'+name)
+    for name in ('scans','scrub'): run('tests/check_'+name,root/'source')
+    for name in ('manifest','field','tracks','ecology','wash','sprays','topology','palms','limbs','silhouette','sole','surf','yoke','mat','embedded'):
+        run('tests/check_'+name,root/'compiled')
+    run('tests/check_ensemble',root)
+    run('tests/check_underpin',root)
+    run('tests/check_rockfoot',root/'compiled')
+    run('tests/check_promontory',root/'compiled')
+    run('tests/check_branches',root/'compiled')
+    run('tests/check_scarp',root/'massif'/'out')
+    run('tests/check_swell',root/'compiled')
+    run('tests/check_faces',root/'massif'/'out')
+    run('tests/check_rock_join',root/'massif'/'out',root/'compiled')
+    run('tests/check_couloir',root/'compiled')
+    run('tests/check_liane',root/'compiled')
+    run('tests/check_prostrate',root/'compiled')
+    run('tests/check_pioneer',root/'compiled')
+    run('tests/check_thicket',root/'compiled')
+    run('tests/check_wood_apron',root/'compiled')
+    run('tests/check_silhouette_body',root/'compiled')
+    run('tests/check_visible_cuff',root/'compiled')
+    run('tests/check_thumb_web',root/'compiled')
+    run('tests/check_flexure',root/'compiled')
+    run('tests/check_skin_pigment',root/'compiled')
+    run('tests/check_windrow',root/'compiled')
+    run('tests/check_grain_gaps',root/'compiled')
+    run('tests/check_height_grid',root/'compiled')
+    run('tests/check_close_wave',root/'compiled')
+    run('tests/check_wave_join',root/'compiled')
+    run('tests/check_wet_control',root/'compiled')
+    run('tests/check_step_inputs',root/'compiled')
+    run('tests/check_step_optics',root/'compiled')
+    run('tests/check_caustic_transfer',root/'compiled')
+    run('tests/check_cross_chop',root/'compiled')
+    run('tests/check_cross_light',root/'compiled')
+    run('tests/check_depth_flux',root/'compiled')
+    run('tests/check_crossing_folds',root/'compiled')
+    run('tests/check_compression_depth',root/'compiled')
+    run('tests/check_roller_shape',root/'compiled')
+    run('tests/check_shoal_scatter',root/'compiled')
+    run('tests/check_marine_lens',root/'compiled')
+    run('tests/check_step_bath')
+    run('tests/check_carry')
+    run('tests/check_hanging')
+    run('tests/check_wrist_clearance')
+    run('tests/check_peg',root/'compiled')
+    run('tests/check_bark_flow',root/'compiled')
+    run('tests/check_runner',root/'compiled')
+    run('tests/check_colonies',root/'compiled')
+    run('tests/check_fracture',root)
+    run('tests/check_low_wood',root/'compiled')
+    run('tests/check_crown_line',root/'massif'/'out')
+    run('tests/check_flares',root)
+    run('tests/check_native_forest',root)
+    run('tests/check_filiform',root/'compiled')
+    run('tests/check_burial',root/'compiled')
+    run('tests/check_cut_edges',root/'compiled')
+    run('tests/check_scar_end',root/'filao'/'out')
+    run('tests/check_fringe',root/'compiled')
+    run('tests/check_needles',root)
+    run('tests/check_loam',root/'compiled')
+    run('tests/check_needlebeds',root/'compiled')
+    run('tests/check_drift_apron',root/'compiled')
+    run('tests/check_collapse',root/'compiled')
+    run('tests/check_shell_chips',root/'compiled')
+    run('tests/check_saltation',root/'compiled')
+    run('tests/check_worn_toes',root/'compiled')
+    run('tests/check_button',root/'compiled')
+    run('tests/check_datum',root/'compiled')
+    run('tests/check_catches',root/'compiled')
+    run('tests/check_pinna',root/'compiled')
+    run('tests/check_pinna_tip',root/'compiled')
+    run('tests/check_sunbank',root/'compiled')
+    run('tests/check_cloudplate',root/'compiled')
+    run('tests/check_snell',root/'compiled')
+    run('tests/check_bedpath',root/'compiled')
+    run('tests/check_suds',root/'compiled')
+    run('tests/check_sugar',root/'compiled')
+    run('tests/check_crosshatch')
+    run('tests/check_beach_coral',root/'wrack'/'out')
+    run('tests/check_flats',root/'compiled')
+    run('tests/check_bedforms',root/'compiled')
+    run('tests/check_cross_bed',root/'compiled')
+    run('tests/check_shoal_map',root/'compiled')
+    run('tests/check_sandruns',root/'compiled')
+    run('tests/check_deposition',root/'compiled')
+    run('tests/check_shoulder',root/'compiled')
+    run('tests/check_solar_folds',root/'compiled')
+    run('tests/check_saint_venant')
+    run('tests/check_flume')
+    run('tests/check_channel',root/'compiled')
+    for key in ('bubble_flow','foam_sills','lace','oblique','packet','ray_packets','wet_toe','outer_set','wet_rind','lodgement','shelf_gaps','tidal_duty','meniscus_web'):run('tests/check_'+key,root/'compiled')
+    run('tests/check_flow_inputs',root/'compiled')
+    for key in ('swash_memory','stain','washstone','rill','planned','comber','fetch','spectrum'):run('tests/check_'+key,root/'compiled')
+
+
+def editor(a):
+    art=a.cache/'compiled'
+    if not a.port:raise SystemExit('Pass --port for the running official UE MCP server.')
+    if a.stage=='author' and not a.replace_generated_map:
+        raise SystemExit('Refusing to overwrite generated assets and WestShore. Work in a copy and pass --replace-generated-map explicitly.')
+    build=['--stage','all' if a.stage=='author' else 'verify']
+    if a.new_only and a.stage=='author':build+=['--missing']
+    run('editor/author',art,'--root',a.root,'--port',a.port,*build)
+    run('tests/check_packages',art)
+    if a.stage=='verify':
+        run('tests/check_readback',art)
+        run('tests/check_up_to_date',art)
+        run('tests/check_native_payload',art)
+        run('tests/check_native_fibres',art)
+        run('tests/check_sky_map',art)
+        run('tests/check_marine_layer',art)
+        run('tests/check_instance_seating',art)
+        run('tests/check_unpacked',art)
+        run('tests/check_spectral_input',art)
+        run('tests/check_flow_inputs',art,'--reopen')
+        run('tests/check_bubble_flow',art,'--reopen')
+        run('tests/check_wet_rind',art,'--reopen')
+        run('tests/check_sunbank',art,'--reopen')
+        run('tests/check_snell',art,'--reopen')
+        run('tests/check_cross_chop',art,'--reopen')
+        run('tests/check_cross_light',art,'--reopen')
+        run('tests/check_depth_flux',art,'--reopen')
+        run('tests/check_crossing_folds',art,'--reopen')
+        run('tests/check_compression_depth',art,'--reopen')
+        run('tests/check_roller_shape',art,'--reopen')
+        run('tests/check_shoal_scatter',art,'--reopen')
+        run('tests/check_low_wood',art)
+        run('tests/check_flexure',art,'--reopen')
+        run('tests/check_skin_pigment',art,'--reopen')
+        run('tests/check_caustic_transfer',art,'--reopen')
+
+
+def main():
+    parser=argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--cache',type=Path,required=True,help='Dedicated writable art cache root')
+    parser.add_argument('--stage',choices=('prepare','validate','author','verify'),required=True)
+    parser.add_argument('--root',type=Path,default=Path(os.environ.get('UE_ROOT',str(Path.home()/'Downloads/UnrealEngine-5.9.0'))))
+    parser.add_argument('--port',type=int);parser.add_argument('--replace-generated-map',action='store_true');parser.add_argument('--new-only',action='store_true',help='Skip packages already present, still rebuild the generated level')
+    a=parser.parse_args();a.cache=a.cache.expanduser().resolve();a.root=a.root.expanduser().resolve()
+    if a.cache==PROJECT or (PROJECT/'Content') in (a.cache,*a.cache.parents):raise SystemExit('Do not write source caches in the Content tree or project root')
+    for key in ('OMP_NUM_THREADS','OPENBLAS_NUM_THREADS'):os.environ[key]='2'
+    if a.stage=='prepare':prepare(a.cache)
+    if a.stage in ('prepare','validate'):validate(a.cache)
+    else:editor(a)
+
+if __name__=='__main__':main()

@@ -1,0 +1,37 @@
+"""Telemetry admission + frames, optional hardware render trace and original PCM checks."""
+from pathlib import Path
+import sys,json,subprocess,argparse
+ap=argparse.ArgumentParser(description=__doc__);ap.add_argument('path',type=Path);ap.add_argument('--profile',action='store_true');ap.add_argument('--editor',action='store_true');ap.add_argument('--package',action='store_true');a=ap.parse_args()
+p=a.path.absolute();q=Path(__file__).parent
+m=json.loads((p/'take.json').read_text());assert (p.parent/(p.name+'.rc')).read_text().strip()=='0'
+
+def check(name,*args):subprocess.run([sys.executable,'-I',str(q/('check_'+name+'.py')),*(args or [str(p)])],check=True)
+check('shaders',str(p.parent/(p.name+'.log')))
+check('route')
+check('vram')
+if 'bar_kb' in m:check('transient')
+if a.package:assert m['packaged']==1
+if a.editor:assert m['packaged']==0
+if m['bench']:
+    check('wall')
+    check('perf')
+else:
+    if list(p.glob('view_*.bgra')):
+        subprocess.run([sys.executable,str(q.parent/'editor/unpack.py'),str(p)],check=True)
+        check('raw')
+    check('run'); check('body'); check('steps'); check('clock');check('view',str(p/'view_00000.png'))
+    if m['frames']>3:check('audio')
+    if a.package:check('package_game')
+    if m['working_hdr']:
+        check('linear');check('live')
+    if 'banks' in m and m['banks']:check('softstep')
+    if m['route']=='input':check('walk');check('contact')
+    if m['route']=='inspect':check('mouse_sweep');check('inspect');check('contact')
+    if m['route']=='ramble':check('ramble');check('contact')
+    if m['route']=='switch':check('switch')
+    if m['route']=='relight':check('relight')
+    if m['route']=='handover':check('handover')
+    if m['route']=='sundial':check('sun')
+    if m['route']=='sun':check('horizon',str(p/'view_00000.png'))
+if a.profile:check('profile',str(p.parent/(p.name+'.log')))
+print('Verified',p.name)

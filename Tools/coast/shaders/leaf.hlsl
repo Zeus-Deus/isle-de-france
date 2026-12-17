@@ -1,0 +1,10 @@
+float4 leaf=Texture2DSample(Bough,BoughSampler,TUV);
+float2 vein=Texture2DSample(LeafN,LeafNSampler,TUV).rg*2.-1.;
+float sun=sin(Location.x*.011+Location.y*.018)*.5+.5;
+float3 c=leaf.rgb*Tint*lerp(float3(.82,.94,.78),float3(1.,1.05,.86),sun);
+Cover=leaf.a;
+LightThrough=c*float3(.47,.68,.26);
+Spec=.23;
+Rough=.63-.15*sun;
+Nrm=normalize(float3(vein*.66,1.));
+return c;

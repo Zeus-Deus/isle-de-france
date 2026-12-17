@@ -1,0 +1,11 @@
+{
+  "file_format_version": "1.2.0",
+  "layer": {
+    "name": "VK_LAYER_MORNE_uploads",
+    "type": "GLOBAL",
+    "library_path": "./libMorneUploads.so",
+    "api_version": "1.4.0",
+    "implementation_version": "1",
+    "description": "Le Morne: prefer ordinary coherent memory for UE 5.9 temporary uploads on small BAR devices"
+  }
+}

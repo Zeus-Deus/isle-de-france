@@ -1,0 +1,48 @@
+# Build and edit West Shore
+
+[Back to the walk](README.md)
+
+Install Git LFS and run `git lfs pull` from the checkout before opening the project. Unreal cannot load pointer files as assets.
+
+## Open and build
+
+The map is `Content/LeMorne/WestShore.umap`. The authored assets and the map are already saved; **do not run the generators just to edit the scene**. Point `UE_ROOT` at the directory containing `Engine/` in Epic's Linux 5.9 installation. The launchers also recognise `$HOME/Downloads/UnrealEngine-5.9.0`. Build the editor target first if you extracted the sources on a new machine.
+
+```sh
+./build.sh                         # MorneEditor, Linux Development
+./editor.sh                        # open the level in Unreal Editor
+MORNE_EDITOR_GAME=1 ./play.sh      # game from editable content, bypass any package
+./package.sh "$PWD/Builds"         # BuildCookRun; use an empty output directory
+```
+
+If `Builds/Linux/Morne.sh` exists, `./play.sh` prefers it. It does **not** silently recook after an edit. `./package.sh` protects an existing package; choose a fresh output directory for another edition. `MORNE_WIDTH` / `MORNE_HEIGHT` select the window dimensions. `MORNE_JOBS` limits build parallelism.
+
+**Small BAR GPUs.** On the test RTX 3090 the host-visible device-local aperture is 256 MiB, distinct from the 24 GiB texture/geometry memory. With two editors already open UE tried to allocate 1 MiB temporary blocks on the saturated aperture before retrying in coherent host memory. The packaged Linux launcher requests a local Vulkan layer (`Tools/linux/`) that removes the small BAR from the eligible types for that exact temporary uniform/upload buffer recipe when a coherent host alternative exists. It never writes a driver setting, filters a failed allocation, changes a render target or alters the associated GI passes. UMA and large BAR devices keep the native choice. Set `MORNE_UPLOADS=stock` for the standard path or `MORNE_UPLOAD_TRACE=1` to log the actual bindings on stderr. Building this helper requires `g++` with C++17 and the Vulkan development headers; `MORNE_UPLOADS=stock ./package.sh ...` omits it. The standalone build needs neither compiler nor SDK.
+
+The separate ray-tracing geometry budget is 1792 MiB. About 303 MiB of proxy geometry stays resident on the test GPU. This leaves room to turn toward the mountain without shrinking texture quality or changing Unreal's residency warning threshold. The budget limits eviction, not an up-front allocation.
+
+The runtime lives in `Source/Morne`. `BeachWalker` owns player input, sun and movement, `FollowShore` is the same walk used by **P** and the recorder, `Stride` and `Imprints` handle the body and sand, and `StepWater` and `ShoreSound` react to contact. `LightStudy` and `ShoreLinear` export from the real game view; no second camera is used. `Source/MorneWorkshop` is editor-only. The main render materials are under `Content/LeMorne/Materials`; their authored shader source is in `Tools/coast/shaders`. The collision surface is separate from the detailed Nanite beach. The landscape looks outward well beyond the bounds of play.
+
+## Rebuild the procedural art (optional)
+
+Use a **disposable project copy** for this process. `prepare` writes field audio and a run-up grid under `Content/Field`, and `author` replaces the generated level. A Python 3.12 environment matching `Tools/requirements.txt` and sufficient space for several gigabytes of work data are required. The first preparation retrieves the credited scans, elevation and sound. Public download availability is outside the project. Photographs used for scale and lighting are references, not part of the build.
+
+```sh
+python3.12 -m venv Tools/.venv
+Tools/.venv/bin/python -m pip install -r Tools/requirements.txt
+ART="$PWD/ArtCache"
+Tools/.venv/bin/python -B Tools/rebuild.py --cache "$ART" --stage prepare
+# Repeat just the data checks:
+Tools/.venv/bin/python -B Tools/rebuild.py --cache "$ART" --stage validate
+```
+
+Authoring uses **Epic's bundled Unreal MCP**, not a third-party bridge. The editor-only plugins are listed in `Morne.uproject`. Use the 5.9 editor's local MCP server for this copy of the project and its Python scripting toolset. The client imports Epic's own `Engine/Extras/AgentTools/mcp/mcp_smoke.py`, checks `unreal-mcp` and `5.9.*`, and addresses the loopback endpoint. Keep this editor local. Do not send write requests to an editor running an unrelated project.
+
+```sh
+# In the disposable copy only. Set MCP_PORT to the actual local port.
+Tools/.venv/bin/python -B Tools/rebuild.py --cache "$ART" --stage author --port "$MCP_PORT" --replace-generated-map
+# Close and start a fresh editor on the saved copy, then use its current port:
+Tools/.venv/bin/python -B Tools/rebuild.py --cache "$ART" --stage verify --port "$MCP_PORT"
+```
+
+The fresh readback checks material graphs, mesh positions, texture sources, level bindings, lights and instance counts. Editing generated `.uasset` files by hand is possible; preserve those edits separately before re-authoring. See the [credits](CREDITS.md) before sharing terrain, audio, footage or a build.

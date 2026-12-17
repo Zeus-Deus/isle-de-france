@@ -1,0 +1,11 @@
+using UnrealBuildTool;
+
+public class MorneWorkshop : ModuleRules
+{
+    public MorneWorkshop(ReadOnlyTargetRules Target) : base(Target)
+    {
+        PCHUsage = PCHUsageMode.UseExplicitOrSharedPCHs;
+        PublicDependencyModuleNames.AddRange(new[] { "Core", "CoreUObject", "Engine", "Morne" });
+        PrivateDependencyModuleNames.AddRange(new[] { "UnrealEd", "AssetRegistry", "Json", "ImageCore", "MeshDescription", "MeshConversion", "StaticMeshDescription", "PhysicsCore", "RenderCore", "RHI", "MaterialEditor", "Projects" });
+    }
+}
