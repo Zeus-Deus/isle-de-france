@@ -2,6 +2,10 @@
 
 **Start at the grove.** Choose **Enter the shore**, then **N** to read the field book. Use **E** to turn a page and **N** to put it away. Walk up to the orange tripod near the water. Use **E** to look through it, let the view settle, then use **E** again. The next sheet unlocks when you take the picture, not when you walk past the camera.
 
+**Sound and look speed.** Choose **Settings** beside **Controls**, press **O** while playing, or tap the sliders beside Pause on a touch screen. Volume runs from 0 to 100%. **M** mutes and restores the last audible level. Look sensitivity runs from 0.25× to 3.00× for both mouse and drag. The original feel is **1.00×**. Use **Reset defaults** to restore both.
+
+You can adjust the sound while listening in the game. The panel releases your movement keys, but the live world keeps running. Choose **Done** to return to play. **Esc** closes Settings first; outside the panel it releases control. The cover stays silent until you enter. Settings stay in this browser on this site when local storage is available, not in the field book. The native player has a separate **O** menu for volume and mouse/right-stick sensitivity.
+
 ## Local PlayRelay station
 
 The browser shows the actual Unreal camera, not a WebGL scene or a recording. Use one tab on the same Linux machine as the game. The station uses PlayRelay 0.4.0, its Docker Compose broker and an isolated, offscreen Unreal 5.9 development player. It streams the game's stereo mix. No desktop, microphone or speaker capture is needed.

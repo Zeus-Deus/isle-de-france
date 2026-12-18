@@ -5,8 +5,10 @@
 #include "Misc/Paths.h"
 #include "Sound/SoundWaveProcedural.h"
 
-bool FShoreSound::Start(UAudioComponent* Component,bool Offline,bool Expedition)
+bool FShoreSound::Start(UAudioComponent* Component,bool Offline,bool Expedition,float Gain)
 {
+    // The priming block must already respect a saved mute.
+    Mix=AimMix=Gain;
     const TCHAR* Names[]={TEXT("Swash.pcm"),TEXT("Filao.pcm"),TEXT("Wade.pcm"),TEXT("Grit.pcm"),
         TEXT("Copse.pcm"),TEXT("Updraft.pcm"),TEXT("Litter.pcm"),TEXT("Ledge.pcm"),TEXT("Rig.pcm"),
         TEXT("Idle.pcm"),TEXT("Drive.pcm"),TEXT("Hull.pcm"),TEXT("Under.pcm"),TEXT("Regulator.pcm"),TEXT("WaterKit.pcm"),
@@ -43,9 +45,9 @@ bool FShoreSound::Start(UAudioComponent* Component,bool Offline,bool Expedition)
     return true;
 }
 
-void FShoreSound::Update(float Ground,float Pace,double Yaw,int32 Steps,bool Enabled,double Inland,bool Climbing,float Airspeed)
+void FShoreSound::Update(float Ground,float Pace,double Yaw,int32 Steps,float Gain,double Inland,bool Climbing,float Airspeed)
 {
-    AimMix=Enabled ? 1.f:0.f;
+    AimMix=Gain;
     AimPan=FMath::Cos(FMath::DegreesToRadians(Yaw));
     AimDistance=.16f+.57f*FMath::Exp(-FMath::Max(0.f,Ground)*.026f);
     AimGust=.083f+.42f*FMath::Clamp((Ground-25.f)/70.f,0.f,1.f);

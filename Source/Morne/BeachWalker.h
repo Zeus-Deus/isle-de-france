@@ -2,6 +2,7 @@
 #include "CoreMinimal.h"
 #include "GameFramework/GameModeBase.h"
 #include "GameFramework/Pawn.h"
+#include "ShorePreferences.h"
 #include "SurveyRelay.h"
 #include "BeachWalker.generated.h"
 
@@ -19,6 +20,7 @@ class FSkiff;
 class FShoreLinear;
 class UGameViewportClient;
 class FShoreSound;
+class SShoreSettings;
 class UTexture2D;
 class USkyLightComponent;
 class UExponentialHeightFogComponent;
@@ -113,7 +115,13 @@ private:
     bool FirstFrame=true;
     bool BodyLoaded=false;
     bool VisibleArms=true;
-    bool SoundEnabled=true;
+    Shore::FPreferences Preferences;
+    TSharedPtr<SShoreSettings> Options;
+    void LoadPreferences();
+    void SavePreferences() const;
+    bool AdjustPreferences(APlayerController& PC);
+    void ClosePreferences();
+    void UpdateSound();
     bool CompareDirect=false;
     bool TraceFull=false, Study=false;
     int32 SkyUpdates=0, SkyWarm=0;

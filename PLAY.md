@@ -1,11 +1,12 @@
 # Le Morne • West Shore
 
-A quiet pocket of the Mauritian coast, late in the afternoon. Start `./Morne.sh` from the extracted Linux build. From the project folder run `./play.sh` instead. Use a current Vulkan SM6-capable Linux graphics driver. This is a desktop build intended for a hardware ray tracing GPU. It runs locally, without an account or editor connection. The first launch can take longer while the driver builds its pipeline cache.
+A quiet pocket of the Mauritian coast, late in the afternoon. Start `./Morne.sh` from the extracted Linux build. From the project folder run `./play.sh` instead. If you have an older package, run `./build.sh` and then `MORNE_EDITOR_GAME=1 ./play.sh` to use the current controls. Use a current Vulkan SM6-capable Linux graphics driver. This is a desktop build intended for a hardware ray tracing GPU. It runs locally, without an account or editor connection. The first launch can take longer while the driver builds its pipeline cache.
 
 ## Walk
 
 - **W A S D** move. **Mouse** or **arrow keys** look around. **Shift** quickens your pace. Hold **C** or **left Ctrl** to crouch. Controller sticks also drive movement and view.
-- **R** returns to the start. **B** toggles body-camera movement. **M** mutes or restores the ambience. **Esc** quits the game.
+- **O** opens Settings. Adjust **Volume** (0–100%) and **Look sensitivity** (0.25×–3.00× for the mouse and right stick). **M** mutes or restores your previous level. **Reset defaults** restores 100% and 1.00×. Choose **Done**, **O** or **Esc** to close. The native player remembers these settings separately from the browser and field book.
+- **R** returns to the start. **B** toggles body-camera movement. **Esc** quits the game when Settings is closed.
 - **P** starts a 42-second guided walk from the tree line. Press it again, move, or look around to take over immediately without jumping back. You can also launch with `-MorneTour`. Normal play starts under your own control.
 - There is no HUD. Try looking at your boots, then walk to the fine line of foam. Turn back from the shallows to see the western face of the mountain. The detailed walk is one short stretch, not the whole peninsula. The offshore channel is an underwater feature, not a waterfall above the sea.
 

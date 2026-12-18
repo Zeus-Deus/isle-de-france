@@ -21,6 +21,7 @@
 <div class="actions">
 <button id="enter" disabled><span>Preparing the shore</span><svg viewBox="0 0 30 18"><path d="M1 9h27m-8-7 8 7-8 7"/></svg></button>
 <button id="guide" aria-expanded="false" aria-controls="legend">Controls</button>
+<button id="settings" aria-haspopup="dialog" aria-keyshortcuts="O" title="Settings · O">Settings</button>
 </div>
 <p id="status" role="status"></p>
 </div>
@@ -30,6 +31,7 @@
 <dl id="keys"><dt>Walk</dt><dd>W A S D</dd><dt>Look around</dt><dd>Mouse / arrows</dd><dt>Brisk walk</dt><dd>Shift</dd><dt>Crouch</dt><dd>C</dd>
 <dt>Read / put away</dt><dd>N</dd><dt>Use / turn page</dt><dd>E or click</dd><dt>Look closer</dt><dd>Hold Q</dd>
 <dt>Follow trail / stop</dt><dd>J</dd><dt>Follow back</dt><dd>Shift + J</dd>
+<dt>Settings / mute</dt><dd>O / M</dd>
 <dt>Clip to the rope</dt><dd>E</dd><dt>Climb / descend</dt><dd>W / S</dd>
 <dt>Follow the shore</dt><dd>P</dd><dt>Hold the sun</dt><dd>T</dd><dt>Sun height</dt><dd>[ &nbsp; ]</dd><dt>Compare light bounce</dt><dd>G</dd><dt>Back to the beach</dt><dd>R</dd><dt>Release mouse</dt><dd>Esc</dd></dl>
 <p class="instructions">Drag to look if the mouse stays free. Following the orange ties stops at each rock face. Look at the rope, clip in, then move. Let go to rest.</p>
@@ -42,6 +44,7 @@
 <dt>Turn back</dt><dd>Hold J</dd>
 <dt>Clip to the rope</dt><dd>Face it, tap E</dd>
 <dt>Climb / descend</dt><dd>Stick up / down</dd>
+<dt>Settings</dt><dd>Sliders by pause</dd>
 </dl>
 <p class="touch-copy">Follow the orange ties. Let go of the stick to rest on a climb.</p>
 <details id="sail-help">
@@ -80,10 +83,25 @@
 </section>
 <nav id="mobile" hidden aria-label="Touch controls">
 <button id="pause" aria-label="Pause"><svg viewBox="0 0 24 24"><path d="M8 5v14m8-14v14"/></svg></button>
+<button id="adjust" aria-label="Settings" aria-haspopup="dialog"><svg viewBox="0 0 24 24"><path d="M3 7h3m5 0h10M3 17h10m5 0h3"/><circle cx="8.5" cy="7" r="2.5"/><circle cx="15.5" cy="17" r="2.5"/></svg></button>
 <button id="duck" aria-label="Crouch or dive">C</button><button id="notes" aria-label="Field book or dive equipment">N</button>
 <button id="rise" aria-label="Rise to the surface">↑</button>
 <button id="follow" aria-label="Follow trail; hold to return">J</button><button id="focus" aria-label="Look closer">Q</button>
 <button id="use" aria-label="Use">E</button><div id="stick" aria-hidden="true"><i></i></div>
 </nav>
 </main>
+<dialog id="preferences" aria-labelledby="settings-title">
+<h2 id="settings-title">Settings</h2>
+<div class="setting">
+<label for="volume">Volume</label><output id="volume-value" for="volume"></output>
+<input id="volume" type="range" min="0" max="100" value="100" autofocus>
+<button id="mute">Mute</button>
+</div>
+<div class="setting">
+<label for="sensitivity">Look sensitivity</label><output id="look-value" for="sensitivity"></output>
+<input id="sensitivity" type="range" min="25" max="300" step="5" value="100" aria-describedby="look-hint">
+<small id="look-hint">Mouse and touch</small>
+</div>
+<div class="finish"><button id="defaults">Reset defaults</button><button id="done">Done</button></div>
+</dialog>
 </body></html>

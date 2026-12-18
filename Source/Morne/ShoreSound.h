@@ -8,8 +8,8 @@ class USoundWaveProcedural;
 class FShoreSound
 {
 public:
-    bool Start(UAudioComponent* Component,bool Offline,bool Expedition);
-    void Update(float Ground,float Pace,double Yaw,int32 Steps,bool Enabled,double Inland,bool Climbing,float Airspeed);
+    bool Start(UAudioComponent* Component,bool Offline,bool Expedition,float Gain);
+    void Update(float Ground,float Pace,double Yaw,int32 Steps,float Gain,double Inland,bool Climbing,float Airspeed);
     void Ocean(float Distance,float Board,float Throttle,float Revs,float Speed,float Slam,float Side,float Under,bool Regulator);
     void Refuge(float Fall, float Pipes, float Inside, float Air, float Bias);
     void Skiff(int32 Slot);

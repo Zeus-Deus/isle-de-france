@@ -314,8 +314,11 @@ void ABeachWalker::BeginPlay()
     if(RetiredSkins==2 && !GIsEditor && GetWorld()->WorldType==EWorldType::Game)
         GEngine->ForceGarbageCollection(true);
     if (!Recorder && !StreamMix) FieldRelay=ISurveyRelay::Open(*this);
+    // Recorded takes use the authored mix and axes. The station applies its
+    // own preferences at the listener, not to the shared camera or stream.
+    if (!Recorder && !StreamMix && !FieldRelay) LoadPreferences();
     Sound=MakeShared<FShoreSound>();
-    if (!Sound->Start(Atmos,Recorder.IsValid() || StreamMix,Spur.IsValid()))
+    if (!Sound->Start(Atmos,Recorder.IsValid() || StreamMix,Spur.IsValid(),Preferences.Gain()))
     {
         UE_LOG(LogTemp,Error,TEXT("SHORE missing PCM tracks"));
         Sound.Reset();
@@ -331,6 +334,7 @@ void ABeachWalker::BeginPlay()
 
 void ABeachWalker::EndPlay(const EEndPlayReason::Type Reason)
 {
+    ClosePreferences();
     CancelLightStudy();
     FieldRelay.Reset();
     Launch.Reset();
@@ -507,9 +511,10 @@ void ABeachWalker::ReadControls(float Dt,APlayerController& PC)
     auto Down=[&](FKey K,uint32 Mask=0){return PC.IsInputKeyDown(K) || Remote.Is(Mask) ? 1.f:0.f;};
     auto Press=[&](FKey K){return PC.WasInputKeyJustPressed(K);};
     float X,Y; PC.GetInputMouseDelta(X,Y);
-    X+=Remote.X; Y+=Remote.Y;
+    const float Look=Preferences.Look();
+    X=X*Look+Remote.X; Y=Y*Look+Remote.Y;
     if(Field && !FieldRelay){X*=Field->ZoomScale();Y*=Field->ZoomScale();}
-    const float StickX=PC.GetInputAnalogKeyState(EKeys::Gamepad_RightX),StickY=PC.GetInputAnalogKeyState(EKeys::Gamepad_RightY);
+    const float StickX=PC.GetInputAnalogKeyState(EKeys::Gamepad_RightX)*Look,StickY=PC.GetInputAnalogKeyState(EKeys::Gamepad_RightY)*Look;
     const float Drag=X*.105f+(Down(EKeys::Right,F::Right)-Down(EKeys::Left,F::Left)+StickX)*88.f*Dt;
     Aim.Yaw+=Drag;
     Aim.Pitch=FMath::Clamp(Aim.Pitch+Y*.102f+(Down(EKeys::Up,F::Up)-Down(EKeys::Down,F::Down)+StickY)*78.f*Dt,-89.,86.);
@@ -530,7 +535,11 @@ void ABeachWalker::ReadControls(float Dt,APlayerController& PC)
         Lens->PostProcessSettings.DynamicGlobalIlluminationMethod=EDynamicGlobalIlluminationMethod::None;
         UE_LOG(LogTemp,Display,TEXT("SHORE G: %s"),CompareDirect?TEXT("dynamic GI disabled"):TEXT("project GI restored"));
     }
-    if (Press(EKeys::M)) SoundEnabled=!SoundEnabled;
+    if (Press(EKeys::M))
+    {
+        Preferences.Mute();
+        if (!Recorder && !StreamMix && !FieldRelay) SavePreferences();
+    }
     if (Press(EKeys::K)) RequestLightStudy();
     if (Press(EKeys::T) || Remote.Tap(F::Hold)) FreezeSun=!FreezeSun;
     if (Press(EKeys::R) || Remote.Tap(F::Home)) Arrive(false);
@@ -586,6 +595,11 @@ void ABeachWalker::Tick(float Seconds)
         PC->SetInputMode(FInputModeGameOnly());
         FirstFrame=false;
     }
+    if (!Recorder && !StreamMix && !FieldRelay && AdjustPreferences(*PC))
+    {
+        UpdateSound();
+        return;
+    }
     const float Dt=FMath::Min(Seconds,.07f);
     // The automatic cubemap on a cold launch may precede the sky material.
     // Refresh only the fixed fallback, once, after the first visible draws.
@@ -625,8 +639,13 @@ void ABeachWalker::Tick(float Seconds)
     if(Sail) Sail->Pose();
     if(Launch) Launch->Pose(Dt);
     Lens->SetWorldLocationAndRotation(Eye,View);
-    if (Sound && !Rehearsal) Sound->Update(Ground,Pace,View.Yaw,Steps,SoundEnabled,GetActorLocation().Y*.01,Spur && Spur->Scrambling(),Sail?Sail->Airspeed():0.f);
+    if (!Rehearsal) UpdateSound();
     if (FieldRelay && Sound && StreamMix && !Rehearsal) FieldRelay->AfterMix();
+}
+
+void ABeachWalker::UpdateSound()
+{
+    if (Sound) Sound->Update(Ground,Pace,View.Yaw,Steps,Preferences.Gain(),GetActorLocation().Y*.01,Spur && Spur->Scrambling(),Sail?Sail->Airspeed():0.f);
 }
 
 void ABeachWalker::CalcCamera(float DeltaTime,FMinimalViewInfo& Out)

@@ -4,6 +4,7 @@ const by=id=>document.getElementById(id);
 const eye=by('eye'), screen=eye.getContext('2d',{alpha:false}), sheet=by('sheet'), mobile=by('mobile');
 const enter=by('enter'), label=enter.querySelector('span'), status=by('status');
 const sound=new FieldSound();
+const preferences=by('preferences'),volume=by('volume'),sensitivity=by('sensitivity');
 const bits={KeyW:1,KeyS:2,KeyA:4,KeyD:8,KeyE:16,KeyN:32,KeyR:64,ShiftLeft:128,ShiftRight:128,KeyC:256,ControlLeft:256,KeyQ:512,KeyP:1024,KeyG:2048,KeyT:4096,BracketRight:8192,BracketLeft:16384,ArrowLeft:32768,ArrowRight:65536,ArrowUp:131072,ArrowDown:262144,Space:524288,KeyL:1048576,KeyJ:4194304};
 const names=['up','down','left','right','interact','menu','restart'];
 const held=new Set();let pending=0,dx=0,dy=0,lastHeld=0,drag=null,thumb=0,joy=0;
@@ -24,14 +25,19 @@ function controls(open){
   if(open){by('legend').scrollTop=0;by('back').focus();}
   else if(restore)by('guide').focus();
 }
+function clearInput(){
+  held.clear();pending=lastHeld=dx=dy=thumb=joy=0;drag=trailTap=null;
+  by('stick').firstElementChild.style.transform='';
+}
 function released(text=''){
+  if(playing)preferences.close();
   ++epoch;locking=false;playing=false;active=false;dirty=false;
-  held.clear();pending=lastHeld=dx=dy=thumb=joy=0;drag=trailTap=null;sound.quiet();
+  clearInput();sound.quiet();
   if(document.pointerLockElement)document.exitPointerLock();
   document.body.classList.remove('in');sheet.inert=false;mobile.hidden=true;
   if(grant){send('release',{seq:++seq,grant},session,true).catch(()=>{});grant='';}
   if(ready){label.textContent=played?'Resume':'Enter the shore';enter.disabled=false;}
-  display(text);by('stick').firstElementChild.style.transform='';
+  display(text);
 }
 function missing(forget=false){
   ready=false;warm=0;after=-1;game=null;checkAt=0;enter.disabled=true;label.textContent='Connecting';
@@ -92,7 +98,8 @@ function key(code,on){
   if(on){if(!held.has(code))pending|=bits[code];held.add(code);}else held.delete(code);
   pump();
 }
-function stroke(x,y){dx+=x;dy+=y;pump();}
+// Scale before quantizing. pump() retains fractional counts for slow aiming.
+function stroke(x,y){dx+=x*look;dy+=y*look;pump();}
 // Transmit the first five PlayRelay bits in their standard positions. Higher
 // bits carry P/G/T, both brackets, arrow look, hit lighting and the line.
 function auxiliary(b){
@@ -110,7 +117,12 @@ async function listen(){
       // retains only 125 ms, not two ticks at a loaded 10 Hz. This bounds
       // drift without delaying playback or issuing a second concurrent read.
       if(lead>.195){await wait(1000*(lead-.130));continue;}
-      const r=await send('audio',{after:sound.cursor,epoch:source});
+      // Muting closes the context, not its pending read. Only the owner
+      // handles the reply; replacements recheck live() after it settles.
+      if(sound.reading){await sound.reading.catch(()=>{});continue;}
+      sound.reading=send('audio',{after:sound.cursor,epoch:source});
+      let r;
+      try{r=await sound.reading;}finally{sound.reading=null;}
       if(!live())return;
       if(r.status===202||r.status===429){await wait(16);continue;}
       if(r.status!==200){if(r.status===409||r.status===403)missing(r.status===403);else sound.quiet();return;}
@@ -136,13 +148,16 @@ async function pump(){
     if(epoch===age){active=false;if(dirty||lastHeld!==mask()||pending||Math.abs(dx)>.51||Math.abs(dy)>.51)pump();}
   }
 }
-async function play(event){
-  if(!event.isTrusted||document.hidden||!ready||playing||locking||game===null)return;
-  const age=++epoch,owner=session,source=game;locking=true;enter.disabled=true;controls(false);
-  if(hasAudio)sound.start();
+function captureMouse(){
   if(!touch&&eye.requestPointerLock){
     try{eye.requestPointerLock()?.catch(()=>{});}catch{}
   }
+}
+async function play(event){
+  if(!event.isTrusted||document.hidden||!ready||playing||locking||game===null||preferences.open)return;
+  const age=++epoch,owner=session,source=game;locking=true;enter.disabled=true;controls(false);
+  if(hasAudio)sound.start();
+  captureMouse();
   try{
     const result=await post('takeover',{seq:++seq,epoch:source});
     if(age!==epoch||owner!==session||source!==game){send('release',{seq:++seq,grant:result.grant},owner,true).catch(()=>{});return;}
@@ -150,24 +165,76 @@ async function play(event){
     sheet.inert=true;mobile.hidden=!touch;document.body.classList.add('in');pump();listen();
   }catch{if(age===epoch){checkAt=0;released('Can’t take control yet. Try again in a moment.');}}
 }
-function toggle(e){
-  if(!e.isTrusted||!hasAudio)return;
-  sound.enabled=!sound.enabled;
-  if(!sound.enabled)sound.quiet();else if(playing){sound.start();listen();}
-  by('sound').classList.toggle('muted',!sound.enabled);by('sound').setAttribute('aria-label',sound.enabled?'Mute sound':'Enable sound');
+// Device preferences never enter the saved book, control messages or media clock.
+const storeKey='lemuria.settings.v1';
+let saved;
+try{saved=JSON.parse(localStorage.getItem(storeKey));}catch{}
+function setting(key,min,max,step=1){
+  const value=saved?.[key];
+  return Number.isInteger(value)&&value>=min&&value<=max&&value%step===0?value:100;
 }
+let audible=setting('audible',1,100),look=1;
+function saveSettings(){
+  try{localStorage.setItem(storeKey,JSON.stringify({volume:sound.volume,audible,sensitivity:sensitivity.valueAsNumber}));}catch{}
+}
+function speed(percent){
+  sensitivity.value=percent;
+  look=percent/100;
+  by('look-value').value=look.toFixed(2)+'×';
+  sensitivity.setAttribute('aria-valuetext',by('look-value').value);
+}
+function level(value){
+  sound.setVolume(value);
+  if(sound.enabled)audible=sound.volume;
+  volume.value=sound.volume;
+  by('volume-value').value=sound.volume+'%';
+  by('mute').textContent=sound.enabled?'Mute':'Unmute';
+  by('sound').classList.toggle('muted',!sound.enabled);by('sound').setAttribute('aria-label',sound.enabled?'Mute sound':'Enable sound');
+  if(playing&&hasAudio&&sound.enabled&&!sound.ctx){sound.start();listen();}
+}
+function toggle(e){
+  if(!e.isTrusted)return;
+  level(sound.enabled?0:audible);saveSettings();
+}
+function options(e){
+  if(!e.isTrusted||locking||document.hidden)return;
+  if(preferences.open){
+    preferences.close();
+    if(playing)captureMouse();
+    else by('settings').focus();
+    return;
+  }
+  controls(false);
+  preferences.showModal();
+  if(playing){
+    // Keep playback live for adjustment, but send only neutral input.
+    clearInput();pump();
+    if(document.pointerLockElement)document.exitPointerLock();
+  }
+}
+level(setting('volume',0,100));
+speed(setting('sensitivity',25,300,5));
+volume.oninput=e=>{if(e.isTrusted){level(volume.valueAsNumber);saveSettings();}};
+sensitivity.oninput=e=>{if(e.isTrusted){speed(sensitivity.valueAsNumber);saveSettings();}};
+by('mute').onclick=toggle;
+by('settings').onclick=by('adjust').onclick=by('done').onclick=options;
+by('defaults').onclick=e=>{if(e.isTrusted){level(100);speed(100);saveSettings();}};
 const fullscreen=()=>{if(document.fullscreenElement)document.exitFullscreen().catch(()=>{});else document.documentElement.requestFullscreen?.().catch(()=>{});};
 by('expand').onclick=fullscreen;by('sound').onclick=toggle;enter.onclick=play;
 by('guide').onclick=()=>controls(true);by('back').onclick=()=>controls(false);by('pause').onclick=()=>released();
 if(!document.documentElement.requestFullscreen)by('expand').hidden=true;
 addEventListener('keydown',e=>{
+  if(preferences.open&&e.code==='Escape'){e.preventDefault();options(e);return;}
   if(e.code==='Escape'){if(playing||locking)released();else controls(false);return;}
   if(e.metaKey||e.altKey||e.ctrlKey&&!playing)return;
-  if(e.code==='KeyM'&&!e.repeat)toggle(e);if(e.code==='KeyF'&&!e.repeat)fullscreen();
+  if(e.code==='KeyO'&&!e.repeat){options(e);return;}
+  if(e.code==='KeyM'&&!e.repeat)toggle(e);
+  if(preferences.open)return;
+  if(e.code==='KeyF'&&!e.repeat)fullscreen();
   if(!playing)return;
   if(bits[e.code]){e.preventDefault();if(!e.repeat)key(e.code,true);}
 });
-addEventListener('keyup',e=>{if(playing&&bits[e.code]){e.preventDefault();key(e.code,false);}});
+addEventListener('keyup',e=>{if(playing&&!preferences.open&&bits[e.code]){e.preventDefault();key(e.code,false);}});
 function leave(){if(playing||locking)released();}
 addEventListener('pagehide',()=>{
   leave();
@@ -175,10 +242,13 @@ addEventListener('pagehide',()=>{
   session='';game=null;ready=false;after=-1;warm=0;enter.disabled=true;
 });
 addEventListener('blur',leave);document.addEventListener('visibilitychange',()=>{if(document.hidden)leave();});
-document.addEventListener('pointerlockchange',()=>{if(!document.pointerLockElement&&playing)released();});
-document.addEventListener('mousemove',e=>{if(playing&&document.pointerLockElement===eye)stroke(e.movementX,e.movementY);});
+document.addEventListener('pointerlockchange',()=>{
+  if(!document.pointerLockElement&&playing&&!preferences.open)released();
+  if(document.pointerLockElement&&preferences.open)document.exitPointerLock();
+});
+document.addEventListener('mousemove',e=>{if(playing&&!preferences.open&&document.pointerLockElement===eye)stroke(e.movementX,e.movementY);});
 eye.addEventListener('pointerdown',e=>{
-  if(!playing)return;
+  if(!playing||preferences.open)return;
   if(document.pointerLockElement===eye){key(e.button===2?'KeyQ':'KeyE',true);return;}
   drag={id:e.pointerId,x:e.clientX,y:e.clientY,start:performance.now(),length:0};eye.setPointerCapture(e.pointerId);
 });
