@@ -35,5 +35,17 @@ private:
     bool bRecord=false,bFinished=false,bRaw=false,bInput=false,bBench=false;
     TArray<int16> Mix;
     FString Footing;
+    FString Scramble;
+    FString Sighting;
+    FString Flight;
+    FString Passage;
+    FString Outfit;
+    FString Dive;
+    FString Gauge;
+    FString Tide;
+    int32 TideStage=0;
+    double TideAt=0.,TideReadEnd=0.;
+    bool SoundingTools=false;
+    FString Life;
     double LastTime=0, LastWarmTime=-1, BenchStart=0;
 };

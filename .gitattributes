@@ -2,6 +2,11 @@
 *.umap filter=lfs diff=lfs merge=lfs -text
 *.pcm filter=lfs diff=lfs merge=lfs -text
 *.hgt filter=lfs diff=lfs merge=lfs -text
+*.trail filter=lfs diff=lfs merge=lfs -text
+*.rock filter=lfs diff=lfs merge=lfs -text
+*.reef filter=lfs diff=lfs merge=lfs -text
+*.foot filter=lfs diff=lfs merge=lfs -text
+*.cave filter=lfs diff=lfs merge=lfs -text
 *.jpg binary
 *.png binary
 *.sh text eol=lf

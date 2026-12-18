@@ -1,0 +1,67 @@
+// An iron-rich tread and compressed litter on hard, fractured stone.
+// Coordinates are in metres, not scaled to the length of the walk. Break a
+// periodic cue across overlapping charts, never by stretching a cliff UV.
+float3 r=P*.01;
+float2 grid=r.xy*.5;
+float2 turn=float2(.746*grid.x-.666*grid.y,.666*grid.x+.746*grid.y);
+float4 island=Texture2DSample(Field,FieldSampler,grid*.069+float2(.243,.661));
+float4 chips=Texture2DSample(Field,FieldSampler,grid*1.1);
+float4 clump=Texture2DSample(Field,FieldSampler,turn*.304);
+float2 shift=(island.rg-.5)*.298+(clump.rg-.5)*.062;
+float2 uv=grid+shift;
+float path=saturate(Grading.x+.53*(chips.r-.5)+.69*(clump.b-.5)+.16*(island.r-.5));
+float lee=Tone.x+.51*(island.g-.5)+.32*(clump.r-.5);
+float shoulder=smoothstep(.32,.68,lee);
+float cover=1.-smoothstep(.19,.8,path);
+float3 faces=abs(normalize(Parameters.TangentToWorld[2]));
+float stone=smoothstep(.32,.74,Grading.y+.56*(island.b-.5)+.31*(chips.a-.5));
+float steep=1.-smoothstep(.51,.89,faces.z);
+float4 clay=Texture2DSample(Loam,LoamSampler,uv*1.04);
+float4 cinder=Texture2DSample(Lapilli,LapilliSampler,.72*turn+.47*shift);
+float4 bark=Texture2DSample(Duff,DuffSampler,uv*.842+.26*turn);
+float4 shale=Texture2DSample(Wash,WashSampler,turn*.948+shift);
+float2 c=Texture2DSample(LoamN,LoamNSampler,uv*1.04).rg*2.-1.;
+float2 a=Texture2DSample(LapilliN,LapilliNSampler,.72*turn+.47*shift).rg*2.-1.;
+float2 b=Texture2DSample(DuffN,DuffNSampler,uv*.842+.26*turn).rg*2.-1.;
+float2 d=Texture2DSample(WashN,WashNSampler,turn*.948+shift).rg*2.-1.;
+float2x2 counter=float2x2(.746,.666,-.666,.746);
+a=mul(counter,a);d=mul(counter,d);
+float cinders=smoothstep(.22,.74,Tone.b+.51*(clump.g-.5)+.4*cover+.24*(chips.b-.5));
+float duff=cover*smoothstep(.26,.705,Tone.y+.56*(island.g-.5)+.53*(chips.g-.5));
+float talus=saturate((.27+.73*shoulder)*stone+.35*steep);
+float4 earth=lerp(clay*float4(1.14,1.31,1.37,1.),cinder*float4(.954,.766,.632,1.),cinders);
+float2 roots=lerp(c,a,cinders);
+earth=lerp(earth,bark*float4(.58,.631,.576,1.),duff);
+roots=lerp(roots,b,duff);
+earth=lerp(earth,shale*float4(.58,.566,.592,1.),talus);
+roots=lerp(roots,d,talus);
+// Colour the sides of each broken ledge in two independent projections.
+float u=dot(r.xy,float2(.80,.60));
+float v=dot(r.xy,float2(-.60,.80));
+float2 wall1=float2(.484*u+.127*v,.274*v-.61*r.z);
+float2 wall2=float2(v*.31-.12*u,.19*u-.41*r.z);
+float4 lava=Texture2DSample(Bed,BedSampler,wall1+.22*shift);
+float4 seams=Texture2DSample(Split,SplitSampler,wall2+shift*.16);
+float2 ln=Texture2DSample(BedN,BedNSampler,wall1+.22*shift).rg*2.-1.;
+float2 sn=Texture2DSample(SplitN,SplitNSampler,wall2+.16*shift).rg*2.-1.;
+float wear=saturate(.58*island.a+.65*clump.b+.31*(faces.x-.45));
+float4 outcrop=lerp(lava*float4(1.64,1.77,2.01,1.),seams*float4(.156,.214,.279,1.),wear);
+float mixture=max(steep,smoothstep(.52,.92,Grading.y+.43*(chips.b-.5)+.21*cover)*.89);
+float4 stock=lerp(earth,outcrop,mixture);
+float2 ridge=lerp(roots,lerp(ln,sn,wear),mixture);
+// Around the gate, irregular pockets of pale grains persist at the edges.
+float strand=1.-smoothstep(17.,31.,r.y+5.*(island.b-.5)+1.4*Vein);
+float3 calcareous=Texture2DSample(Sand,SandSampler,turn*.71).rgb;
+float3 dirt=lerp(stock.rgb,calcareous,saturate(strand*.84));
+float age=.748+.41*island.a+.15*(clump.a-.5)+.15*(chips.r-.5);
+float rust=smoothstep(.37,.84,lee)*(.68+.32*chips.g);
+float3 dense=dirt*age*lerp(float3(1.,.959,.954),float3(1.1,.901,.822),rust);
+float moss=(1.-mixture*.79)*cover*smoothstep(.52,.85,Tone.g+.17*lee+.53*(chips.r-.5));
+float3 damp=lerp(float3(.91,.952,.78),float3(.52,.699,.319),moss);
+float dampness=cover*smoothstep(.27,.72,island.g+.14*Tone.g+.11*(chips.b-.5));
+float3 mineral=dense*lerp(1.,damp,dampness);
+Rough=clamp(.19+.686*stock.a+.084*(chips.b-.5)-.12*dampness,.46,.94);
+Spec=.261+.075*mixture;
+Cavity=clamp(.933+.25*(chips.g-.5)+.19*(clump.g-.5),.67,1.);
+Nrm=normalize(float3(ridge*(.94+.36*mixture),1.));
+return mineral;

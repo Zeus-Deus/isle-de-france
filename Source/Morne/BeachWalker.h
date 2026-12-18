@@ -2,6 +2,7 @@
 #include "CoreMinimal.h"
 #include "GameFramework/GameModeBase.h"
 #include "GameFramework/Pawn.h"
+#include "SurveyRelay.h"
 #include "BeachWalker.generated.h"
 
 class UMaterialInstanceDynamic;
@@ -11,11 +12,16 @@ class UAudioComponent;
 class ADirectionalLight;
 class APlayerController;
 class FBeachRecorder;
+class FFieldwork;
+class FSpur;
+class FDownwind;
+class FSkiff;
 class FShoreLinear;
 class UGameViewportClient;
 class FShoreSound;
 class UTexture2D;
 class USkyLightComponent;
+class UExponentialHeightFogComponent;
 namespace Shore {class FStepBath;}
 
 UCLASS()
@@ -40,6 +46,22 @@ public:
 
 private:
     friend class FBeachRecorder;
+    friend class FSurveyRelay;
+    friend class FFieldwork;
+    friend class FSpur;
+    friend class FDownwind;
+    friend class FSkiff;
+    TSharedPtr<FFieldwork> Field;
+    TSharedPtr<FSpur> Spur;
+    TSharedPtr<FDownwind> Sail;
+    TSharedPtr<FSkiff> Launch;
+    int32 StreamWarm=0,StreamClean=0,PendingWork=0;
+    void PrepareStream();
+    void MonitorStream();
+    bool StreamArmed=false;
+    TSharedPtr<ISurveyRelay> FieldRelay;
+    FSurveyInput Remote;
+    bool StreamMix=false;
     UPROPERTY() TObjectPtr<UCameraComponent> Lens;
     UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> Body;
     UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> Banks;
@@ -49,6 +71,7 @@ private:
     UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> Sky;
     UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> Bank;
     UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> Water;
+    UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> WetPlate;
     UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> Beach;
     UPROPERTY() TObjectPtr<UTexture2D> ImpressionPage;
     UPROPERTY() TObjectPtr<UTexture2D> WakePage;
@@ -56,6 +79,7 @@ private:
     int32 WakeTicks=0, WakeUploads=0, WakeClamps=0;
     float WakePeak=0.f;
     UPROPERTY() TObjectPtr<USkyLightComponent> Fill;
+    UPROPERTY() TObjectPtr<UExponentialHeightFogComponent> Haze;
     UPROPERTY() TObjectPtr<ADirectionalLight> Sun;
     UPROPERTY() TObjectPtr<UAudioComponent> Atmos;
     TSharedPtr<FBeachRecorder> Recorder;
@@ -112,6 +136,7 @@ private:
         float Swing=0, Lift=0, Span=0, Clearance=0, Duration=.32f, Arc=0;
         float Seated=0, Surface=0, Damp=0;
         FVector Previous=FVector::ZeroVector;
+        FVector Press=FVector::ZeroVector;
         bool HasHistory=false;
         bool Moving=false, Placed=false, Soft=false;
     };
@@ -126,7 +151,7 @@ private:
     void ReadControls(float Seconds, APlayerController& PC);
     void UpdateBody(float Seconds);
     bool LoadSwash();
-    void UpdateWaterContact(int32 I,float Dt);
+    void UpdateWaterContact(int32 I,float Dt,const FVector& Ankle,const FVector& Knee,const FVector& Hip);
     void PrepareWake();
     void SetWakeOrigin(const FLinearColor& Origin);
     void ResetWake();

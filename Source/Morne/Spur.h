@@ -1,0 +1,75 @@
+#pragma once
+#include "CoreMinimal.h"
+#include "Clamber.h"
+
+class ABeachWalker;
+class FJsonObject;
+class UStaticMeshComponent;
+class UMaterialInstanceDynamic;
+
+// Physical additions to the same level. Coordinates in the cooked field are
+// world centimetres. The authored centre line is for guidance, never footing.
+class FSpur
+{
+public:
+    explicit FSpur(ABeachWalker& Walker):W(Walker){}
+    bool Plant();
+    void Reset();
+    void Cancel();
+    FString Follow(const FString& Way);
+    bool Allows(const FVector& P) const;
+    bool Scrambling() const { return OnLine>=0; }
+    FString Grasp();
+    bool Climb(float Dt,double Push);
+    void Pose();
+    void Prewarm(int32 Index);
+    void Record(FString& Rows,int32 Frame) const;
+    bool Guiding() const { return Direction!=0; }
+    bool Brisk() const { return Guiding() && !Scrambling(); }
+    FString Goal() const;
+    void Describe(FJsonObject& Out) const;
+    bool Walk(float Dt,FVector& Intent);
+    FVector Brow() const { return Path.Last(); }
+    int32 Nearest(const FVector& Pos) const;
+    FVector AtDistance(double Metres) const;
+    FRotator Heading(double Metres,bool Reverse) const;
+private:
+    friend class FDownwind;
+    friend class FSkiff;
+    ABeachWalker& W;
+    TArray<FVector> Path;
+    TArray<double> Arc;
+    TArray<FIntPoint> Faces;
+    TArray<FVector> Stems;
+    int32 Direction=0,OnLine=-1;
+    int32 Target=-1;
+    double Stuck=0.,Best=0.;
+    bool Bend=false;
+    int32 Station(double Distance) const;
+    void ClearPassage();
+
+    struct FFace
+    {
+        FVector Root=FVector::ZeroVector;
+        FQuat UpHill=FQuat::Identity;
+        double Height=0,Grade=0;
+        TArray<Lemuria::FNotch> Chips;
+    };
+    TArray<FFace> Rock;
+    struct FLimb
+    {
+        UStaticMeshComponent *Palm=nullptr,*Forearm=nullptr,*Sleeve=nullptr;
+        UMaterialInstanceDynamic* Skin=nullptr;
+        double Span=0,Curl=0;
+    } Arms[2];
+    UStaticMeshComponent *Waist=nullptr,*Keeper=nullptr,*Lead[3]={};
+    bool Belt=false,Upper=false,SteppedOff=false;
+    int32 Transfer=0;
+    double Hold=0,Set=0,Duration=0;
+    FVector Rest=FVector::ZeroVector;
+    UStaticMeshComponent* Piece(const FString& Name);
+    bool SurveyRocks();
+    void Stow();
+    void ChangeOver(bool AtTop,bool Entering);
+    void HoldPose();
+};

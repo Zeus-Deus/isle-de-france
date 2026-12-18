@@ -1,0 +1,23 @@
+services:
+  station:
+    image: python:3.11-slim-bookworm@sha256:528257d48c1da0dcecc2e725d1ae34498d60c965f1241e39cd6a85a8859bdf84
+    user: "${RELAY_UID:?}:${RELAY_GID:?}"
+    working_dir: /site
+    network_mode: host
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    pids_limit: 64
+    mem_limit: 256m
+    restart: "no"
+    init: true
+    environment:
+      SUPERVISED: "${SUPERVISED:-0}"
+    volumes:
+      # Only the empty readiness marker, never the launcher's private run.
+      - ${ADMISSION_DIR:-${PROJECT:?}/Tools/relay/web}:/admission:ro
+      - ${PROJECT:?}/Tools/relay:/site:ro
+      - ${RELAY_CODE:?}/playrelay:/app/playrelay:ro
+      - ${RELAY_CODE:?}/protocol:/app/protocol:ro
+      - ${HUMAN:?}:/human.json:ro
+    command: ["python","-IB","station.py","/app","/human.json","--port","${PORT:?}"]

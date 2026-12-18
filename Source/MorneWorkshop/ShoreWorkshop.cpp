@@ -6,6 +6,7 @@
 #include "ImageCore.h"
 #include "ImageUtils.h"
 #include "Materials/Material.h"
+#include "Engine/BlendableInterface.h"
 #include "MaterialDomain.h"
 #include "Materials/MaterialExpressionCustom.h"
 #include "Dom/JsonObject.h"
@@ -16,6 +17,7 @@
 #include "Misc/FileHelper.h"
 #include "PhysicsEngine/BodySetup.h"
 #include "StaticMeshAttributes.h"
+#include "StaticMeshResources.h"
 
 namespace
 {
@@ -112,8 +114,13 @@ UStaticMesh* UShoreWorkshop::BuildMesh(const FString& Name, const FString& File,
     Settings.bUseHighPrecisionTangentBasis = true;
     Settings.bRemoveDegenerates = true;
     Settings.DistanceFieldResolutionScale = Name.StartsWith(TEXT("SM_Sea")) || Name.Contains(TEXT("Dome")) ? 0.f : 1.f;
+    // Both mounts opt out of ray visibility. Single-layer water renders the
+    // displaced surface; building an acceleration structure for the *flat*
+    // transfer would only pin a full-resolution, unreferenced ocean LOD.
+    if(Name==TEXT("SM_SeaBay") || Name==TEXT("SM_SeaCrossing") || Name==TEXT("SM_Swell"))
+        Mesh->bSupportRayTracing=false;
     Mesh->GetNaniteSettings().bEnabled = Nanite;
-    if (Nanite && Name==TEXT("SM_Beach"))
+    if (Nanite && (Name==TEXT("SM_Beach") || Name==TEXT("SM_Strand")))
     {
         // The entire lagoon shares this mesh. Auto precision rounds the shallow tracks
         // away on kilometre-wide bounds. Use sub-millimetre positions on the rendered skin.
@@ -134,6 +141,28 @@ UStaticMesh* UShoreWorkshop::BuildMesh(const FString& Name, const FString& File,
     }
     Mesh->CreateMeshDescription(0,MoveTemp(Description));
     Mesh->CommitMeshDescription(0);
+    // The last LOD in each BLAS group stays resident even when packed.
+    // Keep the full-detail hands and hardware intact in the player's reach;
+    // only use the light proxy below ~25 pixels at the field station.
+    const bool Equipment=Name.StartsWith(TEXT("SM_Sail")) || Name.StartsWith(TEXT("SM_Launch")) ||
+        Name.StartsWith(TEXT("SM_Case")) || Name.StartsWith(TEXT("SM_SplitFig")) ||
+        Name.StartsWith(TEXT("SM_Fluke")) || Name==TEXT("SM_RunningBoard") ||
+        Name.StartsWith(TEXT("SM_Sounding")) || Name==TEXT("SM_TorchHand") || Name==TEXT("SM_DiverTorch") ||
+        Name==TEXT("SM_HelmHand") || Name==TEXT("SM_RailHand") || Name==TEXT("SM_DialHand") || Name==TEXT("SM_DepthBody") ||
+        Name.StartsWith(TEXT("SM_Chelonia")) || Name.StartsWith(TEXT("SM_Garden")) || Name.StartsWith(TEXT("SM_Shoal")) ||
+        Name==TEXT("SM_RecoveredCamera") || Name==TEXT("SM_EdgeGrip") || Name==TEXT("SM_BrakeHand") ||
+        Name==TEXT("SM_ScullHand") || Name==TEXT("SM_CrankHand") || Name.StartsWith(TEXT("SM_LooseFin")) ||
+        Name==TEXT("SM_ReturnPickup");
+    if(Equipment && !Nanite && !Collision && NT>=32000)
+    {
+        auto& Distant=Mesh->AddSourceModel();
+        Distant.BuildSettings=Mesh->GetSourceModel(0).BuildSettings;
+        Distant.ReductionSettings.BaseLODModel=0;
+        Distant.ReductionSettings.PercentTriangles=.14f;
+        Distant.ScreenSize.Default=.03125f;
+        Mesh->GetSourceModel(0).ScreenSize.Default=1.f;
+        Mesh->SetAutoComputeLODScreenSize(false);
+    }
     Mesh->SetLightMapCoordinateIndex(0);
     Mesh->CreateBodySetup();
     Mesh->GetBodySetup()->CollisionTraceFlag = Collision ? CTF_UseComplexAsSimple : CTF_UseSimpleAsComplex;
@@ -196,6 +225,22 @@ FString UShoreWorkshop::InspectSource(UObject* Asset)
         Data->SetStringField(TEXT("position_checksum"),FMD5::HashBytes(
             reinterpret_cast<const uint8*>(Positions.GetData()),uint64(Positions.Num())*sizeof(FVector3f)));
         Data->SetBoolField(TEXT("nanite"),Mesh->GetNaniteSettings().bEnabled);
+        Data->SetBoolField(TEXT("support_ray_tracing"),Mesh->bSupportRayTracing);
+        if(Mesh->GetName()==TEXT("SM_Strand"))
+        {
+            Data->SetNumberField(TEXT("position_precision"),Mesh->GetNaniteSettings().PositionPrecision);
+            Data->SetNumberField(TEXT("fallback_fraction"),Mesh->GetNaniteSettings().FallbackPercentTriangles);
+        }
+        if(Mesh->GetNumSourceModels()>1)
+        {
+            const auto* Render=Mesh->GetRenderData();
+            if(!Render || Render->LODResources.Num()<2)return TEXT("{}");
+            TArray<TSharedPtr<FJsonValue>> Counts;
+            for(const auto& Detail:Render->LODResources)
+                Counts.Add(MakeShared<FJsonValueNumber>(Detail.GetNumTriangles()));
+            Data->SetArrayField(TEXT("render_triangles"),Counts);
+            Data->SetNumberField(TEXT("switch_size"),Render->ScreenSize[1].Default);
+        }
         // A material-driven repair can leave geometry *identical*. Read the
         // extra channel and all four colour/wind components. This importer
         // splits UV seams before creating the corners.
@@ -231,6 +276,8 @@ FString UShoreWorkshop::InspectSource(UObject* Asset)
         Data->SetBoolField(TEXT("mask"),M->BlendMode==BLEND_Masked);
         Data->SetBoolField(TEXT("double"),M->TwoSided);
         Data->SetBoolField(TEXT("sun_domain"),M->MaterialDomain==MD_LightFunction);
+        Data->SetBoolField(TEXT("wet_domain"),M->MaterialDomain==MD_PostProcess && M->BlendableLocation==BL_SceneColorBeforeDOF);
+        Data->SetBoolField(TEXT("pre_exposed"),M->MaterialDomain==MD_PostProcess && M->bDisablePreExposureScale);
         Data->SetBoolField(TEXT("refraction_uv"),M->RefractionMethod==RM_2DOffset);
         TArray<TSharedPtr<FJsonValue>> Codes;
         for (auto& Expression : M->GetExpressions())

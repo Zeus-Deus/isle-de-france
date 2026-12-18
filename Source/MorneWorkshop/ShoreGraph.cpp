@@ -7,6 +7,8 @@
 #include "Materials/Material.h"
 #include "MaterialDomain.h"
 #include "Materials/MaterialExpressionCustom.h"
+#include "Materials/MaterialExpressionSceneTexture.h"
+#include "Engine/BlendableInterface.h"
 #include "Materials/MaterialExpressionSingleLayerWaterMaterialOutput.h"
 #include "Materials/MaterialExpressionScalarParameter.h"
 #include "Materials/MaterialExpressionVectorParameter.h"
@@ -49,6 +51,13 @@ namespace ShoreGraph
         if (Type==TEXT("Object")) return Add<UMaterialExpressionObjectPositionWS>(M,X,Y);
         if (Type==TEXT("Eye")) return Add<UMaterialExpressionCameraVectorWS>(M,X,Y);
         if (Type==TEXT("CameraOrigin")) return Add<UMaterialExpressionCameraPositionWS>(M,X,Y);
+        if (Type==TEXT("SceneInput") || Type==TEXT("Depth"))
+        {
+            if (M->MaterialDomain!=MD_PostProcess) return nullptr;
+            auto* Sample=Add<UMaterialExpressionSceneTexture>(M,X,Y);
+            Sample->SceneTextureId=Type==TEXT("Depth")?PPI_SceneDepth:PPI_PostProcessInput0;
+            return Sample;
+        }
         if (Type==TEXT("VN")) return Add<UMaterialExpressionVertexNormalWS>(M,X,Y);
         if (Type==TEXT("Time")) return Add<UMaterialExpressionTime>(M,X,Y);
         if (Type==TEXT("UV") || Type==TEXT("UV1"))
@@ -200,13 +209,21 @@ UMaterial* UShoreWorkshop::BuildMaterial(const FString& Specification)
     }
     M->GetExpressionCollection().Empty();
     const bool Ocean=Kind==TEXT("water"), Leaves=Kind==TEXT("leaves"), Dome=Kind==TEXT("sky");
-    const bool Projector=Kind==TEXT("sunbank");
-    M->MaterialDomain=Projector ? MD_LightFunction : MD_Surface;
+    const bool Projector=Kind==TEXT("sunbank"),Lens=Kind==TEXT("waterlens");
+    M->MaterialDomain=Lens ? MD_PostProcess : Projector ? MD_LightFunction : MD_Surface;
+    if (Lens)
+    {
+        // Keep the game colour buffer in its native pre-exposed HDR units.
+        // Only radiance newly integrated along the ray needs that scale.
+        M->BlendableLocation=BL_SceneColorBeforeDOF;
+        M->bDisablePreExposureScale=true;
+        M->bIsBlendable=false;
+    }
     M->bIsSky=Dome;
     M->TwoSided=Spec->GetBoolField(TEXT("double"));
     M->BlendMode=Spec->GetBoolField(TEXT("mask")) ? BLEND_Masked : BLEND_Opaque;
     M->OpacityMaskClipValue=.34f;
-    M->SetShadingModel(Dome || Projector ? MSM_Unlit : Leaves ? MSM_TwoSidedFoliage : Ocean ? MSM_SingleLayerWater : MSM_DefaultLit);
+    M->SetShadingModel(Dome || Projector || Lens ? MSM_Unlit : Leaves ? MSM_TwoSidedFoliage : Ocean ? MSM_SingleLayerWater : MSM_DefaultLit);
     M->bTangentSpaceNormal=!Spec->GetBoolField(TEXT("world_normal"));
     M->SetUsageByFlag(MATUSAGE_InstancedStaticMeshes,Spec->GetBoolField(TEXT("instance")));
     M->SetUsageByFlag(MATUSAGE_Nanite,Spec->GetBoolField(TEXT("nanite")));

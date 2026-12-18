@@ -1,0 +1,21 @@
+{
+  "id": "fieldwork",
+  "version": 2,
+  "actions": [
+    {"name": "walk", "target_kind": "choice", "choices": ["forward", "back", "left", "right"], "completion": "completed"},
+    {"name": "face", "target_kind": "choice", "choices": ["sea", "hill", "feet", "level", "left", "right"], "completion": "faced"},
+    {"name": "crouch", "target_kind": "none"},
+    {"name": "guide", "target_kind": "none"},
+    {"name": "approach", "target_kind": "entity", "completion": "completed"},
+    {"name": "interact", "target_kind": "entity"},
+    {"name": "follow", "target_kind": "choice", "choices": ["inland", "shore", "boat", "case", "wheel", "bottle", "rail", "pass", "reef"], "completion": "completed"},
+    {"name": "use", "target_kind": "none"},
+    {"name": "read", "target_kind": "none"},
+    {"name": "dive", "target_kind": "none", "completion": "stroke_ended"},
+    {"name": "rise", "target_kind": "none", "completion": "stroke_ended"},
+    {"name": "gauge", "target_kind": "none", "completion": "stroke_ended"},
+    {"name": "lamp", "target_kind": "none"},
+    {"name": "light", "target_kind": "none"},
+    {"name": "return", "target_kind": "none"}
+  ]
+}

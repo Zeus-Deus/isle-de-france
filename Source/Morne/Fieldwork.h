@@ -1,0 +1,70 @@
+#pragma once
+#include "CoreMinimal.h"
+#include "Logbook.h"
+
+class ABeachWalker;
+class UStaticMeshComponent;
+class UMaterialInstanceDynamic;
+class FJsonObject;
+class APlayerController;
+
+// Owns only the expedition objects. Beach rendering, body, foot contact and
+// locomotion stay on ABeachWalker for native, remote and recorded play.
+class FFieldwork
+{
+public:
+    explicit FFieldwork(ABeachWalker& InWalker);
+    bool Prepare();
+    void Reset();
+    void StopSteering();
+    void Read();
+    FString Use();
+    FString Approach(const FString& Target);
+    bool CanUseCamera(const FString& Target) const;
+    FString Follow(const FString& Target);
+    FString Route() const;
+    bool Allows(const FVector& P) const;
+    void Describe(FJsonObject& Out) const;
+    void Controls(float Dt,APlayerController& PC);
+    bool Travel(float Dt,FVector& Walk);
+    void Pose(float Dt);
+    void Prewarm(int32 Index);
+    bool AtRest() const { return Notes.Open || Notes.AtCamera() || Lean>0.f; }
+    bool AtLens() const { return Notes.AtCamera(); }
+    float ZoomScale() const;
+    const Lemuria::FLogbook& Log() const { return Notes; }
+private:
+    friend class FBeachRecorder;
+    bool FilmGate=false;
+    double Gap=0.;
+    ABeachWalker& W;
+    Lemuria::FLogbook Notes;
+    struct FStation
+    {
+        FVector Foot=FVector::ZeroVector;
+        FRotator Bearing=FRotator::ZeroRotator;
+        UStaticMeshComponent *Stand=nullptr,*Sight=nullptr,*Plate=nullptr;
+        FVector Finder() const;
+        FVector StandHere() const;
+    };
+    TArray<FStation> Stations;
+    UStaticMeshComponent *Paper=nullptr,*Hands[2]={},*Rubber=nullptr;
+    UStaticMeshComponent *Leaf=nullptr,*Wire=nullptr,*Stop=nullptr;
+    UMaterialInstanceDynamic* Ink=nullptr;
+    UStaticMeshComponent* Piece(const TCHAR* Name,bool Visible);
+    bool AddStation(FVector Anchor,FRotator Heading);
+    bool Visible(int32 Id,bool Reach) const;
+    int32 ReadyStation() const;
+    int32 Current=-1;
+    int32 ToStation=0;
+    float Raise=0,Lean=0,Turn=0,Advance=0,Zoom=0;
+    int32 Printed=0;
+    double LastTurn=0,LastPitch=0;
+    bool Seeking=false,Focus=false,AllowSave=false;
+    double TimeLeft=0;
+    FString File;
+    void OpenFile();
+    void StoreFile() const;
+    void Spread(int32 Id,bool Moving);
+    void Viewfinder(float Dt,float Set,float& FOV);
+};

@@ -1,4 +1,6 @@
 #include "BeachWalker.h"
+#include "Skiff.h"
+#include "Wader.h"
 #include "Misc/Paths.h"
 #include "Misc/FileHelper.h"
 #include "Materials/MaterialInstanceDynamic.h"
@@ -43,27 +45,37 @@ bool ABeachWalker::LoadSwash()
         FMemory::Memcmp(Runup.GetData()+16,Params,sizeof(Params))==0;
 }
 
-void ABeachWalker::UpdateWaterContact(int32 I, float Dt)
+void ABeachWalker::UpdateWaterContact(int32 I,float Dt,const FVector& Ankle,const FVector& Knee,const FVector& Hip)
 {
     FFoot& F=Feet[I];
     const FVector P=F.Down*.01;
     const double Time=GetWorld()->GetTimeSeconds();
     const double Coverage=Crossflow ? (1.-FMath::SmoothStep(12.45,15.77,FMath::Abs(P.X)))*
         FMath::SmoothStep(-5.09,-2.62,P.Y)*(1.-FMath::SmoothStep(2.2,2.67,P.Y)):0.;
-    // Outside the detailed field use mean tide, not the opposite edge of the chart.
-    F.Surface=Coverage>0.?float(Coverage)*ReadLevel(Runup,P.X,P.Y,Time):0.f;
+    // Retain the original swash in the inlet. Away from the run-up atlas
+    // both the ladder and the body ride the same long-period displacement.
+    const double Bay=Launch && P.Z<.65 && P.Y<4.?Launch->SurfaceAt(P.X,P.Y,Time)*100.:0.;
+    F.Surface=float((1.-Coverage)*Bay)+(Coverage>0.?float(Coverage)*ReadLevel(Runup,P.X,P.Y,Time):0.f);
+    F.Press=F.Down;
+    if(Launch && F.Surface-F.Down.Z>11.)
+    {
+        const auto Hit=Lemuria::FWader::Contact(P.X,P.Y,P.Z,Ankle.X*.01,Ankle.Y*.01,Ankle.Z*.01,
+            Knee.X*.01,Knee.Y*.01,Knee.Z*.01,Hip.X*.01,Hip.Y*.01,Hip.Z*.01,F.Surface*.01);
+        F.Press=FVector(Hit.X,Hit.Y,Hit.Z)*100.;
+    }
     const float Cover=FMath::Clamp(F.Surface-float(F.Down.Z),0.f,46.f);
     // Material remembers its last immersion relative to the moving foot. The
     // wet band drains slowly after leaving the sea; a lifted shoe is not dry.
     F.Damp=FMath::Max(Cover,F.Damp*FMath::Exp(-Dt/14.5f));
-    const FVector V=Dt>0.f && F.HasHistory ? (P-F.Previous)/Dt : FVector::ZeroVector;
-    F.Previous=P;
+    const FVector Point=F.Press*.01;
+    const FVector V=Dt>0.f && F.HasHistory ? (Point-F.Previous)/Dt : FVector::ZeroVector;
+    F.Previous=Point;
     F.HasHistory=true;
     if (Water && Immerse)
     {
         static const FName Base[]={TEXT("AnkleL"),TEXT("AnkleR")};
         static const FName Motion[]={TEXT("MotionL"),TEXT("MotionR")};
-        Water->SetVectorParameterValue(Base[I],FLinearColor(P.X,P.Y,P.Z,1.f));
+        Water->SetVectorParameterValue(Base[I],FLinearColor(Point.X,Point.Y,Point.Z,1.f));
         const FVector Flat=V.GetClampedToMaxSize2D(3.1);
         Water->SetVectorParameterValue(Motion[I],FLinearColor(Flat.X,Flat.Y,FMath::DegreesToRadians(F.Yaw),1.f));
     }

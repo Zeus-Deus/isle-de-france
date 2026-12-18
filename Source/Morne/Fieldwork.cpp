@@ -1,0 +1,457 @@
+#include "Fieldwork.h"
+#include "BeachWalker.h"
+#include "Spur.h"
+#include "Downwind.h"
+#include "Skiff.h"
+#include "TideGate.h"
+#include "ShoreSound.h"
+#include "Camera/CameraComponent.h"
+#include "Components/StaticMeshComponent.h"
+#include "Dom/JsonObject.h"
+#include "Dom/JsonValue.h"
+#include "Engine/StaticMesh.h"
+#include "Engine/Texture2D.h"
+#include "Engine/World.h"
+#include "GameFramework/PlayerController.h"
+#include "HAL/FileManager.h"
+#include "Materials/MaterialInstanceDynamic.h"
+#include "Misc/CommandLine.h"
+#include "Misc/Crc.h"
+#include "Misc/FileHelper.h"
+#include "Misc/Parse.h"
+#include "Misc/Paths.h"
+
+namespace
+{
+    const TCHAR* NameAt(int Id){ return Id==0 ? TEXT("shore") : TEXT("upper"); }
+    float Ease(float Value){return FMath::SmoothStep(0.f,1.f,Value);}
+    constexpr float TurnTime=.62f;
+    FString SaveData(int32 Count)
+    {
+        const FString Head=FString::Printf(TEXT("LeMorne/1:%d"),Count);
+        return Head+FString::Printf(TEXT(":%08x"),FCrc::StrCrc32(*Head));
+    }
+}
+
+FFieldwork::FFieldwork(ABeachWalker& InWalker): W(InWalker) {}
+
+FVector FFieldwork::FStation::Finder() const
+{
+    return Foot+FVector(0,0,136.3)+Bearing.RotateVector(FVector(-4.75,-.8,3.9));
+}
+FVector FFieldwork::FStation::StandHere() const
+{
+    return Foot-FRotator(0,Bearing.Yaw,0).Vector()*64.;
+}
+
+UStaticMeshComponent* FFieldwork::Piece(const TCHAR* Name,bool VisibleNow)
+{
+    const FString Path=FString::Printf(TEXT("/Game/LeMorne/Meshes/%s.%s"),Name,Name);
+    UStaticMesh* Mesh=LoadObject<UStaticMesh>(nullptr,*Path);
+    if(!Mesh)return nullptr;
+    auto* C=NewObject<UStaticMeshComponent>(&W);
+    C->SetMobility(EComponentMobility::Movable);
+    C->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+    C->SetCanEverAffectNavigation(false);
+    C->SetStaticMesh(Mesh);
+    C->SetupAttachment(W.GetRootComponent());
+    C->SetAbsolute(true,true,true);
+    C->SetHiddenInGame(!VisibleNow);
+    C->SetBoundsScale(1.13f);
+    W.AddInstanceComponent(C);
+    C->RegisterComponent();
+    return C;
+}
+
+bool FFieldwork::AddStation(FVector Anchor,FRotator Heading)
+{
+    float H=0;
+    if(!W.GroundAt(Anchor,H))return false;
+    FStation S;S.Foot=FVector(Anchor.X,Anchor.Y,H);S.Bearing=Heading;
+    S.Stand=Piece(TEXT("SM_PhotoStand"),true);
+    S.Sight=Piece(TEXT("SM_TransitSight"),true);
+    S.Plate=Piece(TEXT("SM_PlateID"),true);
+    if(!S.Stand || !S.Sight || !S.Plate)return false;
+    S.Stand->SetWorldLocationAndRotation(S.Foot,FRotator(0,Heading.Yaw+8.,0));
+    S.Sight->SetWorldLocationAndRotation(S.Foot+FVector(0,0,136.3),Heading);
+    S.Plate->SetWorldTransform(S.Sight->GetComponentTransform());
+    if(auto* Trim=S.Plate->CreateDynamicMaterialInstance(0))Trim->SetScalarParameterValue(TEXT("Spur"),Stations.IsEmpty()?0.f:1.f);
+    UE_LOG(LogTemp,Display,TEXT("LEMURIA camera %s planted %.3f %.3f %.3f"),NameAt(Stations.Num()),S.Foot.X,S.Foot.Y,S.Foot.Z);
+    Stations.Add(S);return true;
+}
+
+bool FFieldwork::Prepare()
+{
+    Paper=Piece(TEXT("SM_FieldPacket"),false);
+    Hands[0]=Piece(TEXT("SM_PacketHand"),false);Hands[1]=Piece(TEXT("SM_PacketHand"),false);
+    Rubber=Piece(TEXT("SM_Eyecup"),false);
+    Leaf=Piece(TEXT("SM_CurlLeaf"),false);
+    Wire=Piece(TEXT("SM_Alignment"),false);
+    Stop=Piece(TEXT("SM_Stop"),false);
+    if(!Paper || !Hands[0] || !Hands[1] || !Rubber || !Leaf || !Wire || !Stop)return false;
+    Ink=Paper->CreateDynamicMaterialInstance(0);
+    // Load the small print before the first lift, even while the packet is
+    // packed. A hidden mesh gets a low-detail estimate from the streamer.
+    if(auto* Letters=LoadObject<UTexture2D>(nullptr,TEXT("/Game/LeMorne/Textures/T_FieldLetters.T_FieldLetters")))
+        Letters->SetForceMipLevelsToBeResident(3600.f);
+    Leaf->SetMaterial(0,Ink);
+    Leaf->SetVisibleInRayTracing(false);
+    Hands[0]->SetWorldScale3D(FVector(1,-1,1));
+    for(auto* Component:{Rubber,Wire,Stop})
+    {
+        Component->SetCastShadow(false);
+        Component->SetVisibleInRayTracing(false);
+    }
+    if(!Ink || !AddStation(FVector(-437,575,0),FRotator(-2,-74,0)))return false;
+    if(W.Spur)
+    {
+        // Film gate is 1.4 m above the surveyed benchmark. Sight the pass
+        // from the rig, never from a special-purpose aerial camera.
+        const FVector Gate=W.Spur->Brow()+FVector(0,0,140.);
+        if(!AddStation(W.Spur->Brow(),(FVector(-44500.,-76100.,0.)-Gate).Rotation()))return false;
+        for(const TCHAR* Form:{TEXT("SM_SeaCrossing"),TEXT("SM_Swell")})
+        {
+            auto* FarWater=Piece(Form,false);
+            if(!FarWater || !W.Water)return false;
+            FarWater->SetWorldTransform(FTransform::Identity);
+            FarWater->SetVisibleInRayTracing(false);FarWater->SetCastShadow(false);
+            FarWater->SetMaterial(0,W.Water);
+            FarWater->SetHiddenInGame(FParse::Param(FCommandLine::Get(),TEXT("MorneExposeBed")));
+        }
+        for(const TCHAR* Form:{TEXT("SM_OuterBank"),TEXT("SM_Spit")})
+        {
+            auto* Ground=Piece(Form,true);if(!Ground)return false;
+            Ground->SetWorldTransform(FTransform::Identity);
+        }
+    }
+    OpenFile();Reset();return true;
+}
+
+void FFieldwork::OpenFile()
+{
+    const TCHAR* Cmd=FCommandLine::Get();FString Slot;
+    if(FParse::Param(Cmd,TEXT("LemuriaNoSave")) || FParse::Value(Cmd,TEXT("MorneTake="),Slot) || W.GetWorld()->WorldType!=EWorldType::Game)return;
+    Slot=TEXT("field");FParse::Value(Cmd,TEXT("LemuriaSlot="),Slot);
+    if(Slot.IsEmpty() || Slot.Len()>24)return;
+    for(auto Letter:Slot)if(!FChar::IsAlnum(Letter) && Letter!='-')return;
+    const FString Folder=FPaths::ProjectSavedDir()/TEXT("Lemuria");
+    if(!IFileManager::Get().MakeDirectory(*Folder,true))return;
+    File=Folder/(Slot+TEXT(".logbook"));
+    auto& Files=IFileManager::Get();AllowSave=true;
+    if(!Files.FileExists(*File))return;
+    FString Data;
+    if(Files.FileSize(*File)<96 && FFileHelper::LoadFileToString(Data,*File))
+    {
+        for(int I=0;I<=2;++I)
+            if(Data==SaveData(I) && Notes.Restore(I))
+            {
+                UE_LOG(LogTemp,Display,TEXT("LEMURIA restored %d observations"),I);return;
+            }
+    }
+    // Never destroy an unrecognised or newer save.
+    AllowSave=false;UE_LOG(LogTemp,Warning,TEXT("LEMURIA unreadable field file preserved"));
+}
+
+void FFieldwork::StoreFile() const
+{
+    if(!AllowSave)return;
+    const FString Temp=File+TEXT(".new");
+    if(!FFileHelper::SaveStringToFile(SaveData(Notes.Count()),*Temp,FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM) ||
+       !IFileManager::Get().Move(*File,*Temp,true,false,false,true))
+        UE_LOG(LogTemp,Warning,TEXT("LEMURIA observation not saved"));
+}
+
+void FFieldwork::Reset()
+{
+    Notes.Restore(Notes.Count());Seeking=Focus=false;Current=-1;Raise=Lean=Turn=Advance=Zoom=0;
+    if(W.Spur)W.Spur->Reset();
+    for(auto* C:{Rubber,Wire,Stop,Paper,Leaf,Hands[0],Hands[1]})C->SetHiddenInGame(true);
+    W.Lens->SetFieldOfView(88.f);Spread(Notes.Spread(),false);
+    for(auto& S:Stations){S.Sight->SetHiddenInGame(false);S.Plate->SetHiddenInGame(false);}
+}
+void FFieldwork::Spread(int32 Id,bool Moving)
+{
+    Ink->SetScalarParameterValue(TEXT("Previous"),float(Moving?Printed:Id));
+    Ink->SetScalarParameterValue(TEXT("Folio"),float(Id));
+    Ink->SetScalarParameterValue(TEXT("Turning"),Moving?1.f:0.f);
+    Leaf->SetHiddenInGame(!Moving);
+    if(!Moving)Printed=Id;
+}
+void FFieldwork::StopSteering()
+{
+    Seeking=false;
+    if(W.Spur)W.Spur->Cancel();
+    if(W.Launch)W.Launch->Cancel();
+}
+
+bool FFieldwork::Allows(const FVector& P) const
+{
+    for(const auto& S:Stations)if(FVector::DistSquared2D(P,S.Foot)<FMath::Square(44.))return false;
+    return true;
+}
+
+bool FFieldwork::Visible(int32 Id,bool Reach) const
+{
+    if(!Stations.IsValidIndex(Id) || Notes.Open || Notes.AtCamera() || Lean>.15f || (W.Sail && W.Sail->Active()))return false;
+    const FVector Target=Stations[Id].Finder();const FVector To=Target-W.Eye;
+    if(To.SizeSquared()>FMath::Square(Reach?150.:1600.) || W.Aim.Vector().Dot(To.GetSafeNormal())<(Reach?.59:.704))return false;
+    if(Reach && FVector::Dist2D(W.GetActorLocation(),Stations[Id].StandHere())>127.)return false;
+    return !W.GetWorld()->LineTraceTestByChannel(W.Eye,Target,ECC_Visibility,FCollisionQueryParams(SCENE_QUERY_STAT(Viewfinder),true,&W));
+}
+int32 FFieldwork::ReadyStation() const
+{
+    for(int32 I=0;I<Stations.Num();++I)if(Visible(I,true))return I;
+    return -1;
+}
+void FFieldwork::Read()
+{
+    if(W.Launch && W.Launch->Swimming()){W.Launch->ToggleTorch();return;}
+    if(W.Launch && W.Launch->Running()){W.Launch->Follow(TEXT("reef"));return;}
+    if(W.Launch && W.Launch->On()){W.Launch->Follow(TEXT("bottle"));return;}
+    if(W.Launch && !W.Launch->Readable())return;
+    if(Advance>0.f || (W.Spur && W.Spur->Scrambling()) || (W.Sail && W.Sail->Active()))return;
+    W.Touring=false;StopSteering();Notes.Read();
+    Turn=0;Spread(Notes.Spread(),false);
+    if(W.Sound)W.Sound->Handle(1);
+}
+FString FFieldwork::Use()
+{
+    if(W.Sail && W.Sail->Active())return W.Sail->Use();
+    if(Advance>0 || Turn>0 || (Notes.Open && Raise<.82f))return TEXT("busy");
+    if(Notes.Open)
+    {
+        Notes.Next();Turn=TurnTime;Spread(Notes.Spread(),true);
+        if(W.Sound)W.Sound->Handle(1);
+        return {};
+    }
+    if(Notes.AtCamera())
+    {
+        if(!Notes.Stable() || Lean<.95f){if(W.Sound)W.Sound->Handle(3);return TEXT("not_aligned");}
+        // Only accept what the player saw on the most recent draw.
+        if(!Notes.Shutter(Current,Gap)){if(W.Sound)W.Sound->Handle(3);return TEXT("not_yet");}
+        Advance=1.28f;StoreFile();
+        UE_LOG(LogTemp,Display,TEXT("LEMURIA exposed frame at %s, archive %d"),NameAt(Current),Notes.Count());
+        if(W.Sound)W.Sound->Handle(2);
+        return {};
+    }
+    if(W.Sail && Raise<.01f && W.Sail->Reachable())return W.Sail->Use();
+    if(W.Launch && Raise<.01f && (W.Launch->Near() || W.Launch->InCourt()))return W.Launch->Use();
+    int32 Id=ReadyStation();
+    if(Id<0)
+    {
+        if(!W.Spur || Raise>.01f || Lean>.01f)return TEXT("out_of_reach");
+        const FString Reason=W.Spur->Grasp();
+        if(Reason.IsEmpty()){StopSteering();W.Touring=false;}
+        return Reason;
+    }
+    if(!Notes.Mount(Id,true))return TEXT("missing_control");
+    Current=Id;W.Touring=false;StopSteering();
+    if(W.Sound)W.Sound->Handle(4);
+    return {};
+}
+
+bool FFieldwork::CanUseCamera(const FString& Target) const
+{
+    const int32 Id=ReadyStation();
+    return Id>=0 && Target==NameAt(Id) && Raise<.01f && Lean<.01f && Advance<=0.f && Turn<=0.f &&
+        (!W.Launch || (!W.Launch->Near() && !W.Launch->On() && !W.Launch->Swimming())) &&
+        (!W.Sail || (!W.Sail->Active() && !W.Sail->Reachable()));
+}
+FString FFieldwork::Approach(const FString& Target)
+{
+    if(W.Launch && (W.Launch->On() || W.Launch->Swimming()))return TEXT("under_load");
+    const int32 Id=Target==TEXT("shore")?0:Target==TEXT("upper")?1:-1;
+    if(!Visible(Id,false))return TEXT("unknown_target");
+    StopSteering();ToStation=Id;Seeking=true;TimeLeft=15.;W.Touring=false;return {};
+}
+FString FFieldwork::Follow(const FString& Target)
+{
+    if(W.Sail && W.Sail->Active())
+    {
+        if(!W.Sail->Carried() || Target!=TEXT("shore"))return TEXT("under_load");
+        W.Sail->Guide();return {};
+    }
+    if(!W.Spur || AtRest() || Advance>0.f)return TEXT("busy");
+    if(W.Launch && (W.Launch->On() || W.Launch->Swimming() || W.Launch->Near() || Target==TEXT("boat")))
+        return W.Launch->Follow(Target);
+    const FString Why=W.Spur->Follow(Target);
+    if(Why.IsEmpty())Seeking=false;
+    return Why;
+}
+FString FFieldwork::Route() const
+{
+    if(Seeking)return NameAt(ToStation);
+    if(W.Launch && !W.Launch->Route().IsEmpty())return W.Launch->Route();
+    return W.Spur ? W.Spur->Goal() : FString();
+}
+void FFieldwork::Describe(FJsonObject& Out) const
+{
+    auto UI=MakeShared<FJsonObject>();UI->SetBoolField(TEXT("menu"),Notes.Open);Out.SetObjectField(TEXT("ui"),UI);
+    Out.SetNumberField(TEXT("page"),Notes.Open?Printed+1:0);
+    Out.SetNumberField(TEXT("observations"),Notes.Count());
+    Out.SetBoolField(TEXT("steady"),Notes.Stable());
+    Out.SetStringField(TEXT("station"),Notes.AtCamera()?NameAt(Notes.Station()):TEXT(""));
+    Out.SetStringField(TEXT("objective"),Notes.Exposed(1)?TEXT("Find camera 26 on the survey launch."):Notes.Exposed(0)?TEXT("Follow orange webbing inland to the high station."):TEXT("Read the field packet and repeat Ada's waterline photograph."));
+    TArray<TSharedPtr<FJsonValue>> Entities;
+    for(int I=0;I<Stations.Num();++I)
+    {
+        if(!Visible(I,false))continue;
+        const auto Point=Stations[I].StandHere();
+        auto Item=MakeShared<FJsonObject>();Item->SetStringField(TEXT("id"),NameAt(I));
+        Item->SetStringField(TEXT("kind"),TEXT("survey_camera"));Item->SetBoolField(TEXT("in_range"),CanUseCamera(NameAt(I)));
+        Item->SetNumberField(TEXT("z"),Point.Z);
+        Item->SetNumberField(TEXT("distance"),FVector::Dist2D(Point,W.GetActorLocation()));
+        Item->SetNumberField(TEXT("x"),Point.X);Item->SetNumberField(TEXT("y"),Point.Y);
+        Entities.Add(MakeShared<FJsonValueObject>(Item));
+    }
+    Out.SetArrayField(TEXT("entities"),Entities);
+    if(W.Spur)W.Spur->Describe(Out);
+    if(W.Sail)W.Sail->Describe(Out);
+    if(W.Launch)W.Launch->Describe(Out);
+    if(!Route().IsEmpty())Out.SetStringField(TEXT("goal"),Route());
+}
+
+float FFieldwork::ZoomScale() const { return (1.f-.61f*Zoom)*(Current==1?1.f-.69f*Lean:1.f); }
+void FFieldwork::Controls(float Dt,APlayerController& PC)
+{
+    const auto Key=[&](FKey K){return PC.WasInputKeyJustPressed(K);};
+    if(Key(EKeys::N)||Key(EKeys::Tab)||Key(EKeys::Gamepad_Special_Right)||W.Remote.Tap(FSurveyInput::Notes))Read();
+    if(Key(EKeys::E)||Key(EKeys::LeftMouseButton)||Key(EKeys::Gamepad_FaceButton_Bottom)||W.Remote.Tap(FSurveyInput::Use))Use();
+    if(Key(EKeys::J)||W.Remote.Tap(FSurveyInput::Resume))
+    {
+        if(W.Sail && W.Sail->Active())W.Sail->Guide();
+        else if(!Route().IsEmpty())StopSteering();
+        else Follow(PC.IsInputKeyDown(EKeys::LeftShift)||W.Remote.Is(FSurveyInput::Brisk)?TEXT("shore"):TEXT("inland"));
+    }
+    Focus=PC.IsInputKeyDown(EKeys::Q)||PC.IsInputKeyDown(EKeys::RightMouseButton)||W.Remote.Is(FSurveyInput::Focus);
+    const bool Diving=W.Launch && W.Launch->HasTools();
+    if(W.Launch)W.Launch->CheckDepth(Focus);
+    Zoom=FMath::FInterpTo(Zoom,Focus && !Diving?1.f:0.f,Dt,10.f);
+}
+
+bool FFieldwork::Travel(float Dt,FVector& Walk)
+{
+    if(Notes.AtCamera() || Advance>.96f)
+    {
+        const auto& S=Stations[Current];
+        if(Walk.SizeSquared()>.06 && Lean>.52f && Notes.AtCamera()){Read();return false;}
+        W.Aim.Yaw=S.Bearing.Yaw+FMath::Clamp(FMath::FindDeltaAngleDegrees(S.Bearing.Yaw,W.Aim.Yaw),-17.,17.);
+        W.Aim.Pitch=FMath::Clamp(W.Aim.Pitch,S.Bearing.Pitch-21.,S.Bearing.Pitch+21.);
+        if(Lean<.78f)
+        {
+            W.Aim.Yaw=FMath::FInterpTo(W.Aim.Yaw,S.Bearing.Yaw,Dt,8.f);
+            W.Aim.Pitch=FMath::FInterpTo(W.Aim.Pitch,S.Bearing.Pitch,Dt,8.f);
+        }
+        Walk=(S.StandHere()-W.GetActorLocation()).GetSafeNormal2D()*FMath::Min(1.,FVector::Dist2D(S.StandHere(),W.GetActorLocation())/26.);
+        return true;
+    }
+    if(Seeking)
+    {
+        const auto& S=Stations[ToStation];const FVector Delta=S.StandHere()-W.GetActorLocation();
+        TimeLeft-=Dt;
+        if(Walk.SizeSquared()>.06 || TimeLeft<=0 || Delta.Size2D()<13.){Seeking=false;Walk=FVector::ZeroVector;}
+        else
+        {
+            W.Aim.Yaw+=FMath::FindDeltaAngleDegrees(W.Aim.Yaw,S.Bearing.Yaw)*FMath::Min(1.f,Dt*4.f);
+            W.Aim.Pitch=FMath::FInterpTo(W.Aim.Pitch,-8.,Dt,5.f);
+            Walk=Delta.GetSafeNormal2D()*FMath::Clamp(Delta.Size2D()/52.,.26,1.);
+        }
+    }
+    else if(W.Spur && !Notes.Open && W.Spur->Walk(Dt,Walk))return true;
+    if(Notes.Open)Walk*=.21;
+    return false;
+}
+
+void FFieldwork::Prewarm(int32 Index)
+{
+    if(Index==6){Notes.Open=true;Raise=1;}
+    if(Index==8){Turn=TurnTime*.6f;Spread(Notes.Spread(),true);}
+    if(Index==13){Notes.Open=false;Current=0;Lean=1.;}
+    if(Index==20)Reset();
+}
+
+void FFieldwork::Viewfinder(float Dt,float Set,float& FOV)
+{
+    const auto& S=Stations[Current];
+    const float TargetFov=Current==1?23.9f-6.f*Zoom:63.f-7.f*Zoom;
+    const float Glass=Ease((Lean-.72f)/.28f);
+    FOV=FMath::Lerp(FMath::Lerp(FOV,52.f,Set),TargetFov,Glass);
+    const double Shake=(FMath::Abs(FMath::FindDeltaAngleDegrees(LastTurn,W.Aim.Yaw))+FMath::Abs(W.Aim.Pitch-LastPitch))/FMath::Max(.001f,Dt);
+    if(Notes.AtCamera() && Lean>.94f)Notes.Settle(Dt,FMath::FindDeltaAngleDegrees(S.Bearing.Yaw,W.Aim.Yaw),W.Aim.Pitch-S.Bearing.Pitch,Shake);
+    LastTurn=W.Aim.Yaw;LastPitch=W.Aim.Pitch;
+    W.Eye=FMath::Lerp(W.Eye,S.Finder()-W.Aim.Vector()*4.25,double(Set));
+    if(Advance>1.f)W.View.Pitch+=.23f*FMath::Sin(22.4f*(1.28f-Advance));
+    W.View.Roll*=1.-.94*Set;
+    const bool InGlass=Lean>.765f;
+    S.Sight->SetHiddenInGame(InGlass);S.Plate->SetHiddenInGame(InGlass);
+    Rubber->SetHiddenInGame(!InGlass || FilmGate);Wire->SetHiddenInGame(!InGlass || FilmGate);
+    const double HalfWidth=FMath::Tan(FMath::DegreesToRadians(FOV*.5f));
+    const double Relief=9.45/HalfWidth;
+    Rubber->SetWorldLocationAndRotation(W.Eye+W.View.Vector()*Relief,W.View);
+    Wire->SetWorldLocationAndRotation(W.Eye+W.View.Vector()*(Relief*1.038),W.View);
+    // Let the player lose the horizon briefly as the eye meets the cup,
+    // and again when the leaf shutter operates. No camera cut or HUD.
+    const float Seat=FMath::SmoothStep(.55f,.745f,Lean)*(1.f-FMath::SmoothStep(.795f,.997f,Lean));
+    const float Stroke=1.f-Ease(FMath::Abs(Advance-1.21f)/.093f);
+    const float Overlap=FMath::Max(Seat,Stroke);
+    Stop->SetHiddenInGame(Overlap<.004f);
+    const double Radius=FMath::Lerp(1.19,.322,double(Overlap))*HalfWidth*4.22/1.2;
+    Stop->SetWorldScale3D(FVector(1.,Radius,Radius));
+    Stop->SetWorldLocationAndRotation(W.Eye+W.View.Vector()*4.22,W.View);
+    if(Lean==0 && !Notes.AtCamera())Current=-1;
+}
+
+void FFieldwork::Pose(float Dt)
+{
+    Gap=Lemuria::Opening(W.Clock);
+    if(W.Water)W.Water->SetScalarParameterValue(TEXT("Flush"),float(Gap));
+    if(Advance>0.f)
+    {
+        Advance=FMath::Max(0.f,Advance-Dt);
+        if(Advance==0.f)Read();
+    }
+    Turn=FMath::Max(0.f,Turn-Dt);
+    if(Turn==0 && (Printed!=Notes.Spread() || !Leaf->bHiddenInGame))Spread(Notes.Spread(),false);
+    Lean=FMath::FInterpConstantTo(Lean,Notes.AtCamera() || Advance>.96f?1.f:0.f,Dt,1.48f);
+    if(W.Water)W.Water->SetScalarParameterValue(TEXT("Analyser"),Current==1?Ease(Lean):0.f);
+    Raise=FMath::FInterpConstantTo(Raise,Notes.Open?1.f:0.f,Dt,Notes.Open?1.64f:2.08f);
+    const float Set=Ease(Lean),Readiness=Ease(Raise);
+    float FOV=FMath::Lerp(88.f,47.f,Zoom);
+    FOV=FMath::Lerp(FOV,65.f-3.5f*Zoom,Readiness);
+    const float Turned=1.-Turn/TurnTime;
+    const float Flick=FMath::Sin(Turn*PI/TurnTime);
+    const float Bob=FMath::Sin(W.Clock*1.41f);
+    if(Current>=0)Viewfinder(Dt,Set,FOV);
+    W.Lens->SetFieldOfView(FOV);
+    const bool Holding=Raise>.006f;
+    Paper->SetHiddenInGame(!Holding);
+    for(int32 I=0;I<2;++I)
+    {
+        Hands[I]->SetHiddenInGame(!Holding || !W.VisibleArms);
+        if(W.Body.IsValidIndex(8+I))W.Body[8+I]->SetHiddenInGame(Holding || !W.VisibleArms);
+    }
+    if(!Holding)return;
+    const float Away=1.f-Readiness;
+    const float Reach=36.4f+3.1f*Away+1.6f*Flick-1.6f*Zoom;
+    const FQuat Tilt=FRotator(-6.5f-44.f*Away-10.f*Flick+.283f*Bob,-3.2f+23.f*Away+9.f*Flick,1.4f+21.f*Away-8.f*Flick+.29f*FMath::Cos(W.Clock*1.2)).Quaternion();
+    const FVector Page(Ease(Raise)*Reach+Away*25.,-.36f+Away*14.f+.21f*Bob,.28f+Bob*.136f-36.f*Away-1.8f*Flick);
+    const FQuat C=W.View.Quaternion();const FQuat Q=C*Tilt;const FVector At=W.Eye+C.RotateVector(Page);
+    Paper->SetWorldLocationAndRotation(At,Q);
+    if(Turn>0)
+    {
+        const auto Swing=FQuat(FVector::UpVector,PI*Ease((Turned-.12f)/.76f));
+        Leaf->SetWorldLocationAndRotation(At+Q.RotateVector(FVector(-.62,0,0)),Q*Swing);
+    }
+    // The thumb lifts the corner with the fore-edge and lets the curve in
+    // the stock carry the leaf over. The other hand catches it at the end.
+    const double Catch=Ease((Turned-.57f)/.26f)*Ease((1.f-Turned)/.16f);
+    const double Lift=Ease((Turned-.07f)/.20f)*Ease((.61f-Turned)/.29f);
+    const double Release=Ease((Turned-.29f)/.12f)*Ease((.64f-Turned)/.21f);
+    const FQuat RightTwist(FVector::UpVector,.26*Lift);
+    const FQuat LeftTwist(FVector::UpVector,-.17*Catch);
+    const FVector RightHeel(0,15.,-4.),LeftHeel(0,-15.,-4.);
+    const FVector Right=FVector(-4.89*Lift,.58-.76*Lift+2.21*Release,-1.47+1.94*Lift)+RightHeel-RightTwist.RotateVector(RightHeel);
+    const FVector Left=FVector(.024-2.27*Catch,-.23-1.28*Catch,-3.3+.82*Catch)+LeftHeel-LeftTwist.RotateVector(LeftHeel);
+    Hands[0]->SetWorldLocationAndRotation(At+Q.RotateVector(Left),Q*LeftTwist);
+    Hands[1]->SetWorldLocationAndRotation(At+Q.RotateVector(Right),Q*RightTwist);
+}

@@ -8,6 +8,7 @@
     {"Name": "MorneWorkshop", "Type": "Editor", "LoadingPhase": "Default"}
   ],
   "Plugins": [
+    {"Name": "PlayRelay", "Enabled": true, "Optional": true, "TargetConfigurationDenyList": ["Shipping", "Test"], "PlatformAllowList": ["Linux", "Win64", "Mac"]},
     {"Name": "AndroidFileServer", "Enabled": false},
     {"Name": "ModelContextProtocol", "Enabled": true, "TargetAllowList": ["Editor"]},
     {"Name": "EditorToolset", "Enabled": true, "TargetAllowList": ["Editor"]},

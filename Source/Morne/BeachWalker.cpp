@@ -1,5 +1,9 @@
 #include "BeachWalker.h"
 #include "BeachRecorder.h"
+#include "Fieldwork.h"
+#include "Spur.h"
+#include "Downwind.h"
+#include "Skiff.h"
 #include "ShoreSound.h"
 #include "ShoreStand.h"
 #include "Camera/CameraComponent.h"
@@ -12,6 +16,7 @@
 #include "Engine/DirectionalLight.h"
 #include "Engine/Engine.h"
 #include "Engine/ExponentialHeightFog.h"
+#include "Engine/StaticMesh.h"
 #include "Engine/StaticMeshActor.h"
 #include "Engine/SkyLight.h"
 #include "Engine/World.h"
@@ -20,6 +25,7 @@
 #include "GameFramework/PlayerController.h"
 #include "Kismet/KismetSystemLibrary.h"
 #include "Materials/MaterialInstanceDynamic.h"
+#include "Materials/MaterialInterface.h"
 #include "Misc/CommandLine.h"
 #include "Misc/Parse.h"
 
@@ -50,11 +56,40 @@ ABeachWalker::ABeachWalker()
 void ABeachWalker::BeginPlay()
 {
     Super::BeginPlay();
+    bool Expedition=FParse::Param(FCommandLine::Get(),TEXT("Lemuria"));
+#if WITH_PLAYRELAY
+    // The managed launcher supplies a ticket, not project-specific flags.
+    // Keep an ordinary, unticketed West Shore launch exactly as authored.
+    FString Ticket;
+    Expedition|=GetWorld()->WorldType==EWorldType::Game && !FParse::Param(FCommandLine::Get(),TEXT("PlayRelayAuto")) &&
+        FParse::Value(FCommandLine::Get(),TEXT("PlayRelay="),Ticket) && !Ticket.IsEmpty();
+#endif
+    UMaterialInterface* Outer=Expedition?LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/LeMorne/Materials/M_WestPass.M_WestPass")):nullptr;
+    int32 RetiredSkins=0;
+    if(Expedition && !Outer)UE_LOG(LogTemp,Error,TEXT("LEMURIA missing offshore survey material"));
     for (TActorIterator<AStaticMeshActor> It(GetWorld()); It; ++It)
     {
         auto* C=It->GetStaticMeshComponent();
         if (!C || !C->GetStaticMesh()) continue;
         FName Name=C->GetStaticMesh()->GetFName();
+        // Keep the published bay in the level. Replace its two render skins
+        // only for the expedition; never stack a second depth or reflection.
+        if(Expedition && (Name==TEXT("SM_Beach") || Name==TEXT("SM_Sea")))
+        {
+            const TCHAR* Id=Name==TEXT("SM_Beach") ? TEXT("SM_Strand") : TEXT("SM_SeaBay");
+            const FString Path=FString::Printf(TEXT("/Game/LeMorne/Meshes/%s.%s"),Id,Id);
+            auto* Skin=LoadObject<UStaticMesh>(nullptr,*Path);
+            C->SetMobility(EComponentMobility::Movable);
+            if(!Skin || !C->SetStaticMesh(Skin))
+            {
+                UE_LOG(LogTemp,Error,TEXT("LEMURIA missing survey surface %s"),Id);
+            }
+            else
+            {
+                ++RetiredSkins;
+                UE_LOG(LogTemp,Display,TEXT("LEMURIA shore surface %s"),Id);
+            }
+        }
         if (Name==TEXT("SM_Beach"))
         {
             Beach=C->CreateDynamicMaterialInstance(0);
@@ -67,8 +102,14 @@ void ABeachWalker::BeginPlay()
             C->SetCollisionProfileName(TEXT("BlockAll"));
             C->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics);
         }
-        if (Name==TEXT("SM_Dome")) Sky=C->CreateDynamicMaterialInstance(0);
-        if (Name==TEXT("SM_Sea")) Water=C->CreateDynamicMaterialInstance(0);
+        if (Name==TEXT("SM_Dome"))
+        {
+            // The high camera sees beyond the old 16 km hemisphere. Its
+            // angular illumination stays identical; only depth changes.
+            if(Expedition){C->SetMobility(EComponentMobility::Movable);C->SetWorldScale3D(FVector(7.5));}
+            Sky=C->CreateDynamicMaterialInstance(0);
+        }
+        if (Name==TEXT("SM_Sea")) Water=C->CreateDynamicMaterialInstance(0,Outer);
         if (Name==TEXT("SM_Sea") && FParse::Param(FCommandLine::Get(),TEXT("MorneExposeBed"))) C->SetVisibility(false);
     }
     // Diagnostic-only masks separate the two species in the same frustum.
@@ -160,6 +201,20 @@ void ABeachWalker::BeginPlay()
             C->SetSecondFogDensity(SeaMist);
             C->SetSecondFogHeightFalloff(.492f);
             C->SetSecondFogHeightOffset(55.f);
+            // From the shoulder a ray can meet the water tens of kilometres
+            // away. Do not cut the marine layer off on the visible surface.
+            // Leave the sky plate, now 120 km out, outside the extinction.
+            if(Expedition)
+            {
+                C->SetFogCutoffDistance(10000000.f);
+                C->SetFogMaxOpacity(.956f);
+                // Lighter maritime aerosols than the short, shaded beach
+                // layer. Keep near optical density low and light them from
+                // the unobstructed sky rather than a fixed slate colour.
+                C->SetFogDensity(.00035f);
+                C->SetSecondFogDensity(SeaMist*.167f);
+                Haze=C;
+            }
             SeaMist=C->SecondFogData.FogDensity;
         }
     }
@@ -215,6 +270,36 @@ void ABeachWalker::BeginPlay()
     UpdateSun();
     Arrive(FParse::Param(FCommandLine::Get(),TEXT("MorneTour")));
     LoadBody();
+    if(Expedition)
+    {
+        Spur=MakeShared<FSpur>(*this);
+        if(!Spur->Plant())
+        {
+            UE_LOG(LogTemp,Error,TEXT("LEMURIA incomplete field data"));
+            Spur.Reset();
+        }
+        Field=MakeShared<FFieldwork>(*this);
+        if(!Field->Prepare())
+        {
+            UE_LOG(LogTemp,Error,TEXT("LEMURIA missing survey kit"));
+            Field.Reset();
+        }
+        if(Spur && Field)
+        {
+            Sail=MakeShared<FDownwind>(*this,*Spur);
+            if(!Sail->Plant())
+            {
+                UE_LOG(LogTemp,Error,TEXT("LEMURIA missing wind gear or support"));
+                Sail.Reset();
+            }
+            Launch=MakeShared<FSkiff>(*this,*Spur);
+            if(!Launch->Plant())
+            {
+                UE_LOG(LogTemp,Error,TEXT("LEMURIA missing survey launch or pilot chart"));
+                Launch.Reset();
+            }
+        }
+    }
     FString Output;
     if (FParse::Value(FCommandLine::Get(),TEXT("MorneTake="),Output))
     {
@@ -222,8 +307,15 @@ void ABeachWalker::BeginPlay()
         Recorder=MakeShared<FBeachRecorder>(this);
         Recorder->Prepare();
     }
+    StreamMix=!Recorder && FParse::Param(FCommandLine::Get(),TEXT("LemuriaStream"));
+    // The map still owns the original presentation by default. In a separate
+    // game process, reclaim its superseded LODs during loading, not at the
+    // first timed GC while the player is already walking. Keep SM_Contact.
+    if(RetiredSkins==2 && !GIsEditor && GetWorld()->WorldType==EWorldType::Game)
+        GEngine->ForceGarbageCollection(true);
+    if (!Recorder && !StreamMix) FieldRelay=ISurveyRelay::Open(*this);
     Sound=MakeShared<FShoreSound>();
-    if (!Sound->Start(Atmos,Recorder.IsValid()))
+    if (!Sound->Start(Atmos,Recorder.IsValid() || StreamMix,Spur.IsValid()))
     {
         UE_LOG(LogTemp,Error,TEXT("SHORE missing PCM tracks"));
         Sound.Reset();
@@ -240,6 +332,11 @@ void ABeachWalker::BeginPlay()
 void ABeachWalker::EndPlay(const EEndPlayReason::Type Reason)
 {
     CancelLightStudy();
+    FieldRelay.Reset();
+    Launch.Reset();
+    Sail.Reset();
+    Field.Reset();
+    Spur.Reset();
     if (Recorder) {Recorder->Close(); Recorder.Reset();}
     Atmos->Stop();
     Sound.Reset();
@@ -250,7 +347,9 @@ bool ABeachWalker::GroundAt(const FVector& XY, float& Z, FVector* Normal, bool* 
 {
     FHitResult Hit;
     FCollisionQueryParams Q(SCENE_QUERY_STAT(ShoreFooting),true,this);
-    if (!GetWorld()->LineTraceSingleByChannel(Hit,FVector(XY.X,XY.Y,390.),FVector(XY.X,XY.Y,-480.),ECC_Visibility,Q)) return false;
+    const double Top=Spur && XY.Y>1990. ? FMath::Max(390.,FMath::Max(XY.Z,double(Ground))+224.) : 390.;
+    if (!GetWorld()->LineTraceSingleByChannel(Hit,FVector(XY.X,XY.Y,Top),FVector(XY.X,XY.Y,-480.),ECC_Visibility,Q))
+        return Launch && Launch->Floor(XY,Z,Normal,IsSand);
     if (FirstFrame) UE_LOG(LogTemp,Display,TEXT("SHORE contact %s at %.2f cm"),*GetNameSafe(Hit.GetComponent()),Hit.ImpactPoint.Z);
     Z=Hit.ImpactPoint.Z;
     if (Normal) *Normal=Hit.ImpactNormal;
@@ -261,7 +360,7 @@ bool ABeachWalker::GroundAt(const FVector& XY, float& Z, FVector* Normal, bool* 
 void ABeachWalker::Place(double X,double Y,double Yaw,double Pitch)
 {
     Ground=0;
-    if (!GroundAt(FVector(X,Y,0),Ground))
+    if (!GroundAt(FVector(X,Y,Spur && Y>1990.?38000.:0.),Ground))
     {
         UE_LOG(LogTemp,Error,TEXT("SHORE no ground at %.1f %.1f"),X,Y);
     }
@@ -279,6 +378,9 @@ void ABeachWalker::Place(double X,double Y,double Yaw,double Pitch)
 
 void ABeachWalker::Arrive(bool Guided)
 {
+    if(Launch)Launch->Reset();
+    if(Sail)Sail->Reset();
+    if (Field) Field->Reset();
     if (PrintCount) ClearMarks();
     Place(-585,1155,-114,-8);
     Touring=Guided;
@@ -332,6 +434,7 @@ void ABeachWalker::UpdateSun()
     // Atmospheric attenuation and captured sky colour are separate. A live
     // cubemap uses the current sky material, not the original launch disc.
     if (Fill) Fill->SetIntensity(SkyPower*SkyScale);
+    if (Haze) Haze->SetFogInscatteringColor(FLinearColor(3960.f,4980.f,5980.f,1.f)*SkyPower);
     if (Sun)
     {
         Sun->SetActorRotation(Rotation);
@@ -355,7 +458,8 @@ void ABeachWalker::UpdateSun()
 void ABeachWalker::Move(float Seconds,FVector Dir)
 {
     const auto* PC=Cast<APlayerController>(Controller);
-    const float Speed=Crouch>.3f ? 65.f : PC && PC->IsInputKeyDown(EKeys::LeftShift) ? 211.f : 133.f;
+    const bool Brisk=Remote.Is(FSurveyInput::Brisk) || (PC && PC->IsInputKeyDown(EKeys::LeftShift)) || (Spur && Spur->Brisk());
+    const float Speed=Crouch>.3f ? 65.f : Brisk ? 211.f : 133.f;
     const FVector TravelDir=Dir.GetClampedToMaxSize(1.);
     const double Alignment=FVector::DotProduct(TravelDir.GetSafeNormal2D(),FRotator(0,Aim.Yaw,0).Vector());
     const FVector Want=TravelDir*Speed*(Ground<0?.69:1.)*(.665+.335*FMath::Max(0.,Alignment));
@@ -374,10 +478,16 @@ void ABeachWalker::Move(float Seconds,FVector Dir)
         auto Try=[this,Old](FVector D)
         {
             FVector P=Old+D;
-            P.X=FMath::Clamp(P.X,-5480.,5480.);
-            P.Y=FMath::Clamp(P.Y,-650.,1990.);
+            if(!Spur || P.Y<=1990.)P.X=FMath::Clamp(P.X,-5480.,5480.);
+            P.Y=FMath::Clamp(P.Y,Launch?-2700.:-650.,Spur?85000.:1990.);
+            if(Spur && !Spur->Allows(P))return false;
+            if(Field && !Field->Allows(P))return false;
+            if(Sail && !Sail->Allows(P))return false;
+            if(Launch && !Launch->Allows(P))return false;
             float Z;
-            if (!GroundAt(P,Z) || Z< -46 || Z-Ground>24 || Ground-Z>36) return false;
+            FVector Normal;
+            if (!GroundAt(P,Z,&Normal) || (Launch?!Launch->CanWade(P,Z):Z< -46.f) || Z-Ground>24 || Ground-Z>36) return false;
+            if(Spur && P.Y>2250. && Normal.Z<.54 && Z>Ground+1.5)return false;
             P.Z=Ground=Z;
             SetActorLocation(P);
             return true;
@@ -391,24 +501,29 @@ void ABeachWalker::Move(float Seconds,FVector Dir)
 
 void ABeachWalker::ReadControls(float Dt,APlayerController& PC)
 {
-    auto Down=[&](FKey K){return PC.IsInputKeyDown(K)?1.f:0.f;};
+    using F=FSurveyInput;
+    Remote=FieldRelay ? FieldRelay->Read(Dt,PC) : FSurveyInput();
+    if(Field) Field->Controls(Dt,PC);
+    auto Down=[&](FKey K,uint32 Mask=0){return PC.IsInputKeyDown(K) || Remote.Is(Mask) ? 1.f:0.f;};
     auto Press=[&](FKey K){return PC.WasInputKeyJustPressed(K);};
     float X,Y; PC.GetInputMouseDelta(X,Y);
+    X+=Remote.X; Y+=Remote.Y;
+    if(Field && !FieldRelay){X*=Field->ZoomScale();Y*=Field->ZoomScale();}
     const float StickX=PC.GetInputAnalogKeyState(EKeys::Gamepad_RightX),StickY=PC.GetInputAnalogKeyState(EKeys::Gamepad_RightY);
-    const float Drag=X*.105f+(Down(EKeys::Right)-Down(EKeys::Left)+StickX)*88.f*Dt;
+    const float Drag=X*.105f+(Down(EKeys::Right,F::Right)-Down(EKeys::Left,F::Left)+StickX)*88.f*Dt;
     Aim.Yaw+=Drag;
-    Aim.Pitch=FMath::Clamp(Aim.Pitch+Y*.102f+(Down(EKeys::Up)-Down(EKeys::Down)+StickY)*78.f*Dt,-89.,86.);
+    Aim.Pitch=FMath::Clamp(Aim.Pitch+Y*.102f+(Down(EKeys::Up,F::Up)-Down(EKeys::Down,F::Down)+StickY)*78.f*Dt,-89.,86.);
     Lean=FMath::FInterpTo(Lean,FMath::Clamp(-Drag*.28f,-1.7f,1.7f),Dt,5.f);
-    Crouch=FMath::FInterpTo(Crouch,FMath::Max(Down(EKeys::C),Down(EKeys::LeftControl)),Dt,7.f);
+    Crouch=FMath::FInterpTo(Crouch,FMath::Max(Down(EKeys::C,F::Low),Down(EKeys::LeftControl)),Dt,7.f);
     if (Press(EKeys::B)) Amount=Amount>.5f?0.f:1.f;
-    if (Press(EKeys::L))
+    if (Press(EKeys::L) || Remote.Tap(F::HitLight))
     {
         Study=false;
         TraceFull=!TraceFull;
         UpdateLightingProfile();
     }
     // Override only this view, never the editor, saved renderer settings or a different map.
-    if (Press(EKeys::G))
+    if (Press(EKeys::G) || Remote.Tap(F::Bounce))
     {
         CompareDirect=!CompareDirect;
         Lens->PostProcessSettings.bOverride_DynamicGlobalIlluminationMethod=CompareDirect;
@@ -417,9 +532,9 @@ void ABeachWalker::ReadControls(float Dt,APlayerController& PC)
     }
     if (Press(EKeys::M)) SoundEnabled=!SoundEnabled;
     if (Press(EKeys::K)) RequestLightStudy();
-    if (Press(EKeys::T)) FreezeSun=!FreezeSun;
-    if (Press(EKeys::R)) Arrive(false);
-    if (Press(EKeys::P))
+    if (Press(EKeys::T) || Remote.Tap(F::Hold)) FreezeSun=!FreezeSun;
+    if (Press(EKeys::R) || Remote.Tap(F::Home)) Arrive(false);
+    if (Press(EKeys::P) || Remote.Tap(F::Guide))
     {
         if (Touring) Touring=false;
         else Arrive(true);
@@ -429,15 +544,15 @@ void ABeachWalker::ReadControls(float Dt,APlayerController& PC)
         if (auto* G=GEngine->GetGameUserSettings(); G && G->SupportsHDRDisplayOutput()) G->EnableHDRDisplayOutput(!G->IsHDREnabled(),1000);
     }
     if (Press(EKeys::Escape) && GetWorld()->WorldType==EWorldType::Game) UKismetSystemLibrary::QuitGame(this,&PC,EQuitPreference::Quit,false);
-    const float Change=4.f*(Down(EKeys::RightBracket)-Down(EKeys::LeftBracket));
+    const float Change=4.f*(Down(EKeys::RightBracket,F::Earlier)-Down(EKeys::LeftBracket,F::Later));
     const float Old=DayAngle;
-    DayAngle=FMath::Clamp(Old+Dt*(Change-(FreezeSun?0.f:.0041f)),2.1f,18.f);
+    DayAngle=FMath::Clamp(Old+Dt*(Change-(FreezeSun || (StreamMix && !Remote.Awake)?0.f:.0041f)),2.1f,18.f);
     if (Old!=DayAngle && (Change!=0 || FMath::FloorToInt(Clock*5)!=FMath::FloorToInt((Clock-Dt)*5))) UpdateSun();
     const FRotator Facing(0,Aim.Yaw,0);
-    const FVector Walk=Facing.RotateVector(FVector(Down(EKeys::W)-Down(EKeys::S)+PC.GetInputAnalogKeyState(EKeys::Gamepad_LeftY),Down(EKeys::D)-Down(EKeys::A)+PC.GetInputAnalogKeyState(EKeys::Gamepad_LeftX),0));
+    const FVector Walk=Facing.RotateVector(FVector(Down(EKeys::W,F::Forward)-Down(EKeys::S,F::Back)+PC.GetInputAnalogKeyState(EKeys::Gamepad_LeftY),Down(EKeys::D,F::East)-Down(EKeys::A,F::West)+PC.GetInputAnalogKeyState(EKeys::Gamepad_LeftX),0));
     if (Touring)
     {
-        if (!Walk.IsNearlyZero(.13) || FMath::Abs(Drag)>.025 || FMath::Abs(Y)>.08 || FMath::Abs(StickY)>.09f || Down(EKeys::Up) || Down(EKeys::Down) || Down(EKeys::C) || Down(EKeys::LeftControl))
+        if (!Walk.IsNearlyZero(.13) || FMath::Abs(Drag)>.025 || FMath::Abs(Y)>.08 || FMath::Abs(StickY)>.09f || Down(EKeys::Up,F::Up) || Down(EKeys::Down,F::Down) || Down(EKeys::C,F::Low) || Down(EKeys::LeftControl))
             Touring=false;
         else
         {
@@ -447,7 +562,17 @@ void ABeachWalker::ReadControls(float Dt,APlayerController& PC)
             return;
         }
     }
-    Move(Dt,Walk);
+    if(Sail && Sail->Active())
+    {
+        const auto Sticks=Facing.UnrotateVector(Walk);
+        Sail->Step(Dt,Sticks.X,Sticks.Y);
+        return;
+    }
+    if(Spur && Spur->Climb(Dt,FVector::DotProduct(Walk,Facing.Vector())))return;
+    if(Launch && Launch->Step(Dt,Walk,Down(EKeys::C,F::Low)||Down(EKeys::LeftControl),Down(EKeys::SpaceBar,F::Secondary)))return;
+    FVector Intent=Walk;
+    if(Field) Field->Travel(Dt,Intent);
+    Move(Dt,Intent);
 }
 
 void ABeachWalker::Tick(float Seconds)
@@ -471,10 +596,16 @@ void ABeachWalker::Tick(float Seconds)
         ++SkyUpdates;
     }
     Clock=Recorder ? GetWorld()->GetTimeSeconds() : Clock+Dt;
+    const bool Rehearsal=StreamMix && !StreamArmed;
+    if(Rehearsal)PrepareStream();
+    else if(StreamMix)MonitorStream();
     const bool Scripted=Recorder && Recorder->Camera(Dt,*PC);
-    if (!Scripted) ReadControls(Dt,*PC);
-    UpdateBody(Dt);
-    UpdateWake(Dt);
+    if (!Scripted && !Rehearsal) ReadControls(Dt,*PC);
+    if((!Sail || !Sail->OwnsFeet()) && (!Launch || (!Launch->On() && !Launch->Swimming())))
+    {
+        if(!Spur || !Spur->Scrambling())UpdateBody(Dt);
+        UpdateWake(Dt);
+    }
     const FVector P=GetActorLocation();
     const float Breath=FMath::Sin(Clock*1.41f);
     const float StepSwing=FMath::Sin(Stride);
@@ -489,8 +620,13 @@ void ABeachWalker::Tick(float Seconds)
     View.Roll=Amount*(Lean+.64f*StepSwing*Pace+.06f*Breath);
     View.Pitch+=Amount*(.21f*FMath::Cos(2.f*Stride+.35f)*Pace+.048f*Breath);
     View.Yaw+=Amount*.23f*Pace*FMath::Cos(Stride);
+    if(Field) Field->Pose(Dt);
+    if(Spur) Spur->Pose();
+    if(Sail) Sail->Pose();
+    if(Launch) Launch->Pose(Dt);
     Lens->SetWorldLocationAndRotation(Eye,View);
-    if (Sound) Sound->Update(Ground,Pace,View.Yaw,Steps,SoundEnabled);
+    if (Sound && !Rehearsal) Sound->Update(Ground,Pace,View.Yaw,Steps,SoundEnabled,GetActorLocation().Y*.01,Spur && Spur->Scrambling(),Sail?Sail->Airspeed():0.f);
+    if (FieldRelay && Sound && StreamMix && !Rehearsal) FieldRelay->AfterMix();
 }
 
 void ABeachWalker::CalcCamera(float DeltaTime,FMinimalViewInfo& Out)

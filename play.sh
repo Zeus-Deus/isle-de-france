@@ -6,7 +6,7 @@ U=${UE_ROOT:-"$HOME/Downloads/UnrealEngine-5.9.0"}
 GAME="$P/Builds/Linux/Morne.sh"
 if [[ ${1:-} == --check ]]; then
     test -s "$P/Morne.uproject" && test -s "$P/Content/LeMorne/WestShore.umap" && test -s "$P/Content/Field/Swash.pcm" && test -s "$P/Content/Field/Runup.hgt" || exit 2
-    if [[ -x $GAME ]]; then printf 'UE 5.9 / Morne.uproject → %s\n' "$GAME"; exit 0; fi
+    if [[ -x $GAME && ${MORNE_EDITOR_GAME:-0} != 1 ]]; then printf 'UE 5.9 / Morne.uproject → %s\n' "$GAME"; exit 0; fi
     [[ -x $U/Engine/Binaries/Linux/UnrealEditor ]] || { printf 'Missing UE 5.9, set UE_ROOT.\n' >&2; exit 2; }
     printf 'UE 5.9 / %s (game mode)\n' "$P/Morne.uproject"; exit 0
 fi

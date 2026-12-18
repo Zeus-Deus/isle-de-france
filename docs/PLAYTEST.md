@@ -1,0 +1,52 @@
+# LEMURIA · playing the development build
+
+**Start at the grove.** Choose **Enter the shore**, then **N** to read the field book. Use **E** to turn a page and **N** to put it away. Walk up to the orange tripod near the water. Use **E** to look through it, let the view settle, then use **E** again. The next sheet unlocks when you take the picture, not when you walk past the camera.
+
+## Local PlayRelay station
+
+The browser shows the actual Unreal camera, not a WebGL scene or a recording. Use one tab on the same Linux machine as the game. The station uses PlayRelay 0.4.0, its Docker Compose broker and an isolated, offscreen Unreal 5.9 development player. It streams the game's stereo mix. No desktop, microphone or speaker capture is needed.
+
+For a clean start, [set up the engine](../BUILDING.md) and use the real Git LFS objects. You need Python 3.12 with `Tools/relay/requirements.txt`, a trusted [PlayRelay 0.4.0 checkout](https://github.com/Zeus-Deus/playrelay/tree/v0.4.0), Docker Compose, the pinned images from the game, station and installed broker definitions, the NVIDIA Vulkan ICD and a `nvidia.com/gpu=0` CDI device. Building the project-local Vulkan upload layer needs a C++17 compiler and Vulkan headers.
+
+From the project directory, set `UE_ROOT` to the directory containing `Engine`, `RELAY` to the installed PlayRelay checkout and `PY` to the interpreter in your private virtual environment. For a new environment install the dependencies with `"$PY" -m pip install -r Tools/relay/requirements.txt`. Keep the store outside the project in a real directory owned by you, not a symlink.
+
+```sh
+git lfs pull
+"$PY" -IB Tools/relay/prepare.py "$RELAY"
+./build.sh
+./editor.sh --check
+./play.sh --check
+MORNE_EDITOR_GAME=1 ./play.sh --check
+"$PY" -IB Tools/relay/playtest.py "$RELAY" --engine "$UE_ROOT" --check
+STORE="$HOME/.cache/lemuria-playtest"
+mkdir -m 700 -p "$STORE"
+"$PY" -IB Tools/relay/playtest.py "$RELAY" --engine "$UE_ROOT" --store "$STORE" --slot walk --scale 60
+```
+
+Wait for `Play LEMURIA:`. The first run may spend a while compiling shaders. Open the **printed loopback URL**. If the default port (8080) is busy, choose another with `--port`. `--check` alone doesn't run a game. The launcher waits for the map, prewarmed rendering, increasing camera frames and the live game actions. No token belongs in the URL or in chat. Don't expose the port to other machines or forward the broker. Keep the project and engine content read-only during a session.
+
+For native play instead, close the station and use `MORNE_EDITOR_GAME=1 ./play.sh -Lemuria`. Omit `-Lemuria` for the original West Shore experiment. A previously packaged player can be older than these sources.
+
+## Controls and recovery
+
+- **WASD** move, **mouse / arrows** look, **Shift** brisk walk, **C** crouch, **Q** inspect, **E** use, **N** read or put away. **J** follows the next stretch or stops following. **Shift+J** takes the return direction. Steering by hand takes over. The cover's **Controls** section also explains the wing, launch, diving and touch controls. On touch, hold **J** to go back.
+- **Esc** hands the controls back and stops browser sound. A fresh click is required to resume. **M** mutes; **F** toggles fullscreen on supported browsers. **G** switches indirect lighting for comparison, **T** holds the sun and **R** returns to the beach. If the pointer stays free, drag to look.
+- Close a previous tab before opening another. If a viewer was abandoned, allow a few seconds for the visit to expire. If fresh video stops, the page releases the controls rather than continuing blind. Competing GPU work can cause long gaps. Wait for a live picture, choose **Resume** and start the next movement yourself. Never copy a ticket or manually restore a lease.
+- **Stop:** Ctrl-C in the launching terminal, or create an empty `stop` file in the exact private run directory printed at startup. Wait for `Closed this playtest.` before rebuilding. This does not stop unrelated editors. A clean, unexpected game exit after admission may restart the game **once**. A crash, failed rendering admission or intentional stop should not.
+- **Progress:** only accepted observations survive restarting. Reusing the same store and slot starts at the grove with those pages available. Position, hand poses, steering, the pressure cycle and temporary camera alignment do not persist. Use a new slot (1–24 letters, numbers or hyphens) for a fresh test. The browser's logbook is under the private store's `Saved/Lemuria`, separate from a normal editor run. An unrecognised file is preserved, not repaired or overwritten.
+
+## Optional route notes · spoilers
+
+1. After the shore photograph, close the book and follow the orange webbing inland. At each rope look toward the anchor, use **E**, climb with **W** or descend with **S**. Rest by releasing the controls. At the high station hold the shot until the moving foam separates from the gap. If the shutter won't take, wait for the gap and try again.
+2. Turn toward the bag by the windsock, use **E** and wait for the wing. Release the keys, hold **W** to run, then let go once clear. **J** resumes assistance after steering. On the beach, find the two rails of the launch, face them and use **E**. Walk up the deck or use **J**. Inspect and repack case 26 before taking the wheel.
+3. For the separate shallow reef, **N** at the wheel steers to the cleaning station. For the second bearing, take **both** photos and examine the case dial. **J** at the wheel takes the launch to the cut; at rest press **J** again. At the next stop use **E** to leave the helm, **N** to approach the rack, **E** to fit the kit, **J** to approach the ladder and **E** to enter the water.
+4. **N** switches the lamp underwater. **Q** raises the wrist: long hand depth, short hand reserve. **C** dives, **Space** rises. Use **J** for one leg at a time. At each pale pull, face it, use **E** and wait for the mechanism. Check the dial between the doors. Continue through the turning passage and out of the sheltered pool. At the grate, stand still, face the clamp and listen. Give the room time to answer.
+5. Stop following before using **Shift+J** to go back. At the surfaced rail use **E** to climb aboard. Go to the rack and stow the kit, take the wheel, then use **Shift+J** to return. The routes, times, air model and pressure machinery are fictional gameplay, not guidance for hiking, flying or diving.
+
+## Integration and updates
+
+The project owns the pawn, `Source/Morne/SurveyRelay.cpp`, the stereo mix and `.playrelay/extensions/fieldwork.json`. The adapter under `Plugins/PlayRelay` belongs to PlayRelay. The lock is in `extension` / `follow` mode. One game-owned session registers the fieldwork actions plus bounded look; **do not** add an automatic second controller. The manifest declares a contract; it grants no access. `Tools/relay/control.py` uses the installed player MCP over stdio. The human, spectator and adapter have separate roles. Keep all private runtime files, generated modules and logs out of version control.
+
+Ordinary `prepare.py` is read-only. Starting Compose or opening the editor does not update the adapter. If that check reports a mismatch, keep any local changes; inspect `"$PY" -IB "$RELAY" sync "$PWD" --dry-run` first. Use `"$PY" -IB Tools/relay/prepare.py "$RELAY" --build` only in a trusted, idle development copy with the engine set up. This invokes the managed run/build check and verifies live registration. Review the project lock and stock sources together, rebuild the modules, then retest movement, takeover, video and audible sound. A failed automatic update can restore managed sources and the lock, not your game edits or old compiled modules.
+
+Native field kit authoring is separate from the PlayRelay player. The kit uses `Tools/expedition/kit.py`, metre-space fixtures, a marked contact sheet made from the project's own captures, and a material atlas whose pages can be changed on the actual field book. Do not copy the work-in-progress reference textures into any other project. The saved assets in `Content` are authoritative in play. Changing a recipe or shader does not rebuild a saved package. Use a disposable art copy and a separate cold reopen as in [BUILDING.md](../BUILDING.md). Preserve the [source notices](../CREDITS.md). See the [build journal](BUILD-JOURNAL.md) and [story and roadmap](LEMURIA.md).

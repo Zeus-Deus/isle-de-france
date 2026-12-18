@@ -1,5 +1,9 @@
 #include "BeachRecorder.h"
 #include "BeachWalker.h"
+#include "Fieldwork.h"
+#include "Spur.h"
+#include "Downwind.h"
+#include "Skiff.h"
 #include "ShoreLinear.h"
 #include "ShoreSound.h"
 #include "ShoreStand.h"
@@ -74,6 +78,51 @@ void FBeachRecorder::Prepare()
     FParse::Value(Cmd,TEXT("Prewarm="),WarmTarget);
     WarmTarget=FMath::Max(WarmTarget,64);
     bInput=Route==TEXT("input") || Route==TEXT("relight") || Route==TEXT("switch") || Route==TEXT("guide") || Route==TEXT("handover") || Route==TEXT("exposure") || Route==TEXT("inspect");
+    bInput|=Route==TEXT("archive") || Route==TEXT("notch") || Route==TEXT("clearing");
+    const bool Offshore=Route==TEXT("reeftrip") || Route==TEXT("tideline");
+    if(Route==TEXT("tideline"))Tide=TEXT("frame,x,y,z,inside,target,back,stand,load,first,last,head,phase,handle,contact,gap,mask,light,tilt,pressure,crank,left_sole,right_sole,loose_fins,fingers,stowage,sensor,sample_at,vane_deg,pivot_mm,ring_x,ring_y,ring_age,curl,roll_deg,slide_mm,side_mm,palm_error,stage\n");
+    SoundingTools=Offshore && FParse::Param(Cmd,TEXT("SoundingTools"));
+    if(Offshore)Gauge=TEXT("frame,wrist,read,torch,power,lumens,gas,metres,minute,short,palm_gap,mount,light_gap,bend,dialx,dialy,dialz,normalx,normaly,normalz,beamx,beamy,beamz,rayx,rayy,rayz,left_open,right_open,right_hold,long_hand,short_hand,beam_on,half_angle,core_angle\n");
+    if(Route==TEXT("firstswim") || Route==TEXT("shoalstudy") || Offshore)
+    {
+        bInput=true;WarmTarget=FMath::Max(WarmTarget,FSkiff::SettleAt+31);
+        Dive=TEXT("frame,swim,wet,lens,audio,depth,clear,reserve,travel,stroke,surface,ground,hands,span,head,lflex,rflex,scull");
+        for(const TCHAR* Part:{TEXT("lpalm"),TEXT("larm"),TEXT("lsleeve"),TEXT("lshoe"),TEXT("lshin"),TEXT("lthigh"),
+                               TEXT("rpalm"),TEXT("rarm"),TEXT("rsleeve"),TEXT("rshoe"),TEXT("rshin"),TEXT("rthigh")})
+            for(int32 I=0;I<12;++I)Dive+=FString::Printf(TEXT(",%s_%d"),Part,I);
+        for(const TCHAR* Side:{TEXT("port"),TEXT("starboard")})
+        {
+            Dive+=FString::Printf(TEXT(",%sx,%sy,%sz"),Side,Side,Side);
+            for(int32 I=0;I<9;++I)Dive+=FString::Printf(TEXT(",%s_%d"),Side,I);
+        }
+        Dive+=TEXT(",fins\n");
+        if(Route==TEXT("shoalstudy") || Offshore)Life=TEXT("frame,id,kind,shown,x,y,z,pitch,yaw,roll,stroke\n");
+    }
+    if(Route==TEXT("fitting") || Offshore)
+    {
+        Outfit=TEXT("frame,time,equipped,loaded,motor,reach,head");
+        for(const TCHAR* Part:{TEXT("bottle"),TEXT("reg"),TEXT("mask"),TEXT("grip")})
+            for(int32 I=0;I<12;++I)Outfit+=FString::Printf(TEXT(",%s_%d"),Part,I);
+        Outfit+=TEXT(",exhaust,shiftx,shifty,shiftz,cheek_l,cheek_r\n");
+    }
+    if(Route==TEXT("coasting") || Route==TEXT("fitting") || Offshore)
+    {
+        bInput=true;WarmTarget=FMath::Max(WarmTarget,FSkiff::SettleAt+31);
+        Passage=TEXT("frame,phase,x,y,z,yaw,pitch,roll,speed,gas,revs,rudder,distance,tread,fold,rider,deck_x,deck_y,latch,lid,dial,bearing,auto,clear,wash,contact,grip,span,head,lx,ly,lz,rx,ry,rz,index_x,index_y,index_z,dial_n_x,dial_n_y,dial_n_z,reading,lens,fitted,grip_error,left_rail,right_rail,bar_gap,left_tab,right_tab,left_pad,right_pad");
+        Passage+=TEXT(",left_flex,right_flex");
+        for(const TCHAR* Part:{TEXT("lshin"),TEXT("lthigh"),TEXT("rshin"),TEXT("rthigh"),TEXT("lpalm"),TEXT("rpalm"),TEXT("ltongue"),TEXT("rtongue")})
+            for(int32 I=0;I<12;++I)Passage+=FString::Printf(TEXT(",%s_%d"),Part,I);
+        Passage+=TEXT("\n");
+    }
+    if(Route==TEXT("downwind"))
+    {
+        bInput=true;WarmTarget=FMath::Max(WarmTarget,136);
+        Flight=TEXT("frame,phase,active,observations,run,time,distance,heading,roll,flare,sail,belt,assisted,error,reach,speed,sink,bag,pickup,saddle,pack_y,pack_z,occlusion,port,starboard,cuff_gap,head_gap");
+        for(const TCHAR* Part:{TEXT("lower"),TEXT("upper")})
+            for(int32 I=0;I<3;++I)for(int32 J=0;J<4;++J)
+                Flight+=FString::Printf(TEXT(",%s%d%d"),Part,I,J);
+        Flight+=TEXT("\n");
+    }
     bBench=FParse::Param(Cmd,TEXT("MorneBenchmark"));
     bRaw=FParse::Param(Cmd,TEXT("MorneRaw"));
     if (!bBench && FParse::Param(Cmd,TEXT("MorneLinear"))) Linear=FSceneViewExtensions::NewExtension<FShoreLinear>();
@@ -92,8 +141,22 @@ void FBeachRecorder::Prepare()
     }
     Pose(Route);
     if (bFinished) return;
+    if(Route==TEXT("firstswim") && !bBench && Walker->Field && !Walker->Field->AllowSave && FParse::Param(Cmd,TEXT("MorneTraceCrown")))
+    {
+        // Isolate only the hidden walking silhouette in a matched diagnostic.
+        Walker->Body[7]->SetCastShadow(false);
+        UE_LOG(LogTemp,Display,TEXT("TAKE crown reference: biped shadow-only bust excluded"));
+    }
+    if(Route==TEXT("clearing"))
+    {
+        Sighting=TEXT("frame,opening,count,aligned,lens,spread\n");
+        // The wire and rubber sit behind the film plane. Suppress only the
+        // eyepiece during this isolated, non-saving reprographic exposure.
+        Walker->Field->FilmGate=!bBench && FParse::Param(Cmd,TEXT("MorneNegative"));
+    }
     DrawHandle=Client->OnEndDraw().AddRaw(this,&FBeachRecorder::AfterDraw);
-    Footing=TEXT("frame,leg,x,y,z,yaw,clearance,lift,span,swing,soft,seated,surface,damp\n");
+    Footing=TEXT("frame,leg,x,y,z,yaw,clearance,lift,span,swing,soft,seated,surface,damp,press_x,press_y,press_z\n");
+    if(Route==TEXT("notch")) Scramble=TEXT("frame,face,belt,weight,leftx,lefty,leftz,leftspan,leftcurl,rightx,righty,rightz,rightspan,rightcurl\n");
     Rows=TEXT("frame,driver,key,x,y,z,height,eyex,eyey,eyez,yaw,pitch,roll,steps,sun,pending,world,real_ms,gi,tour,sun_lux,sun_kelvin,sky_scale,lighting,gather\n");
     UE_LOG(LogTemp,Display,TEXT("TAKE prewarm %s, %d fps, target %d images"),*Route,Rate,Length);
 }
@@ -120,11 +183,69 @@ void FBeachRecorder::Pose(const FString& Name)
     else if (Name==TEXT("promenade")) Walker->Place(175,256,-92,-10);
     else if (Name==TEXT("trail")) Walker->Place(-348,340,0,-12);
     else if (Name==TEXT("shade")) Walker->Place(-500,1040,-61,-6);
-    else if (Name==TEXT("ramble") || Name==TEXT("guide") || Name==TEXT("handover")) Walker->Arrive(false);
+    else if (Name==TEXT("ramble") || Name==TEXT("guide") || Name==TEXT("handover") || Name==TEXT("archive")) Walker->Arrive(false);
     else if (Name==TEXT("detail")) Walker->Place(-160,443,8,-56);
     else if (Name==TEXT("shore")) Walker->Place(-355,263,-32,-11);
     else if (Name==TEXT("input") || Name==TEXT("relight")) Walker->Place(-490,660,-46,-6);
     else if (Name==TEXT("inspect")) Walker->Place(-366,498,-8,-11);
+    else if(Name==TEXT("tideline") && Walker->Launch && Walker->Field && !Walker->Field->AllowSave && !bBench)
+    {
+        // A stopped launch, the same unfitted rack and the second bearing.
+        // Never set the diver, a gate, the exposure or the air after frame 0.
+        Walker->Field->Reset();Walker->Launch->Reset();
+        if(Warm<FSkiff::SettleAt)Walker->Place(0.,-960.,-90.,-13.);
+        else if(!Walker->Launch->RehearseCourt())Fail(TEXT("no room by the second bearing"));
+    }
+    else if(Name==TEXT("reeftrip") && Walker->Launch && Walker->Field && !Walker->Field->AllowSave && !bBench)
+    {
+        Walker->Field->Reset();Walker->Launch->Reset();
+        if(Warm<FSkiff::SettleAt)Walker->Place(0.,-960.,-90.,-13.);
+        else if(!Walker->Launch->RehearsePass())Fail(TEXT("no room by port ladder"));
+    }
+    else if(Name==TEXT("shoalstudy") && Walker->Launch && Walker->Field && !Walker->Field->AllowSave && !bBench)
+    {
+        Walker->Field->Reset();Walker->Launch->Reset();
+        if(Warm<FSkiff::SettleAt)Walker->Place(0.,-960.,-90.,-13.);
+        else if(!Walker->Launch->RehearseReef())Fail(TEXT("reef initial conditions"));
+    }
+    else if(Name==TEXT("firstswim") && Walker->Launch && Walker->Field && !Walker->Field->AllowSave && !bBench)
+    {
+        // A locked start inside the wading strip. Real movement crosses
+        // both boundaries; there is no corresponding public move or save.
+        Walker->Field->Reset();Walker->Launch->Reset();Walker->Place(0.,-960.,-90.,-13.);
+    }
+    else if((Name==TEXT("coasting") || Name==TEXT("fitting")) && Walker->Launch && Walker->Field && !Walker->Field->AllowSave && !bBench)
+    {
+        // Isolated after-landing contact test. No live seat can restore a
+        // vehicle or move to the deck. Use ordinary input for every transfer.
+        auto& Field=*Walker->Field;
+        Field.Notes.Restore(2);Field.Reset();Walker->Launch->Reset();
+        Walker->Place(4365.8361,571.6357,-127.14,-8.);
+        Walker->Launch->RehearseLanding();
+    }
+    else if(Name==TEXT("downwind") && Walker->Sail && Walker->Field && Walker->Field->Stations.Num()==2 && !Walker->Field->AllowSave)
+    {
+        // A non-saving fitting rehearsal, with the regular controls from
+        // the first frame onward. Live play still requires both exposures.
+        auto& Field=*Walker->Field;
+        Walker->Sail->Reset();Field.Notes.Restore(2);Field.Reset();
+        const auto Start=Field.Stations[1].StandHere();
+        Walker->Place(Start.X,Start.Y,-4.6,-37.);
+    }
+    else if(Name==TEXT("clearing") && Walker->Field && Walker->Field->Stations.Num()==2 && !Walker->Field->AllowSave)
+    {
+        // Isolated, non-saving camera rehearsal. No live player or relay
+        // operation can invoke it. Route proofs start at the actual beach.
+        auto& Field=*Walker->Field;
+        Field.Notes.Restore(1);Field.Reset();
+        const auto& Rig=Field.Stations[1];const FVector Start=Rig.StandHere();
+        Walker->Place(Start.X,Start.Y,Rig.Bearing.Yaw,Rig.Bearing.Pitch);
+    }
+    else if (Name==TEXT("notch") && Walker->Spur)
+    {
+        const FVector Rest=Walker->Spur->AtDistance(481.11);
+        Walker->Place(Rest.X,Rest.Y,80.11,14.);
+    }
     else if (Name==TEXT("switch")) Walker->Place(0,300,191,-7);
     else if (Name==TEXT("custom"))
     {
@@ -148,6 +269,217 @@ void FBeachRecorder::Drive(APlayerController& PC)
         if (PC.IsInputKeyDown(K)!=Held)
             PC.InputKey(FInputKeyEventArgs(Client->Viewport,FInputDeviceId::CreateFromInternalId(0),K,Held?IE_Pressed:IE_Released,Held?1.f:0.f,false,FPlatformTime::Cycles64()));
     };
+    if(Route==TEXT("tideline"))
+    {
+        const auto Tap=[T](double When){return T>=When && T<When+.145;};
+        const auto& Boat=*Walker->Launch;
+        const bool Moving=!Boat.Route().IsEmpty();
+        bool Bottle=Tap(.54) || Tap(27.5),Use=Tap(2.07) || Tap(15.96);
+        bool Go=Tap(13.45) || Tap(23.05),Home=false,Read=false;
+        if(T>=23.37)
+        {
+            if(Moving)TideAt=T;
+            const double Pause=T-TideAt;
+            // Observe actual arrival; a nudge on the return line is not a
+            // seek. Do not write a goal or skip a pause for the recorder.
+            if(!Moving)
+            {
+                const double Hold[]={4.36,2.77,2.02,2.54,2.15,4.14,4.33,4.67,12.36,2.04,7.44,2.11};
+                if(TideStage<int32(UE_ARRAY_COUNT(Hold)) && Pause>Hold[TideStage])
+                {
+                    Use=TideStage==1 || TideStage==3 || TideStage==9 || TideStage==11;
+                    if(TideStage==3)TideReadEnd=T+5.88;
+                    Home=TideStage==8;Bottle=TideStage==10;Go=!Use && !Bottle;
+                    ++TideStage;TideAt=T;
+                }
+            }
+            // Read at the lip, then again across the bypass. Do not spend
+            // the inspection pressing the same hand against the crank.
+            Read=(TideStage==0 && !Moving && Pause>.68 && Pause<3.33) ||
+                 (T>TideReadEnd-4.10 && T<TideReadEnd) || (TideStage==6 && Pause>1.17 && Pause<3.41);
+            // Tip the ordinary stick far enough to see both planted toes,
+            // not just the next tread. Reverse the same movement before J.
+            Input(EKeys::Down,TideStage==7 && Pause>.83 && Pause<1.77);
+            Input(EKeys::Up,TideStage==7 && Pause>2.79 && Pause<3.75);
+        }
+        Input(EKeys::Q,Read);Input(EKeys::N,Bottle);Input(EKeys::E,Use);
+        Input(EKeys::LeftShift,Home);Input(EKeys::J,Go);
+        Key=Go?(Home?TEXT("ShiftJ"):TEXT("J")):Use?TEXT("E"):Bottle?TEXT("N"):Read?TEXT("Q"):TEXT("Idle");return;
+    }
+    if(Route==TEXT("shoalstudy"))
+    {
+        // A non-saving lighting study. Turn from the solitary swimmer to
+        // the school, then swim up to the branching head to the southeast.
+        const auto Stroke=[&](FKey K,double From,double To,int32 Counts)
+        {
+            const int32 Units=FMath::RoundToInt(Counts*Ease(From,To,T+1./Rate))-FMath::RoundToInt(Counts*Ease(From,To,T));
+            if(Units)PC.InputKey(FInputKeyEventArgs(Client->Viewport,FInputDeviceId::CreateFromInternalId(0),K,float(Units),1.f/Rate,1,FPlatformTime::Cycles64()));
+        };
+        Stroke(EKeys::MouseX,.31,5.55,-293);Stroke(EKeys::MouseX,6.35,10.06,-1024);
+        Stroke(EKeys::MouseX,10.41,16.76,1190);Stroke(EKeys::MouseX,17.,21.65,1030);
+        Stroke(EKeys::MouseY,1.08,4.14,61);Stroke(EKeys::MouseY,14.4,17.41,-223);
+        Stroke(EKeys::MouseY,23.21,26.24,-209);Stroke(EKeys::MouseY,27.23,30.23,295);
+        const bool Go=T>21.8 && T<25.38;Input(EKeys::W,Go);
+        Key=Go?TEXT("W"):TEXT("Idle");return;
+    }
+    if(Route==TEXT("firstswim"))
+    {
+        const bool Forward=(T>.55 && T<17.15) || (T>24. && T<39.);
+        const bool Duck=T>=11.4 && T<21.4;
+        Input(EKeys::W,Forward);Input(EKeys::C,Duck);Input(EKeys::SpaceBar,T>=21.4 && T<23.2);
+        const auto Stroke=[&](FKey K,double From,double To,int32 Counts)
+        {
+            const int32 Units=FMath::RoundToInt(Counts*Ease(From,To,T+1./Rate))-FMath::RoundToInt(Counts*Ease(From,To,T));
+            if(Units)PC.InputKey(FInputKeyEventArgs(Client->Viewport,FInputDeviceId::CreateFromInternalId(0),K,float(Units),1.f/Rate,1,FPlatformTime::Cycles64()));
+        };
+        Stroke(EKeys::MouseY,1.08,2.38,-540);Stroke(EKeys::MouseY,3.37,5.55,521);
+        Stroke(EKeys::MouseY,10.22,12.88,-312);Stroke(EKeys::MouseY,14.61,18.02,1145);
+        Stroke(EKeys::MouseX,18.3,22.07,1714);Stroke(EKeys::MouseY,19.24,21.21,-790);
+        Stroke(EKeys::MouseY,26.34,28.61,-421);Stroke(EKeys::MouseY,29.24,31.12,406);
+        Key=Duck?TEXT("C"):Forward?TEXT("W"):TEXT("Idle");return;
+    }
+    if (Route==TEXT("reeftrip"))
+    {
+        auto Tap=[T](double When){return T>=When && T<When+.145;};
+        const bool Bottle=Tap(.54)||Tap(64.85)||(SoundingTools && (Tap(37.72)||Tap(46.04)));
+        const bool ReadDepth=SoundingTools && ((T>28.22 && T<31.18)||(T>41.04 && T<43.57));
+        Input(EKeys::Q,ReadDepth);
+        const bool Use=Tap(2.07)||Tap(15.96)||Tap(58.25)||Tap(66.3);
+        const bool Home=Tap(44.7),Go=Tap(13.45)||Tap(23.05)||Home;
+        const bool Descend=T>=24.74 && T<26.92;
+        Input(EKeys::N,Bottle);Input(EKeys::E,Use);Input(EKeys::LeftShift,T>44.54 && T<45.12);
+        Input(EKeys::J,Go);Input(EKeys::C,Descend);
+        Input(EKeys::Left,T>34.24 && T<35.12);Input(EKeys::Right,T>38.4 && T<39.74);
+        Input(EKeys::Down,T>40.23 && T<41.08);Input(EKeys::Up,T>42.48 && T<43.29);
+        Key=Go?TEXT("J"):Use?TEXT("E"):Bottle?TEXT("N"):Descend?TEXT("C"):ReadDepth?TEXT("Q"):TEXT("Idle");return;
+    }
+    if (Route==TEXT("fitting"))
+    {
+        // Same start and approach as the earlier mechanical passage. No
+        // direct actor commands on the clock, including taking off the kit.
+        auto Tap=[T](double When){return T>=When && T<When+.13;};
+        const bool Follow=Tap(.65),Bottle=Tap(23.47)||Tap(39.94);
+        const bool Use=Tap(17.)||Tap(25.21)||Tap(41.38);
+        Input(EKeys::E,Use);Input(EKeys::N,Bottle);Input(EKeys::J,Follow);
+        Input(EKeys::Right,T>36.45 && T<37.13);Input(EKeys::Down,T>36.46 && T<37.32);
+        Input(EKeys::Left,T>38.4 && T<39.17);
+        Key=Follow?TEXT("J"):Bottle?TEXT("N"):Use?TEXT("E"):TEXT("Idle");return;
+    }
+    if (Route==TEXT("coasting"))
+    {
+        auto Tap=[T](double When){return T>=When && T<When+.13;};
+        const bool Follow=Tap(.65)||Tap(23.4)||Tap(35.05)||Tap(41.8);
+        const bool Use=Tap(17.)||Tap(26.65)||Tap(29.48)||Tap(32.4)||Tap(38.45);
+        Input(EKeys::E,Use);Input(EKeys::J,Follow);
+        const auto Stroke=[&](FKey K,double From,double To,int32 Counts)
+        {
+            const int32 Units=FMath::RoundToInt(Counts*Ease(From,To,T+1./Rate))-FMath::RoundToInt(Counts*Ease(From,To,T));
+            if(Units)PC.InputKey(FInputKeyEventArgs(Client->Viewport,FInputDeviceId::CreateFromInternalId(0),K,float(Units),1.f/Rate,1,FPlatformTime::Cycles64()));
+        };
+        Stroke(EKeys::MouseY,17.89,18.86,-405);
+        Stroke(EKeys::MouseY,19.65,21.82,379);
+        Stroke(EKeys::MouseY,22.15,22.89,-375);
+        Stroke(EKeys::MouseY,31.9,32.66,-81);
+        Stroke(EKeys::MouseY,42.5,44.3,109);
+        Stroke(EKeys::MouseX,48.,51.5,-1460);Stroke(EKeys::MouseY,49.,51.6,-135);
+        Stroke(EKeys::MouseX,56.2,59.9,1460);Stroke(EKeys::MouseY,56.7,59.7,135);
+        Stroke(EKeys::MouseX,91.,94.5,1450);Stroke(EKeys::MouseY,91.,94.4,-59);
+        Stroke(EKeys::MouseX,100.,104.,-1450);Stroke(EKeys::MouseY,100.,104.,59);
+        Key=Use?TEXT("E"):Follow?TEXT("J"):TEXT("Idle");
+        return;
+    }
+    if (Route==TEXT("downwind"))
+    {
+        const bool Clip=T>=1.13 && T<1.26;
+        // Keep the original camera study aligned to liftoff. Fitting now
+        // includes taking the handle and carrying the pack off the rock.
+        const double Air=T-(Lemuria::FDeparture::FitSeconds-2.35);
+        const bool Run=Air>=3.9 && Air<5.19;
+        const bool LeanRight=Air>=21.6 && Air<22.6;
+        const bool Assist=Air>=23.67 && Air<23.82;
+        Input(EKeys::E,Clip);Input(EKeys::W,Run);
+        Input(EKeys::D,LeanRight);Input(EKeys::J,Assist);
+        const auto Track=[&](FKey K,double From,double To,int32 Counts)
+        {
+            const int32 Units=FMath::RoundToInt(Counts*Ease(From,To,Air+1./Rate))-FMath::RoundToInt(Counts*Ease(From,To,Air));
+            if(Units)PC.InputKey(FInputKeyEventArgs(Client->Viewport,FInputDeviceId::CreateFromInternalId(0),K,float(Units),1.f/Rate,1,FPlatformTime::Cycles64()));
+        };
+        Track(EKeys::MouseY,4.43,6.65,-658);
+        Track(EKeys::MouseX,6.02,8.35,410);
+        Track(EKeys::MouseY,7.20,9.43,707);
+        Track(EKeys::MouseY,9.80,12.16,810);
+        Track(EKeys::MouseX,11.67,14.01,-675);
+        Track(EKeys::MouseY,13.34,16.57,-954);
+        Track(EKeys::MouseX,17.1,19.5,265);
+        Track(EKeys::MouseX,30.,34.,-1155);
+        Track(EKeys::MouseY,31.,34.,-210);
+        Track(EKeys::MouseX,39.,44.,1155);
+        Track(EKeys::MouseY,39.,44.,210);
+        Track(EKeys::MouseY,74.,79.,-514);
+        Track(EKeys::MouseY,81.,85.,514);
+        Track(EKeys::MouseX,118.,121.,484);
+        Track(EKeys::MouseX,133.,136.,-484);
+        Track(EKeys::MouseY,193.,195.,-510);
+        // Check the trail of impressions, then look back over the lagoon.
+        Track(EKeys::MouseX,196.8,199.5,1600);
+        Track(EKeys::MouseY,197.9,199.9,184);
+        Track(EKeys::MouseY,201.1,203.5,465);
+        Key=Clip?TEXT("E"):Run?TEXT("W"):LeanRight?TEXT("D"):Assist?TEXT("J"):TEXT("Idle");
+        return;
+    }
+    if (Route==TEXT("notch"))
+    {
+        const bool Clip=T>=.74 && T<.85;
+        const bool Up=(T>=2.36 && T<6.36) || (T>=10.26 && T<30.67);
+        const bool Down=T>=7.74 && T<9.43;
+        Input(EKeys::E,Clip);Input(EKeys::W,Up);Input(EKeys::S,Down);
+        const auto Stroke=[&](FKey K,double From,double To,int32 Counts)
+        {
+            int32 Units=FMath::RoundToInt(Counts*Ease(From,To,T+1./Rate))-FMath::RoundToInt(Counts*Ease(From,To,T));
+            if(Units) PC.InputKey(FInputKeyEventArgs(Client->Viewport,FInputDeviceId::CreateFromInternalId(0),K,float(Units),1.f/Rate,1,FPlatformTime::Cycles64()));
+        };
+        Stroke(EKeys::MouseY,.81,1.56,-410);
+        Stroke(EKeys::MouseY,1.63,2.9,525);
+        Stroke(EKeys::MouseY,5.08,6.83,-941);
+        Stroke(EKeys::MouseX,5.32,7.23,419);
+        Stroke(EKeys::MouseY,8.52,10.81,679);
+        Stroke(EKeys::MouseX,8.4,10.93,-542);
+        Stroke(EKeys::MouseY,12.55,14.13,357);
+        Stroke(EKeys::MouseX,14.71,17.14,298);
+        Stroke(EKeys::MouseY,16.86,18.79,-704);
+        Stroke(EKeys::MouseY,19.09,21.26,682);
+        Stroke(EKeys::MouseX,20.06,22.69,-221);
+        Stroke(EKeys::MouseY,24.45,27.39,-431);
+        Stroke(EKeys::MouseX,30.74,33.78,1545);
+        Stroke(EKeys::MouseY,31.25,34.17,-214);
+        Key=Clip?TEXT("E"):Up?TEXT("W"):Down?TEXT("S"):TEXT("Idle");
+        return;
+    }
+    if(Route==TEXT("clearing"))
+    {
+        const auto Tap=[&](double Start){return T>=Start && T<Start+.115;};
+        const bool E=Tap(1.34)||Tap(4.05)||Tap(12.04);
+        Input(EKeys::E,E);Key=E?TEXT("E"):TEXT("Idle");return;
+    }
+    if (Route==TEXT("archive"))
+    {
+        const auto Tap=[&](double Start){return T>=Start && T<Start+.115;};
+        const auto Swipe=[&](FKey K,double From,double To,int32 Counts)
+        {
+            int32 Units=FMath::RoundToInt(Counts*Ease(From,To,T+1./Rate))-FMath::RoundToInt(Counts*Ease(From,To,T));
+            if(Units) PC.InputKey(FInputKeyEventArgs(Client->Viewport,FInputDeviceId::CreateFromInternalId(0),K,float(Units),1.f/Rate,1,FPlatformTime::Cycles64()));
+        };
+        const bool N=Tap(.8)||Tap(9.9)||Tap(23.4);
+        const bool E=Tap(5.43)||Tap(16.68)||Tap(19.03);
+        const bool Walk=T>=11.63 && T<15.63;
+        Input(EKeys::N,N); Input(EKeys::E,E); Input(EKeys::W,Walk);
+        Swipe(EKeys::MouseX,10.06,11.86,364);
+        Swipe(EKeys::MouseY,14.31,16.25,-109);
+        Swipe(EKeys::MouseX,23.79,27.28,1517);
+        Swipe(EKeys::MouseY,23.84,27.1,117);
+        Key=N?TEXT("N"):E?TEXT("E"):Walk?TEXT("W"):TEXT("Idle");
+        return;
+    }
     if (Route==TEXT("inspect"))
     {
         // With the ordinary mouse and key paths: approach a stranded branch,
@@ -224,12 +556,30 @@ bool FBeachRecorder::Camera(float Dt,APlayerController& PC)
     if (bFinished) return true;
     if (!bRecord)
     {
+        if (Walker->Field) Walker->Field->Prewarm(Warm);
         if (Warm==0) Pose(TEXT("back"));
         if (Warm==6) Pose(TEXT("shade"));
         if (Warm==12) Pose(TEXT("feet"));
         if (Warm==18) Pose(TEXT("water"));
         if (Warm==24) Pose(TEXT("reverse"));
         if (Warm==30) Pose(Route);
+        if((!Passage.IsEmpty() || !Dive.IsEmpty()) && Walker->Launch)
+        {
+            Walker->Launch->Prewarm(Warm);
+            if(Warm==FSkiff::SettleAt)Pose(Route);
+        }
+        if(!Flight.IsEmpty() && Walker->Sail)
+        {
+            Walker->Sail->Prewarm(Warm);
+            if(Warm==111)Pose(Route);
+        }
+        if (Route==TEXT("notch") && Walker->Spur) Walker->Spur->Prewarm(Warm);
+        if(Route==TEXT("clearing") && Walker->Field && Walker->Field->Stations.Num()==2 && !Walker->Field->AllowSave)
+        {
+            if(Warm==36){Walker->Field->Current=1;Walker->Field->Lean=1.;}
+            if(Warm==44){Walker->Field->Notes.Open=true;Walker->Field->Raise=1.;}
+            if(Warm==53)Pose(Route);
+        }
         return true;
     }
     if (Linear) Linear->Arm(Frame);
@@ -335,7 +685,7 @@ void FBeachRecorder::AfterDraw()
     const double Now=FPlatformTime::Seconds();
     const double Millis=1000.*(Now-LastTime);
     LastTime=Now;
-    if (Pending()!=0) { Fail(TEXT("late compilation")); return; }
+    if (Pending()!=0) { Walker->MonitorStream();Fail(TEXT("late compilation")); return; }
     if (Size!=Client->Viewport->GetSizeXY()) { Fail(TEXT("viewport resized"));return; }
     if (!bBench)
     {
@@ -370,16 +720,54 @@ void FBeachRecorder::AfterDraw()
         for (int32 I=0;I<2;++I)
         {
             const auto& F=Walker->Feet[I];
-            Footing+=FString::Printf(TEXT("%d,%d,%.5f,%.5f,%.5f,%.5f,%.5f,%.5f,%.5f,%.6f,%d,%.5f,%.5f,%.5f\n"),Frame,I,F.Down.X,F.Down.Y,F.Down.Z,F.Yaw,F.Clearance,F.Lift,F.Span,F.Swing,int(F.Soft),F.Seated,F.Surface,F.Damp);
+            Footing+=FString::Printf(TEXT("%d,%d,%.5f,%.5f,%.5f,%.5f,%.5f,%.5f,%.5f,%.6f,%d,%.5f,%.5f,%.5f,%.5f,%.5f,%.5f\n"),Frame,I,F.Down.X,F.Down.Y,F.Down.Z,F.Yaw,F.Clearance,F.Lift,F.Span,F.Swing,int(F.Soft),F.Seated,F.Surface,F.Damp,F.Press.X,F.Press.Y,F.Press.Z);
         }
     }
     const auto* West=Walker->Sun ? Walker->Sun->FindComponentByClass<UDirectionalLightComponent>() : nullptr;
-    Rows+=FString::Printf(TEXT("%d,%s,%s,%.4f,%.4f,%.4f,%.4f,%.4f,%.4f,%.4f,%.5f,%.5f,%.5f,%d,%.4f,%d,%.6f,%.4f,%d,%d,%.3f,%.3f,%.6f,%d,%.3f\n"),Frame,bInput?TEXT("input"):TEXT("director"),*Key,P.X,P.Y,P.Z,Walker->Height,E.X,E.Y,E.Z,R.Yaw,R.Pitch,R.Roll,Walker->Steps,Walker->DayAngle,Pending(),Walker->GetWorld()->GetTimeSeconds(),Millis,Linear?Linear->GI:-1,int(Walker->Touring),West?West->Intensity:0.f,West?West->Temperature:0.f,Walker->Fill?Walker->Fill->Intensity:0.f,Linear?Linear->HitMode:-1,Linear?Linear->FinalGather:0.f);
+    // EndDraw may precede the render thread submitting the first view of
+    // a new material. Recheck after the synchronous pixel read, too.
+    const int32 Outstanding=Pending();
+    if(Outstanding){Walker->MonitorStream();Fail(TEXT("late compilation during readback"));return;}
+    Rows+=FString::Printf(TEXT("%d,%s,%s,%.4f,%.4f,%.4f,%.4f,%.4f,%.4f,%.4f,%.5f,%.5f,%.5f,%d,%.4f,%d,%.6f,%.4f,%d,%d,%.3f,%.3f,%.6f,%d,%.3f\n"),Frame,bInput?TEXT("input"):TEXT("director"),*Key,P.X,P.Y,P.Z,Walker->Height,E.X,E.Y,E.Z,R.Yaw,R.Pitch,R.Roll,Walker->Steps,Walker->DayAngle,Outstanding,Walker->GetWorld()->GetTimeSeconds(),Millis,Linear?Linear->GI:-1,int(Walker->Touring),West?West->Intensity:0.f,West?West->Temperature:0.f,Walker->Fill?Walker->Fill->Intensity:0.f,Linear?Linear->HitMode:-1,Linear?Linear->FinalGather:0.f);
+    if (!Scramble.IsEmpty() && Walker->Spur)Walker->Spur->Record(Scramble,Frame);
+    if (!Flight.IsEmpty() && Walker->Sail)Walker->Sail->Record(Flight,Frame);
+    if (!Passage.IsEmpty() && Walker->Launch)Walker->Launch->Record(Passage,Frame);
+    if (!Outfit.IsEmpty() && Walker->Launch)Walker->Launch->RecordKit(Outfit,Frame);
+    if (!Dive.IsEmpty() && Walker->Launch)Walker->Launch->Sounding(Dive,Frame);
+    if (!Gauge.IsEmpty() && Walker->Launch)Walker->Launch->RecordGauge(Gauge,Frame);
+    if (!Tide.IsEmpty() && Walker->Launch)
+    {
+        Walker->Launch->RecordCourt(Tide,Frame);Tide+=FString::Printf(TEXT(",%d\n"),TideStage);
+    }
+    if (!Life.IsEmpty() && Walker->Launch)Walker->Launch->School(Life,Frame);
+    if(!Sighting.IsEmpty() && Walker->Field)
+    {
+        const auto& Log=Walker->Field->Log();
+        Sighting+=FString::Printf(TEXT("%d,%.7f,%d,%d,%d,%d\n"),Frame,Walker->Field->Gap,Log.Count(),int32(Log.Stable()),Log.Station(),Log.Spread());
+    }
     if (++Frame==Length) Finish();
 }
 
 void FBeachRecorder::Finish()
 {
+    if (!Tide.IsEmpty() && !FFileHelper::SaveStringToFile(Tide,*(Output/TEXT("gate.csv")),FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM))
+        {Fail(TEXT("gate trace write"));return;}
+    if (!Outfit.IsEmpty() && !FFileHelper::SaveStringToFile(Outfit,*(Output/TEXT("outfit.csv")),FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM))
+        {Fail(TEXT("outfit trace write"));return;}
+    if (!Life.IsEmpty() && !FFileHelper::SaveStringToFile(Life,*(Output/TEXT("life.csv")),FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM))
+        {Fail(TEXT("reef trace write"));return;}
+    if (!Dive.IsEmpty() && !FFileHelper::SaveStringToFile(Dive,*(Output/TEXT("dive.csv")),FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM))
+        {Fail(TEXT("swim trace write"));return;}
+    if (!Gauge.IsEmpty() && !FFileHelper::SaveStringToFile(Gauge,*(Output/TEXT("gauge.csv")),FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM))
+        {Fail(TEXT("instrument trace write"));return;}
+    if (!Passage.IsEmpty() && !FFileHelper::SaveStringToFile(Passage,*(Output/TEXT("launch.csv")),FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM))
+        {Fail(TEXT("launch trace write"));return;}
+    if (!Flight.IsEmpty() && !FFileHelper::SaveStringToFile(Flight,*(Output/TEXT("wing.csv")),FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM))
+        {Fail(TEXT("flight trace write"));return;}
+    if (!Sighting.IsEmpty() && !FFileHelper::SaveStringToFile(Sighting,*(Output/TEXT("sighting.csv")),FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM))
+        {Fail(TEXT("survey trace write"));return;}
+    if (!Scramble.IsEmpty() && !FFileHelper::SaveStringToFile(Scramble,*(Output/TEXT("scramble.csv")),FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM))
+    {Fail(TEXT("contact write"));return;}
     if (Walker->BodyLoaded && !FFileHelper::SaveStringToFile(Footing,*(Output/TEXT("footing.csv")),FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM))
     {Fail(TEXT("footing write"));return;}
     if (Mix.Num()>0)
@@ -401,6 +789,7 @@ void FBeachRecorder::Finish()
         *FEngineVersion::Current().ToString(),*Walker->GetWorld()->GetMapName(),*Route,CVar(TEXT("r.DynamicGlobalIlluminationMethod")),CVar(TEXT("r.ReflectionMethod")),CVar(TEXT("r.SceneColorFormat")),int(IsRayTracingEnabled()),CVar(TEXT("r.Lumen.HardwareRayTracing")),NumMeshes,Pending(),Size.X,Size.Y,Frame,Rate,Warm,int(bBench),CVar(TEXT("r.ScreenPercentage")),CVar(TEXT("r.EyeAdaptation.CachedLightingPreExposure")),int(Walker->BodyLoaded));
     Report+=FString::Printf(TEXT(",\"stands\":%d,\"instances\":%d,\"surface_shadows\":%d,\"sky_capture\":%.5g,\"working_hdr\":%d"),Stands,Instances,CVar(TEXT("r.Shadow.Virtual.Enable")),SkyLight,int(Linear.IsValid()));
     Report+=FString::Printf(TEXT(",\"wash_rocks\":%d"),int(Walker->RinseStones));
+    if(!Sighting.IsEmpty())Report+=FString::Printf(TEXT(",\"film_gate\":%d"),int(Walker->Field->FilmGate));
     const bool LiveSky=Walker->Fill && Walker->Fill->IsRealTimeCaptureEnabled();
     const bool MeasureSky=Walker->Fill && !LiveSky && Linear.IsValid();
     Report+=FString::Printf(TEXT(",\"live_sky\":%d,\"sky_measured\":%d,\"sky_updates\":%d"),int(LiveSky),int(MeasureSky),Walker->SkyUpdates);

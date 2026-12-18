@@ -6,7 +6,10 @@ rows=list(csv.DictReader(f.open())); assert len(rows)==j['frames']*2 and j['body
 q=[np.array([[float(r[c]) for c in ('x','y','z','yaw','clearance','lift','span','swing')] for r in rows if int(r['leg'])==k]) for k in [0,1]]
 for m in q:
     assert np.isfinite(m).all(); planted=m[:,7]==0
-    assert planted.sum()>0 and max(abs(m[planted,4]))<1.6 and min(m[:,4])>-2
+    if j['route']=='shoalstudy':
+        assert not planted.any() and np.all(m[:,7]==1.) and np.all(m[:,4]==0.),'no standing or plant claims in a submerged hold'
+    else:
+        assert planted.sum()>0 and max(abs(m[planted,4]))<1.6 and min(m[:,4])>-2
     assert np.max(m[:,6])<85.5 and np.min(m[:,6])>31
     if len(m)>120 and j['route']=='input':
         assert np.sum(m[:,7]>0)>10 and np.max(m[:,5])>4 and np.max(m[:,5])<19

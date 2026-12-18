@@ -6,6 +6,15 @@
 /.idea/
 /.vscode/
 /Builds/
+/Plugins/PlayRelay/*
+!/Plugins/PlayRelay/PlayRelay.uplugin
+!/Plugins/PlayRelay/Source/
+/.playrelay/*
+!/.playrelay/project.json
+!/.playrelay/extensions/
+/.playrelay/extensions/*
+!/.playrelay/extensions/*.json
+!/.playrelay/.gitignore
 /Build/Linux/FileOpenOrder/
 /.worktrees/
 .env

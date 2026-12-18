@@ -1,0 +1,35 @@
+// An older black core and a warmer fractured flow top. Project in world
+// space, including on near-vertical faces: no stretched ledge or UV seam.
+float3 p=World*.01;
+float3 N=Parameters.TangentToWorld[2];
+float3 w=pow(abs(N),4.); w/=max(.001,w.x+w.y+w.z);
+float2 X=p.yz*float2(.73,-.92)+float2(.351,.738);
+float2 Y=p.xz*float2(.84,-.81)+float2(.197,.266);
+float2 Z=p.xy*float2(.68,.77)+float2(.588,.411);
+float4 u=Texture2DSample(Lava,LavaSampler,X)*w.x+Texture2DSample(Lava,LavaSampler,Y)*w.y+Texture2DSample(Lava,LavaSampler,Z)*w.z;
+float2 nx=Texture2DSample(LavaN,LavaNSampler,X).rg*2.-1.;
+float2 ny=Texture2DSample(LavaN,LavaNSampler,Y).rg*2.-1.;
+float2 nz=Texture2DSample(LavaN,LavaNSampler,Z).rg*2.-1.;
+float3 tangent=w.x*float3(0.,nx.x,-nx.y)+w.y*float3(ny.x,0.,-ny.y)+w.z*float3(nz,0.);
+float2 slope=float2(dot(tangent,Parameters.TangentToWorld[0]),dot(tangent,Parameters.TangentToWorld[1]));
+float4 fold=Texture2DSample(Ash,AshSampler,float2(p.x-.84*p.z,p.y+.37*p.x)*.31);
+float2 twist=(fold.rg-.5)*.084;
+float2 seamX=X*.643+twist,seamY=Y*.61+twist.yx,seamZ=Z*.861-twist;
+float3 crust=Texture2DSample(ScaleMap,ScaleMapSampler,seamX).rgb*w.x+Texture2DSample(ScaleMap,ScaleMapSampler,seamY).rgb*w.y+Texture2DSample(ScaleMap,ScaleMapSampler,seamZ).rgb*w.z;
+float2 bristle=(Texture2DSample(ScaleN,ScaleNSampler,seamX).rg*w.x+Texture2DSample(ScaleN,ScaleNSampler,seamY).rg*w.y+Texture2DSample(ScaleN,ScaleNSampler,seamZ).rg*w.z)*2.-1.;
+float4 stain=Texture2DSample(Ash,AshSampler,float2(p.x+p.z*1.16,p.y-p.z*.44)*.19);
+float4 pits=Texture2DSample(Ash,AshSampler,float2(p.y+p.z*.69,.536*p.x-p.z)*4.5);
+float ageing=saturate(Weather.y*.42+stain.r*.72+.16*(pits.r-.5));
+float frost=smoothstep(.57,.74,.36*stain.g+.45*stain.b+.27*pits.g+.22*N.z-.16*Weather.x);
+float rust=smoothstep(.31,.82,ageing+.2*(pits.b-.5));
+float3 patina=lerp(float3(.79,1.04,1.19),float3(1.33,.963,.78),smoothstep(.31,.82,rust));
+float3 stone=lerp(u.rgb*float3(1.29,1.68,2.1),crust*float3(.098,.151,.239),.27+.33*ageing);
+float wash=saturate(.31+.62*Weather.x+.31*stain.g);
+float3 dry=stone*patina*(.73+.43*wash)*lerp(.49,1.44,Tint.r);
+float3 lichen=lerp(float3(.061,.083,.045),float3(.201,.187,.134),stain.a);
+float cavity=saturate(.28+.77*Tint.b+.21*(pits.b-.5));
+Nrm=normalize(float3(slope*(1.09-.12*frost)+.51*bristle+(pits.rg-.5)*.11,1.));
+Rough=clamp(.19+.58*u.a+.13*crust.r+.15*frost-.116*Weather.x,.44,.93);
+Spec=.263+.081*Weather.x;
+Cavity=cavity;
+return lerp(dry,lichen*float3(1.18,1.,1.)*(.52+pits.g),frost*.68)*lerp(.71,1.,cavity);

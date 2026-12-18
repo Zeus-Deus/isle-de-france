@@ -1,5 +1,6 @@
 #include "BeachWalker.h"
 #include "CarryPose.h"
+#include "Downwind.h"
 #include "Misc/CommandLine.h"
 #include "Misc/Parse.h"
 #include "Components/StaticMeshComponent.h"
@@ -106,7 +107,8 @@ void ABeachWalker::UpdateBody(float Dt)
     if (!BodyLoaded) return;
     const FVector Centre=GetActorLocation();
     const double Speed=FlatVelocity.Size2D();
-    const FRotator YawRot(0,Aim.Yaw,0);
+    const bool Braking=Sail && Sail->RunningOut();
+    const FRotator YawRot(0,Braking?Sail->Bearing():Aim.Yaw,0);
     const FVector Ahead=YawRot.Vector(),Right=YawRot.RotateVector(FVector::RightVector);
     const FVector Motion=FlatVelocity.GetSafeNormal2D();
     const float SpeedFactor=FMath::Clamp(float(Speed/145.),0.f,1.f);
@@ -121,6 +123,14 @@ void ABeachWalker::UpdateBody(float Dt)
         const double Side=I==0 ? -1.:1.;
         RestPose[I]=Centre+Right*Side*Width+Ahead*(2.+Side*PosBias);
         const double DesiredYaw=Aim.Yaw+Side*6.;
+        if(Braking)
+        {
+            const auto Stop=Sail->Footfall(I);
+            Leg.Down=Centre+Right*Side*11.8+Ahead*(2.+Stop.Ahead);
+            Leg.Yaw=YawRot.Yaw+Side*6.;Leg.Placed=true;Leg.Moving=false;
+            Leg.Lift=Stop.Lift;Leg.Swing=Stop.Arc;
+            continue;
+        }
         if (!Leg.Placed)
         {
             Leg.Down=RestPose[I];
@@ -165,7 +175,7 @@ void ABeachWalker::UpdateBody(float Dt)
         auto& Leg=Feet[I];
         const double Side=I==0 ? -1.:1.;
         const FVector Other=Feet[1-I].Down;
-        Leg.Lift=0;
+        if(!Braking)Leg.Lift=0;
         if (Leg.Moving)
         {
             // Retarget only the airborne foot. A stale prediction after a sharp turn can
@@ -206,7 +216,6 @@ void ABeachWalker::UpdateBody(float Dt)
         const float Sole=Bearing-.15f-.411f*Leg.Seated;
         Leg.Down.Z=Sole+Leg.Lift;
         Leg.Clearance=Leg.Down.Z-Z;
-        UpdateWaterContact(I,Dt);
         if (Up.Z<.86) Up=FVector::UpVector;
         const FVector Next=(Front+FVector::UpVector*Grade).GetSafeNormal();
         FQuat Shoe=FRotationMatrix::MakeFromXZ(Next,Up).ToQuat();
@@ -219,6 +228,7 @@ void ABeachWalker::UpdateBody(float Dt)
             Rim->SetWorldLocationAndRotation(Base,Shoe);
         }
         if (Rim->IsVisible()!=Show) Rim->SetVisibility(Show);
+        if(Braking && Sail->Footfall(I).Contact)Land(I);
         if (Leg.Moving)
         {
             Shoe=Shoe*FRotator(-9.f*FMath::Sin(2.f*PI*Leg.Swing),0.,0.).Quaternion();
@@ -248,7 +258,7 @@ void ABeachWalker::UpdateBody(float Dt)
     FVector Waist=HipBase;
     Waist.Z=HipZ;
     const double Bob=FMath::Sin(Stride)*Pace;
-    const auto Spine=FRotator(-4.-Crouch*27.,Aim.Yaw+Bob*3.,Bob*1.6).Quaternion();
+    const auto Spine=FRotator(-4.-Crouch*27.,YawRot.Yaw+Bob*3.,Bob*1.6).Quaternion();
     Body[6]->SetWorldLocationAndRotation(Waist,Spine);
     // Couple each arm to the opposite ankle rather than cycling
     // on a timer. A stationary turn leaves the wrists relaxed, not splayed.
@@ -260,7 +270,7 @@ void ABeachWalker::UpdateBody(float Dt)
     const double Breath=FMath::Sin(Clock*1.41f-.18f);
     const double Tilt=FMath::SmoothStep(21.,79.,-Aim.Pitch);
     const auto Torso=FRotator(-3.1-26.*Crouch-6.8*Tilt+.33*Breath,
-        Aim.Yaw-4.2*ArmLag+Carry.Twist,1.36*Bob+Carry.Roll).Quaternion();
+        YawRot.Yaw-4.2*ArmLag+Carry.Twist,1.36*Bob+Carry.Roll).Quaternion();
     Body[7]->SetWorldLocationAndRotation(Waist,Torso);
     for (int32 I=0;I<2;++I)
     {
@@ -270,7 +280,7 @@ void ABeachWalker::UpdateBody(float Dt)
         const double Swing=-5.3+Reach*21.+Crouch*25.+Carry.Pitch(Side)+.47*Breath;
         const double Inward=4.4+Reach*3.2+Carry.Still*1.52;
         const double Roll=-Side*(Carry.Outside(Side)+Pace*.7)+Carry.Roll*.24;
-        Body[8+I]->SetWorldLocationAndRotation(Shoulder,FRotator(Swing,Aim.Yaw+.48*Carry.Twist-Side*Inward,Roll));
+        Body[8+I]->SetWorldLocationAndRotation(Shoulder,FRotator(Swing,YawRot.Yaw+.48*Carry.Twist-Side*Inward,Roll));
     }
     // Two-link solve from hip to planted ankle. Project a knee pole into the flexion plane.
     for (int32 I=0;I<2;++I)
@@ -285,6 +295,7 @@ void ABeachWalker::UpdateBody(float Dt)
         const double Bend=FMath::Sqrt(FMath::Max(0.,39.*39.-K*K));
         const FVector Pole=FVector::VectorPlaneProject(Ahead+Right*Side*(.06+Crouch*.21),Axis).GetSafeNormal();
         const FVector Knee=Ankles[I]+Axis*K+Pole*Bend;
+        UpdateWaterContact(I,Dt,Ankles[I],Knee,Hip);
         const FQuat Shin=FRotationMatrix::MakeFromZY(Knee-Ankles[I],Right).ToQuat();
         const FQuat Thigh=FRotationMatrix::MakeFromZY(Hip-Knee,Right).ToQuat();
         Body[3*I+1]->SetWorldLocationAndRotation(Knee-Shin.RotateVector(FVector(0.,0.,49.)),Shin);

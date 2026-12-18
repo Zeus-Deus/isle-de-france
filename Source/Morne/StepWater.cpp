@@ -57,7 +57,7 @@ void ABeachWalker::UpdateWake(float Dt)
     {
         const auto& F=Feet[Leg];
         const double Az=FMath::DegreesToRadians(F.Yaw);
-        return FPool::FContact{float(.01*F.Down.X),float(.01*F.Down.Y),float(.01*(F.Surface-F.Down.Z)),
+        return FPool::FContact{float(.01*F.Press.X),float(.01*F.Press.Y),float(.01*(F.Surface-F.Press.Z)),
             float(FMath::Cos(Az)),float(FMath::Sin(Az))};
     };
     const auto L=Current(0),R=Current(1);

@@ -28,6 +28,12 @@ Joseph SARDIN, BigSoundBank, CC0: [Small waves and beach #1](https://bigsoundban
 
 The filao, wrack, stride and massif source notes contain more credits and reproduction details. The compiled game does not require the Python authoring toolchain.
 
+## LEMURIA
+
+The expedition adds synthesized woodland, wing, launch, diving and tide-court sounds. The generators live in `Tools/expedition/` (`upland.py`, `marine.py`, `tidevoice.py`, `reply.py`). The field book uses in-game photographs and lettering rendered with Kalam, Courier Prime and Caveat from [Google Fonts](https://github.com/google/fonts/tree/main/ofl). Font files are not included. See [field research](docs/FIELD-RESEARCH.md) for sources and the distinction between geography and fiction.
+
+The optional browser playtest uses the stock Unreal adapter from [PlayRelay 0.4.0](https://github.com/Zeus-Deus/playrelay/tree/v0.4.0). The broker and a separate Unreal installation are required for streaming.
+
 ## Engine
 
 Le Morne uses Unreal® Engine. Unreal® is a trademark or registered trademark of Epic Games, Inc. in the United States of America and elsewhere. Unreal® Engine, Copyright 1998 – 2026, Epic Games, Inc. All rights reserved. Engine code and binaries are subject to Epic's licence, not the terms of any individual art asset above. The public project requires a separate Unreal Engine installation. This repository does not distribute the engine or a packaged game.

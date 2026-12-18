@@ -1,0 +1,73 @@
+# The broker owns localhost and issues one opt-in adapter ticket. No desktop
+# sockets, no shared DDC or user settings, no write access to game or engine.
+services:
+  game:
+    image: mcr.microsoft.com/playwright:v1.63.0-noble@sha256:eff16c30e6f3f4af0a03fa4b706120d5e9b0891c344a27d64559aff5900a4a27
+    user: "${RELAY_UID:?}:${RELAY_GID:?}"
+    working_dir: /coast
+    network_mode: host
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    pids_limit: 480
+    mem_limit: 18g
+    cpus: 7.0
+    restart: "no"
+    init: true
+    ulimits:
+      core: 0
+    shm_size: 1g
+    environment:
+      HOME: /home/ubuntu
+      XDG_RUNTIME_DIR: /home/ubuntu/run
+      XDG_CONFIG_HOME: /home/ubuntu/config
+      TMPDIR: /home/ubuntu/tmp
+      LD_LIBRARY_PATH: /UE/Engine/Binaries/Linux:/coast/Plugins/PlayRelay/Binaries/Linux
+      VK_DRIVER_FILES: /usr/share/vulkan/icd.d/nvidia_icd.json
+      VK_LAYER_PATH: /uploads
+      VK_INSTANCE_LAYERS: VK_LAYER_MORNE_uploads
+      MORNE_UPLOAD_TRACE: "1"
+      UE-LocalDataCachePath: /ddc
+    devices: ["nvidia.com/gpu=0"]
+    tmpfs: ["/tmp:mode=1777,size=536870912"]
+    volumes:
+      - ${UE_ROOT:?}:/UE:ro
+      - /usr/share/vulkan/icd.d/nvidia_icd.json:/usr/share/vulkan/icd.d/nvidia_icd.json:ro
+      - ${ADAPTER:?}:/adapter.json:ro
+      - ${PROJECT:?}/Morne.uproject:/coast/Morne.uproject:ro
+      - ${PROJECT:?}/Content:/coast/Content:ro
+      - ${PROJECT:?}/Config:/coast/Config:ro
+      - ${PROJECT:?}/Source:/coast/Source:ro
+      - ${PROJECT:?}/Binaries:/coast/Binaries:ro
+      - ${PROJECT:?}/Plugins/PlayRelay:/coast/Plugins/PlayRelay:ro
+      - ${STORE:?}/uploads:/uploads:ro
+      - ${STORE:?}/home:/home/ubuntu
+      - ${STORE:?}/ddc:/ddc
+      - ${STORE:?}/Saved:/coast/Saved
+      - ${STORE:?}/Intermediate:/coast/Intermediate
+    entrypoint: ["/UE/Engine/Binaries/Linux/UnrealEditor", "/coast/Morne.uproject", "-game", "-RenderOffscreen", "-unattended", "-NoSound", "-nosplash", "-NoCrashReports", "-NoCrashReportClient", "-NoCrashDialog", "-ForceRes", "-windowed", "-NoSteam", "-NoLiveCoding", "-NoTrace", "-NoAnalytics", "-NoLauncher", "-NoSourceControl", "-NoVSync", "-stdout", "-FullStdOutLogOutput", "-DDC=(InstalledEnginePak,Local)", "-LocalDataCachePath=/ddc", "-ini:EditorPerProjectUserSettings:[/Script/ModelContextProtocol.ModelContextProtocolSettings]:bAutoStartServer=False"]
+    # Compile real hit materials rather than drawing a black RT fallback on
+    # a first encounter. The pawn warms those paths before the seat opens.
+    # Keep the output and field of view fixed. SCALE is the internal
+    # ceiling for this interactive stream, never the film or desktop game.
+    command:
+      - -PlayRelayVideo
+      - -PlayRelayAudio
+      - -PlayRelay=/adapter.json
+      - -PlayRelayExitOnDisconnect
+      - -Lemuria
+      - -LemuriaStream
+      - -LemuriaBudget
+      - -LemuriaSlot=${SLOT:-walk}
+      - -ResX=${W:-1440}
+      - -ResY=${H:-810}
+      - >-
+        -ExecCmds=t.MaxFPS ${FPS:-28},r.ScreenPercentage ${SCALE:-66},r.OneFrameThreadLag 0,r.RayTracing.NonBlockingPipelineCreation 0,
+        r.TSR.History.ScreenPercentage 100,r.Lumen.Reflections.DownsampleFactor 2,
+        r.Shadow.Virtual.ResolutionLodBiasDirectional -0.5,r.Shadow.Virtual.ResolutionLodBiasDirectionalMoving -0.5,
+        r.Lumen.ScreenProbeGather.DownsampleFactor 24,r.Lumen.ScreenProbeGather.RadianceCache.ProbeResolution 16,
+        r.Lumen.ScreenProbeGather.RadianceCache.NumProbesToTraceBudget 100,r.LumenScene.Radiosity.ProbeSpacing 8,
+        r.VolumetricFog.GridPixelSize 12,r.Lumen.ScreenProbeGather.ShortRangeAO.DownsampleFactor 2,
+        r.Shadow.Virtual.SMRT.RayCountDirectional 4,r.Shadow.Virtual.SMRT.RayCountLocal 4,
+        r.Nanite.Culling.TwoPass 0,r.Nanite.MaxPixelsPerEdge 2,r.Nanite.DicingRate 3,
+        r.Water.SingleLayer.Reflection.DownsampleFactor 2,r.Water.SingleLayer.Reflection.Denoising 1

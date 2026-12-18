@@ -1,0 +1,53 @@
+# LEMURIA
+
+**I · The rejected frame**
+
+A return to the existing West Shore, from the same pair of eyes. The ordinary beach, a physical print, then a discrepancy. One good trip is more important than six menu destinations.
+
+## The promise
+
+You processed images for a small coastal survey. A run of frames from the high station showed what looked like a fault in the lens. You marked them *flare*. The photographer, your sister Ada, disputed the call. She went back out with a second camera and never made it home. Months later a dry sleeve arrives from Noémie, her colleague on Mauritius. Your own handwriting is on the outside. On the back is a pencil note: **“You crossed out the clear one too.”** Noémie asks you to repeat the two exposures before the archive closes. No voice in the sky, no collectible lore and no demand to hurry. When you need the assignment, take out the paper again.
+
+The initial rule is simple: the sun can move across two different lenses; a fixed scar in the sea cannot. Keep the low view honest. The light on the water on that first afternoon must be worth staying for even if you never pick up the trail. At the second station the sea should be allowed to fill the screen for a long time *before* asking the player to pick out a small detail.
+
+## Playable releases, in order
+
+| Section | Journey | The thing to prove before broadening it |
+|---|---|---|
+| West Shore | Recover the field packet; make the control picture. | No global grade change; first-person soles, crouch, swash, hand shadows, and free look still work. New print and shutter can be handled without a screen prompt. |
+| Dry forest | Locate the inland gap; follow old survey work through a change in substrate and canopy. | Traversable both ways, motivated forks, open places to stop, leaf litter and trunk contacts withstand a low camera, no unloaded strip beyond the beach. |
+| Shoulder | Transfer weight onto rock, use the rig, gain a sight line over the reef. | Hands have support, holds have clearance, backing out works; a clear turn back to the coast. The same moving sea below must support the observation with and without optics. |
+| Negative space | Resolve the rejected frame from the high station. | Pale sediment divides around a dark gap. Foam still crosses it. The lost sequence resumes on the launch's camera, not on a quest marker. A real destination for the return. |
+| Windward | Leave by a separate traverse and a steerable glide to the strip beyond the grove. | A fictional permitted research launch and wind window, no implication of a real flight site; speed, bank, flare, obstruction and missed approach all matter. |
+| The outer water | Board the moored survey launch, check the tag on the second camera, steer through a channel. | Walkable deck, displacement-driven trim, loaded helm, shallow-water handling, continuous coast at distance. |
+| The cleaning station | Swim out, surface, gear up, revisit several reef habitats. | Distinct behavioral niches, breathing-gas and current cues, no compulsory predator chase. Credible waterline in both directions. |
+| A minute of falling sand | Follow the sediment to the shelf break. | The ordinary optical effect is established before the fictional void. Release a camera on a line rather than giving a sport diver impossible depth tolerance. Find the pressure refuge on the shallow rim. |
+| The tide courts | Discover chambers, flooded streets and a sequence of stone baffles around an inland sea. | Enter the pressure interface deliberately. Surface in an air space. First hear droplets and a distant colony before seeing the full scale. |
+
+## What the camera will eventually find
+
+*Lemuria* is a folder name on Ada's drive, not a claim about Mauritian history and not what the builders called themselves. No inherited mystical race, local memorial used as a door, stolen artifact or invented traditional prophecy. Her shorthand “the listeners” is also wrong. The city recorded its water supply in strata, not language. Twin stone races flank every public building. They delivered fresh water at one pressure and salt at another. Thin replaceable ceramic cheeks, stepped overflow lines, scratched gauges, worn handholds, silt shadows, mismatched repairs and paired door heights recur at domestic and civic scales. There are no power gems and no glowing runes.
+
+The sound is a long siphon drawing air, with upper harmonics like a word in the next room. The scar seen from the shoulder is the missing minute of sand when a settling basin backwashes. A manual bypass can clear a submerged street but floods a dry garden. It puts a real cost on curiosity. Ada's second camera recorded the *start* of the cycle: someone is still timing a gate downstream.
+
+## Where this build stops · spoilers
+
+The second bearing leads to the first tide court and back. The two photographs make the mark in case 26 useful. The navigator can now stop offshore a second time. No one needs to dive to the depth of the sounder return: the first artificial opening is high in the wall. The diver passes under a stone lip, works two ceramic pulls, watches the depth hand move without a corresponding ascent and surfaces on the far side of the baffle.
+
+The first thing in the dry room that belongs to our century is an instrument clamped to the return grate. It carries the same number as the case. Stand still. Three small impacts move the vane. The next three drive it much farther. A pressure wash follows after the vane comes to rest. Nothing appears on the screen to translate that into a quest. Hearing the pattern does not prove that Ada is alive. It does mean someone put a receiver where there was supposed to be nothing to hear.
+
+The grate is the current limit of exploration. There is a way back to the launch, not yet a way through to the city. The field file keeps the two accepted photographs; the reply is a repeatable physical event, not a third saved observation.
+
+## Next playable section · not in this build
+
+**The dry garden.** Let the first choice be whether to open the bypass, not which glowing symbol to press. Give the player a sight line from the foot of the overflow stair to the seed beds on one side and the submerged street on the other. Let a partial turn wet only the lowest step and reveal the direction of flow. The player can close it again before the water reaches the beds. The second, deliberate turn drains part of the street but sends the first salt water into the garden. Show the cost at the same scale as the clue: the water line crossing the handle of a trowel somebody put down yesterday.
+
+Before expanding the view, make the pressure changes legible in reverse, make interrupted motion safe and let the player come back from every reachable state. Only then open the far threshold. A series of the same overflow stairs recedes across a whole inhabited elevation. The scale of the place should come from recognizing how many people once needed those steps.
+
+## Working method
+
+- Keep the original UE map, cameras, material recipes and reference build. New content is additive. On each release compare the grove, the swash, feet and inland turn from the same pawn. Study high-quality lighting independently of the stream. PlayRelay carries the actual Unreal viewport, not a WebGL facsimile; stream fidelity is not proof of HDR display output.
+- Prepare continuous contact surfaces, branch structure, landforms, weathering and survey artwork offline. Respond live to body weight, wind, sun angle, reflected light, attenuation, equipment, player inputs and persistent discoveries. Prefer visual landmarks to floating UI. The web cover is a launch and handback surface, not an in-game HUD.
+- Never use aerial reference as a skybox. Match the shape and the scale of the reef as seen from an attainable height; do not promise the equivalent of a helicopter view. The shore approach, field sites, late access, aviation and people are fiction. This is not a map, expedition plan or diving guide.
+
+For current implementation status and open work, see [the build journal](BUILD-JOURNAL.md).

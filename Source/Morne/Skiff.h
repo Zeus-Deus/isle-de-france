@@ -1,0 +1,202 @@
+#pragma once
+#include "CoreMinimal.h"
+#include "Crew.h"
+#include "Wheelwash.h"
+#include "Footing.h"
+#include "Swimmer.h"
+#include "Refuge.h"
+#include "WorkLight.h"
+#include "ContactDial.h"
+#include "PoolWake.h"
+#include "Quay.h"
+#include "Garden.h"
+#include "Visitors.h"
+
+class ABeachWalker;
+class FSpur;
+class FJsonObject;
+class UMaterialInstanceDynamic;
+class UStaticMeshComponent;
+class USpotLightComponent;
+class UPointLightComponent;
+class UTexture2D;
+
+// A vessel carried by the same world and the same camera as the beach.
+// Local hardware and deck contacts are in centimetres, +X forward, +Y right.
+class FSkiff
+{
+public:
+    FSkiff(ABeachWalker& Walker,FSpur& Trail):W(Walker),T(Trail){}
+    bool Plant();
+    void Reset();
+    void Suspend();
+    void Cancel();
+    static constexpr int32 SettleAt=269;
+    void Prewarm(int32 At);
+    bool On() const {return Crew.On();}
+    bool Swimming() const {return Swimmer.Active;}
+    bool Running() const {return Crew.Running();}
+    bool HasTools() const {return Swimming() && Swimmer.Equipped && Crew.Kit.Worn();}
+    bool ToggleTorch();
+    void CheckDepth(bool Held){Inspecting=Held && HasTools();}
+    bool CanWade(const FVector& Point,float Z) const;
+    bool Near() const;
+    bool Allows(const FVector& Point) const;
+    bool Floor(const FVector& Point,float& Z,FVector* Normal,bool* IsSand) const;
+    bool Readable() const;
+    double SurfaceAt(double X,double Y,double Time) const
+    {
+        if(!Court.Inside)return Wave(X,Y,Time);
+        const auto Point=Lemuria::FWeir::Local(X,Y);
+        return Point.X>72.?Lemuria::FRefuge::Surface(Point.X,Point.Y,Time):Swimmer.Surface;
+    }
+    FString Use();
+    FString Follow(const FString& Target);
+    FString Route() const;
+    bool Step(float Dt,const FVector& Walk,bool Sink,bool Rise);
+    void Pose(float Dt);
+    void Describe(FJsonObject& Out) const;
+    void Record(FString& Rows,int32 Frame) const;
+    void RecordKit(FString& Rows,int32 Frame) const;
+    void Sounding(FString& Rows,int32 Frame) const;
+    void RecordGauge(FString& Rows,int32 Frame) const;
+    void School(FString& Rows,int32 Frame) const;
+    bool RehearseReef();
+    bool RehearsePass();
+    bool RehearseCourt();
+    void RecordCourt(FString& Rows,int32 Frame) const;
+    bool InCourt() const {return Court.Inside;}
+    int32 CourtLeg() const {return Court.Target;}
+    void RehearseLanding();
+private:
+    using FDriver=Lemuria::FCrew;
+    using EState=FDriver::EState;
+    using EStop=FDriver::EStop;
+    using FBoard=Lemuria::FBoarding;
+    ABeachWalker& W;
+    FSpur& T;
+    TArray<uint8> Bottom,Surface,Inlet;
+    Lemuria::FPilotChart Chart;
+    Lemuria::FFetch Wave;
+    Lemuria::FSwimmer Swimmer;
+    TArray<uint8> Tongue;
+    Lemuria::FOverhang Shelf;
+    Lemuria::FRefuge Court;
+    Lemuria::FContactDial Receiver;
+    Lemuria::FPoolWake Ripples;
+    UMaterialInstanceDynamic* StillWater=nullptr;
+    UStaticMeshComponent *Pickup=nullptr,*Vane=nullptr;
+    int32 ResponseFrame=-1;
+    UStaticMeshComponent *Slide[2]={},*Toggle[2]={};
+    TArray<UStaticMeshComponent*> Stone;
+    TArray<UPointLightComponent*> Returns;
+    double MaskLift=0.,DryStep=0.,HandleGap=-1.;
+    bool InWorks=false,OnStair=false,Clasped=false;
+    double Stowage=0.;
+    Lemuria::FQuay QuayGait;
+    bool PrepareCourt();
+    void WarmCourt(int32 At);
+    void CourtPose(double Dt);
+    void ReadBars(double Dt);
+    void CourtStep(double Dt);
+    void QuayFoot(int32 Id,FVector& Ankle,FQuat& Shoe,double& TreadLift,bool& Planted) const;
+    bool CanWind() const;
+    void GateHand(FVector& Wrist,FQuat& Hand,FVector& Shoulder);
+    double GripGap() const;
+    void FinClip(int32 Id,const FTransform& Sole,const FTransform& Waist);
+    FTransform RaisedMask() const;
+    void Unseal(const FVector& Shoulder,const FVector& Wrist,const FQuat& Hand,const FVector& Hinge);
+    void WornMask();
+    void CourtSound();
+    void DescribeCourt(FJsonObject& Out) const;
+    void SetWorks(bool Show);
+    UStaticMeshComponent *Scull[2]={};
+    UStaticMeshComponent *Blade[2]={};
+    UStaticMeshComponent *Boot[2]={},*Loose[2]={};
+    UStaticMeshComponent* CrankGrip=nullptr;
+    UStaticMeshComponent* Folding[3]={};
+    int32 PullSkin=0;
+    UStaticMeshComponent* FaceShadow=nullptr;
+    UStaticMeshComponent *DepthBody=nullptr,*DepthNeedle=nullptr,*DepthAir=nullptr;
+    UStaticMeshComponent *Torch=nullptr,*TorchHand=nullptr;
+    USpotLightComponent* Beam=nullptr;
+    bool Inspecting=false,LightOn=false;
+    double LiftGauge=0.,DrawLamp=0.,LampPower=0.,DepthM=0.;
+    Lemuria::FWorkLight Spot;
+    double LampOutput() const {return LampPower*Spot.Lumens/2140.;}
+    bool PrepareTools();
+    void PrewarmDive();
+    void DiveOff();
+    void DivePose(double Dt);
+    void SeatPointers(const FTransform& Arm,double Gas);
+    void SeatTorch(const FTransform& GripAt,double Power);
+    void DiveArm(int32 Id,const FVector& Shoulder,const FVector& Wrist,const FQuat& Palm,const FVector& Hinge);
+    void StandShadow();
+    double AirLeft=1.;
+    bool ToRail=false,ToReef=false,SwimLook=false;
+    FRotator LastGaze=FRotator::ZeroRotator;
+    EStop AlignTo=EStop::None;
+    double LookTime=0.;
+    bool Plunge();
+    bool ClearDrop() const;
+    void Fins(bool Show);
+    bool LensIn=false;
+    double Aquatic=0.,WaterAudio=0.,RiseEase=0.,TrimYaw=0.,TrimPitch=0.;
+    bool PrepareSwim();
+    bool SwimStep(float Dt,FVector Walk,bool Down,bool Up);
+    void SwimPose(float Dt);
+    void WaterLens(bool Active);
+    Lemuria::FGarden Garden;
+    Lemuria::FVisitors Visitors;
+    UStaticMeshComponent *Animals[Lemuria::FVisitors::Turtle+1]={},*Paddles[2]={};
+    bool AtReef=false;
+    bool PrepareReef();
+    void ReefPose(double Dt);
+    FDriver Crew;
+    Lemuria::FWheelwash Wash;
+    TWeakObjectPtr<UTexture2D> Image;
+    FTransform FrameAtSea() const;
+    FTransform Waterline() const;
+    // All these components belong to the pawn, not a second passenger actor.
+    UStaticMeshComponent *Shell=nullptr,*Rack=nullptr,*Bottle=nullptr,*Demand=nullptr,*Mask=nullptr;
+    UStaticMeshComponent* BottleGrip=nullptr;
+    UStaticMeshComponent* TabGrip[2]={};
+    double BuckleGap[2]={};
+    UMaterialInstanceDynamic* HoseSkin=nullptr;
+    FVector SocketShift=FVector::ZeroVector;
+    void RackPose(const FTransform& Craft);
+    void OutfitPose();
+    void FittingArm(int32 Id,const FVector& Shoulder,const FTransform& Craft);
+    UStaticMeshComponent *Lift=nullptr,*Motor=nullptr,*Prop=nullptr,*Dials[3]={},*Wheel=nullptr,*Throttle=nullptr,*Compass=nullptr;
+    UStaticMeshComponent *Board=nullptr,*Arrow=nullptr,*Slate=nullptr,*Box=nullptr,*Lid=nullptr,*Tongues[2]={},*Dial=nullptr,*Camera=nullptr;
+    UStaticMeshComponent *HelmHand=nullptr,*Rail[2]={},*Cradle=nullptr,*Spent=nullptr,*Cords=nullptr;
+    FTransform DialSeat() const;
+    double Roof=0.,Film=0.,OffHold=0.,PreviousYaw=0.,Grip=0.,ArmSpan=0.,HeadGap=0.,Pencil=0.;
+    double Stance=90.,Card=0.,Telltale=0.,Turn=0.,TrailPeak=0.,Lifting=0.;
+    int32 Uploaded=0;
+    bool ToBoat=false,InPreview=false,Released=false,WasAboard=false;
+    int32 SeaCheck=0,DeckFoot=0;
+    FRotator Enter=FRotator::ZeroRotator;
+    FVector RestEye=FVector::ZeroVector,PrevDeck=FVector::ZeroVector;
+    FVector FirstSole[2]={},LocalSole[2]={};
+    double FirstYaw[2]={};
+    // At the bottom of the ladder, heels and hips leave together. Retain
+    // the actual last articulated pose rather than just the shoe headings.
+    FTransform FreeShoe[2],FreeHip;
+    double CastOff=0.,TurnFrom=90.;
+    void ChangeTrim();
+    Lemuria::FFooting FromDeck;
+    double RailGap=0.,CatchGap[2]={},Uncurl[2]={.65,.65};
+    Lemuria::FFooting DeckGait;
+    void Mechanism();
+    void Flood(float Dt);
+    void Body(float Dt);
+    void HideGrips();
+    void Camera26(const FTransform& Craft);
+    static FVector AtJoint(const FVector& A,const FVector& B,const FVector& Pole,double Lower,double Upper);
+    void Sleeve(int32 Id,UStaticMeshComponent* Hand,const FVector& Shoulder,const FTransform& Target,const FVector& Pole,const FVector& Y);
+    void Tread(float Dt,double Yaw);
+    const TCHAR* PhaseName() const;
+    bool Faces(const FVector& Target,double Dot) const;
+    bool PilotOnFoot(float Dt,const FVector& Walk);
+};

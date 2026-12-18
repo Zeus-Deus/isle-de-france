@@ -1,0 +1,251 @@
+#pragma once
+#include "Overhang.h"
+#include "Swimmer.h"
+#include "Tow.h"
+
+namespace Lemuria
+{
+// Starts at the second bearing. Same swimmer and launch; only the
+// enclosed water has its own pressure head and independent free surface.
+struct FRefuge
+{
+    struct FMark {double X,Y,Z,Yaw,Pitch;bool Pause;};
+    struct FSight {double Yaw=0.,Pitch=0.;bool Follow=false;};
+    // Locations are stops and bends in a reversible line, not a camera
+    // spline. In particular neither handle is operated by following it.
+    static constexpr FMark Route[]={
+        {-16.50,.10,-1.89,16.,-34.,true}, {-9.6,-.54,-1.38,1.,-9.,false},
+        {-4.85,-.44,-1.45,0.,0.,false}, {3.55,-.33,-1.45,-4.,-5.,false},
+        {7.56,-.39,-1.45,-9.,-6.,false}, {9.12,-1.65,-1.45,-30.,-7.5,true},
+        {9.21,-.12,-1.45,0.,-3.,false}, {12.85,0.,-1.45,0.,-7.,false},
+        {17.65,-.26,-1.45,-9.,-3.,false}, {19.12,-1.65,-1.45,-30.,-7.5,true},
+        {19.21,-.12,-1.45,0.,-5.,false}, {22.88,0.,-1.45,4.,-6.,false},
+        {35.,.80,-1.45,22.,-7.,true}, {48.,-.41,-1.43,-11.,-8.,false},
+        {56.,0.,-1.45,21.,-4.,false}, {59.43,2.7,-1.45,0.,-2.,false},
+        {63.74,2.7,-1.45,-32.,-4.,false}, {67.46,-2.1,-1.45,0.,-1.,false},
+        {73.85,-2.10,-1.45,2.,5.,false}, {76.,-2.10,.154,9.,5.,true},
+        {80.,-2.10,.154,0.,-11.,false}, {87.9,-2.10,1.94,68.,-10.,true},
+        {88.79,-.08,1.94,72.,-13.,false}, {88.79,5.6,1.94,11.,-2.,false},
+        {99.95,5.60,1.94,24.,-12.,true}};
+    static constexpr int Last=int(sizeof(Route)/sizeof(FMark))-1;
+    static constexpr double Degrees=57.29577951308232;
+    FSluice Gate;
+    bool Inside=false,Reverse=false,Home=false,Rescue=false;
+    bool Resealing=false;
+    int Target=-1,Touch=-1;
+    double Steps=0.,Rest=0.,Support=0.;
+    double GripTime=0.;
+    bool Following() const {return Target>=0;}
+    bool Standing() const {return Support>.5;}
+    void Cancel(){Target=-1;Reverse=Home=false;Rest=0.;}
+    static bool Near(const FSwimmer& S)
+    {
+        const auto P=FWeir::Local(S.X,S.Y);
+        return S.Active && P.X> -49. && P.X<135. && std::abs(P.Y)<34.;
+    }
+    static double Surface(double X,double Y,double Time)
+    {
+        return FWeir::Level+.009*std::sin(X*2.2+Time*1.38)+.005*std::sin(3.71*Y-.87*Time)+.003*std::cos(5.3*X-3.1*Y+2.18*Time);
+    }
+    bool Guide(const FSwimmer& S,bool Back)
+    {
+        if(!Near(S) || !S.Equipped || Following())return false;
+        const auto P=FWeir::Local(S.X,S.Y);
+        if(!Inside && P.X> -3.)return false;
+        if(!Back && (S.Recover || S.Reserve<.30 || P.X>99.47))return false;
+        // Every restart acquires the nearest reachable section. A turn
+        // beside a jamb must come out of the recess before going through.
+        Reverse=Back;Home=false;Rest=0.;
+        if(!Inside && P.X< -14. && (Back || std::abs(S.Z-FWeir::Level-Route[0].Z)>.52 || P.X< -16.9))Target=0;
+        else if(Back)
+        {
+            Target=Last;
+            while(Target>0 && Route[Target].X>P.X-.23)--Target;
+            if(P.X>87.45 && P.X<89.6)Target=P.Y>1.?22:21;
+            if(P.X>75.6 && P.X<81.1)Target=19;
+            if(P.X>72.9 && P.X<76.6)Target=18;
+            if(P.X>9.6 && P.X<11.95)Target=6;
+            if(P.X>19.6 && P.X<21.95)Target=10;
+        }
+        else
+        {
+            Target=0;
+            while(Target<Last && Route[Target].X<P.X+.24)++Target;
+            if(P.X>87.44 && P.X<89.82 && P.Y<4.96)Target=P.Y<-.46?22:23;
+            for(int J=0;J<2;++J)
+            {
+                const double Delta=P.X-FSluice::Stop(J);
+                if(Delta>=0. || Delta< -3.30)continue;
+                const bool Wound=J?Gate.Phase==FSluice::EPhase::SeaToPool || Gate.Phase==FSluice::EPhase::Inner:
+                    Gate.Phase==FSluice::EPhase::Outer;
+                if(!Wound)Target=J?9:5;
+                else if(std::abs(P.Y)>.63 && Delta< -1.39)Target=J?10:6;
+            }
+        }
+        return true;
+    }
+    bool Use(const FSwimmer& S,double Yaw,double Pitch)
+    {
+        if(!Inside || !S.Active || !S.Equipped || GripTime>0.)return false;
+        const auto P=FWeir::Local(S.X,S.Y);const int J=P.X>15.?1:0;
+        if(!Gate.Pull(J,P.X,P.Y,S.Z-FWeir::Level,Yaw-FWeir::Heading,Pitch,true))return false;
+        Cancel();Touch=J;GripTime=FPullHand::End;return true;
+    }
+    bool OnPull() const {return GripTime>FPullHand::End-FPullHand::Free;}
+    double Pressure(const FSwimmer& S) const
+    {
+        if(!Inside)return std::max(0.,S.Surface-S.Z);
+        const auto P=FWeir::Local(S.X,S.Y);
+        return std::max(0.,(P.X<11.?0.:P.X>21.?1.:Gate.Head)*FWeir::Level-S.Z);
+    }
+    FSight Step(FSwimmer& S,const FOverhang& Map,const FPilotChart& Chart,const FFetch& Wave,const FLaunchHull& Hull,
+                double Now,double Dt,double East,double North,bool Down,bool Up,bool Here,bool GlassRaised=false)
+    {
+        FSight Eye;
+        if(!Here || !(Dt>0.) || !S.Active)return Eye;
+        auto A=FWeir::Local(S.X,S.Y);
+        if(std::hypot(East,North)>.09 || Up || Down)Cancel();
+        if(Inside && S.Reserve<.22 && !Rescue)
+        {
+            // Do not surface through stone. The return is reserved before
+            // entering; a near-empty supply invokes the same exit strokes.
+            Rescue=true;Cancel();Guide(S,true);
+        }
+        if(Rescue && !Following() && Inside)Guide(S,true);
+        // On the return stroke pull the skirt down while still at the
+        // surface. A manual press does the same; releasing never queues a dive.
+        Resealing=Inside && A.X<79.8 && (Down || (Reverse && Following() &&
+            (Route[Target].Z<0. || (Route[Target].X<=76. && A.X<77.38))));
+        Gate.Step(Dt,A.X,true);
+        GripTime=std::max(0.,GripTime-Dt);if(GripTime==0.)Touch=-1;
+        double Sink=Down?1.:0.,Rise=Up?1.:0.;
+        double WantZ=S.Z-FWeir::Level;
+        if(Following())
+        {
+            const FMark& M=Route[Target];
+            const double DX=M.X-A.X,DY=M.Y-A.Y,Span=std::hypot(DX,DY);
+            WantZ=M.Z;
+            const bool Stop=!Reverse && M.Pause;
+            const bool Slow=Stop || Target==0 || (Target>=14 && Target<20) || Target>=21;
+            const double Gain=std::min(1./(Slow?.72:.51),1./std::max(.01,Span));
+            East=(DX*FWeir::Cos-DY*FWeir::Sin)*Gain;North=(DY*FWeir::Cos+DX*FWeir::Sin)*Gain;
+            if(Target==0 && !Reverse && A.X< -20.)
+            {
+                const auto B=FWeir::World(M.X,M.Y);const auto Stroke=FTow::Line(Hull,S.X,S.Y,false,B.X,B.Y);
+                East=Stroke.X;North=Stroke.Y;
+            }
+            if(Reverse && Target==0)WantZ=std::min(6.6,-1.38+std::max(0.,-A.X-7.4)*.87);
+            if(Reverse && Target==18 && A.X<76.8)WantZ=-1.45;
+            if(Target==19 && Reverse)WantZ=.154;
+            if(A.X>79. && A.X<86.86)WantZ=FOverhang::WalkEye(A.X,A.Y);
+            const double DZ=WantZ-(S.Z-FWeir::Level);
+            const double Sign=Reverse?-1.:1.;
+            const double Facing=Span>.16?std::atan2(DY,DX)*Degrees:(Reverse?180.:0.);
+            const double Look=Reverse?0.:1.-FSwimmer::Ease(.12,Stop?2.16:1.04,Span);
+            const double Yaw=Facing+Look*std::remainder(M.Yaw-Facing,360.);
+            const double Pitch=std::clamp(std::atan2(DZ,std::max(2.4,Span))*Degrees,-48.,29.);
+            Eye={FWeir::Heading+Yaw,Pitch+(M.Pitch-Pitch)*Look,true};
+            Sink=DZ<-.046?std::min(1.,-DZ*2.87):0.;Rise=DZ>.086?1.:0.;
+            bool Wait=OnPull();
+            // Wait upstream of the correct leaf. Holding short of the
+            // vestibule on return prevents its mechanical reversal.
+            if(!Reverse && Target==7 && !Gate.Through(0))Wait=true;
+            if(!Reverse && Target==11 && !Gate.Through(1))Wait=true;
+            if(Reverse && Target==6 && !Gate.Through(0))Wait=true;
+            if(Reverse && Target==10 && !Gate.Through(1))Wait=true;
+            if(Wait)East=North=0.;
+            const bool Vertical=std::abs(DZ)<(Stop?.12:.23) || (Target==0 && Reverse) || (A.X>79. && A.X<86.86);
+            if(Span<(Stop?.097:.26) && Vertical && !Wait)
+            {
+                if(Stop)
+                {
+                    Rest+=Dt;
+                    if(Rest>.83){Target=-1;Rest=0.;}
+                }
+                else
+                {
+                    Target+=int(Sign);Rest=0.;
+                    if(Target<0){Home=true;Reverse=false;Rescue=false;}
+                }
+            }
+        }
+        if(OnPull())East=North=Sink=Rise=0.;
+        if(!Inside)
+        {
+            const auto Outside=[&](double X,double Y,double Z)
+            {
+                const auto Port=FTow::Local(Hull,X,Y);
+                if(!FTow::Free(Port.X,Port.Y))return -1.;
+                const auto P=FWeir::Local(X,Y);
+                if(P.X>=-3. && A.X< -3. && S.Equipped && FOverhang::Aperture(P.Y,Z-FWeir::Level))
+                    return Map.Free(P.X,P.Y,Z-FWeir::Level,true,Gate)?-FWeir::Level-FOverhang::Floor(P.X,P.Y):-1.;
+                if(!Map.Free(P.X,P.Y,Z-FWeir::Level,false,Gate))return -1.;
+                return std::min(Chart.RadiusDepth(X,Y),-FWeir::Level-Map.Outside(P.X,P.Y)-.13);
+            };
+            S.ShoreFooting=false;S.Move(Outside,Wave,Now,Dt,East,North,Sink,Rise,true);
+            const auto Q=FWeir::Local(S.X,S.Y);
+            if(A.X< -3. && Q.X>=-3. && S.Equipped && FOverhang::Aperture(Q.Y,S.Z-FWeir::Level))Inside=true;
+            return Eye;
+        }
+        // In the race a closed roof is a hard limit. Avoid sending the
+        // sea-surface recovery controller into the soffit of a passage.
+        const int Count=std::max(1,int(std::ceil(Dt*120.)));const double H=Dt/Count;
+        const double Force=std::hypot(East,North),Load=std::min(1.,Force);
+        for(int I=1;I<=Count;++I)
+        {
+            const double T=Now+I*H;S.Time+=H;
+            const bool Pool=A.X>=72.55;
+            const double WetTop=Pool?Surface(A.X,A.Y,T):FWeir::Level*Gate.Head;
+            const double Z=S.Z-FWeir::Level;
+            const double Weight=FSwimmer::Ease(80.85,83.35,A.X);
+            const double Lift=Pool && A.X>78.55?std::max(.15,FOverhang::WalkEye(A.X,A.Y)):WetTop-FWeir::Level+.154;
+            double Vertical=0.;
+            if(Following())Vertical=std::clamp((WantZ-Z)*3.3,-1.06,.87);
+            else if(Sink>.05)Vertical=-1.08;
+            else if(Rise>.05 || (Pool && Z>-.24))Vertical=std::clamp((Lift-Z)*3.6,-1.05,.86);
+            if(A.X>79.8)Vertical=std::clamp((Lift-Z)*7.,-.91,.91);
+            if(Resealing && GlassRaised && Vertical<0.){Vertical=0.;S.Rise=std::max(0.,S.Rise);}
+            // Tip the face through the surface before driving down with
+            // the fins. Use the actual pool height, not the sea datum or
+            // the camera pitch. A released manual stroke still floats up.
+            if(Pool && A.X<78.55 && Vertical<0.)
+            {
+                const double Kick=FSwimmer::Ease(.084,.33,WetTop-S.Z);
+                Vertical=std::max(Vertical,-.29-.79*Kick);
+            }
+            const double Speed=(1.19-.24*Weight)*std::sqrt(std::max(.31,1.-Vertical*Vertical*.42));
+            const double Pace=Speed*(1.+.041*std::sin(S.Stroke*2.)*Load)/std::max(1.,Force);
+            S.U=FSwimmer::Advance(S.U,East*Pace,5.3+Weight*2.3,H);
+            S.V=FSwimmer::Advance(S.V,North*Pace,5.3+Weight*2.3,H);
+            S.Rise=FSwimmer::Advance(S.Rise,Vertical,9.,H);
+            S.Effort=FSwimmer::Advance(S.Effort,Load,3.8,H);
+            const double AX=(S.U*FWeir::Cos+S.V*FWeir::Sin)*H;
+            const double AY=(S.V*FWeir::Cos-S.U*FWeir::Sin)*H;
+            // Resolve contacts in the frame of the walls, not world axes.
+            auto Try=[&](double X,double Y,double Level)
+            {
+                if(!Map.Free(X,Y,Level,true,Gate))return false;
+                S.Distance+=std::hypot(X-A.X,Y-A.Y);Steps+=Weight*std::hypot(X-A.X,Y-A.Y);
+                A={X,Y};S.Z=FWeir::Level+Level;return true;
+            };
+            double Next=Z+S.Rise*H;
+            if(Pool)Next=std::min(Next,std::max(Z,Lift));
+            if(!Try(A.X,A.Y,Next))S.Rise=0.;
+            if(!Try(A.X+AX,A.Y+AY,S.Z-FWeir::Level))
+            {
+                Try(A.X+AX,A.Y,S.Z-FWeir::Level);Try(A.X,A.Y+AY,S.Z-FWeir::Level);
+            }
+            const auto P=FWeir::World(A.X,A.Y);S.X=P.X;S.Y=P.Y;
+            S.Surface=A.X<10.?Wave(S.X,S.Y,T):A.X>=72.55?Surface(A.X,A.Y,T):FWeir::Level*(A.X>21.?1.:Gate.Head);
+            S.Ground=FWeir::Level+FOverhang::Floor(A.X,A.Y);S.Clear=S.Z-S.Ground;
+            if(S.Surface-S.Z>.024)S.Wet=true;
+            if(S.Surface-S.Z<-.038)S.Wet=false;
+            if(S.Wet)S.Reserve=std::max(0.,S.Reserve-H*(1.+.18*S.Effort)*(1.+Pressure(S)*.071)/1380.);
+            S.Stroke+=H*(2.06+S.Effort*2.05+.29*std::abs(S.Rise));S.Trim=1.;
+            Support=Weight;
+            if(A.X< -3.){Inside=false;break;}
+        }
+        return Eye;
+    }
+};
+}

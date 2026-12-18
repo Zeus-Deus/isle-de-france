@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#101611"><title>LEMURIA · Le Morne</title>
+<link rel="icon" href="/badge.svg"><link rel="stylesheet" href="/field.css"><script defer src="/sound.js"></script><script defer src="/field.js"></script>
+</head>
+<body>
+<main>
+<canvas width="1440" height="810" id="eye" aria-label="Live game view of Le Morne"></canvas>
+<section id="sheet" aria-label="Field station">
+<header><img width="41" height="41" src="/badge.svg" alt=""><div>Le Morne Brabant<small>Mauritius</small></div></header>
+<div class="corner">
+<button id="sound" aria-label="Mute sound" title="Sound · M"><svg viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3z"/><path class="on" d="M15 8q4 4 0 8m3-11q7 7 0 14"/><path class="off" d="m16 9 6 6m-6 0 6-6"/></svg></button>
+<button id="expand" aria-label="Full screen" title="Full screen · F"><svg viewBox="0 0 24 24"><path d="M9 4H4v5m11-5h5v5M4 15v5h5m6 0h5v-5"/></svg></button>
+</div>
+<div class="folio">
+<p class="folio-id">I <i></i> The rejected frame</p>
+<h1>LEMURIA</h1>
+<p id="pocket">Your sister’s last roll of film is in your field book.<br><span class="key-copy">Press</span><span class="tap-copy">Tap</span> <kbd>N</kbd> to open it.</p>
+<div class="actions">
+<button id="enter" disabled><span>Preparing the shore</span><svg viewBox="0 0 30 18"><path d="M1 9h27m-8-7 8 7-8 7"/></svg></button>
+<button id="guide" aria-expanded="false" aria-controls="legend">Controls</button>
+</div>
+<p id="status" role="status"></p>
+</div>
+<aside id="legend" aria-labelledby="legend-title" hidden>
+<button id="back" aria-label="Close controls"><svg viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></svg></button>
+<h2 id="legend-title">In the field</h2>
+<dl id="keys"><dt>Walk</dt><dd>W A S D</dd><dt>Look around</dt><dd>Mouse / arrows</dd><dt>Brisk walk</dt><dd>Shift</dd><dt>Crouch</dt><dd>C</dd>
+<dt>Read / put away</dt><dd>N</dd><dt>Use / turn page</dt><dd>E or click</dd><dt>Look closer</dt><dd>Hold Q</dd>
+<dt>Follow trail / stop</dt><dd>J</dd><dt>Follow back</dt><dd>Shift + J</dd>
+<dt>Clip to the rope</dt><dd>E</dd><dt>Climb / descend</dt><dd>W / S</dd>
+<dt>Follow the shore</dt><dd>P</dd><dt>Hold the sun</dt><dd>T</dd><dt>Sun height</dt><dd>[ &nbsp; ]</dd><dt>Compare light bounce</dt><dd>G</dd><dt>Back to the beach</dt><dd>R</dd><dt>Release mouse</dt><dd>Esc</dd></dl>
+<p class="instructions">Drag to look if the mouse stays free. Following the orange ties stops at each rock face. Look at the rope, clip in, then move. Let go to rest.</p>
+<dl id="gestures">
+<dt>Walk / look</dt><dd>Stick / drag</dd>
+<dt>Read / put away</dt><dd>Tap N</dd>
+<dt>Use / turn page</dt><dd>Tap E</dd>
+<dt>Crouch / look closer</dt><dd>Hold C / Q</dd>
+<dt>Follow trail / stop</dt><dd>Tap J</dd>
+<dt>Turn back</dt><dd>Hold J</dd>
+<dt>Clip to the rope</dt><dd>Face it, tap E</dd>
+<dt>Climb / descend</dt><dd>Stick up / down</dd>
+</dl>
+<p class="touch-copy">Follow the orange ties. Let go of the stick to rest on a climb.</p>
+<details id="sail-help">
+<summary>Returning by wing</summary>
+<p>Face the bag by the windsock. Use E to clip in, or again to step back. Wait for the wing to fill.</p>
+<p class="instructions">Release the keys, then hold W to run. Once clear, let go. Turn with A / D, trim with W or brake with S.</p>
+<p class="touch-copy">Release the stick, then push up to run. Once clear, let go. Turn with the stick, push up for trim or down to brake.</p>
+<p>Steering takes over from the assisted return. Let go and tap J to resume it. If you miss the beach, E returns you to the bag.</p>
+</details>
+<details id="launch-help">
+<summary>Taking the launch</summary>
+<p>Wade to the ladder on the beach side. Face the two rails and use E. On deck, walk up the open side to case 26. Use E to unclip it, inspect the dial, then pack it away.</p>
+<p>Stand behind the wheel and use E. Wait for the ladder to fold. Use E again to stop the motor before leaving the helm.</p>
+<p class="instructions">W / S for throttle and reverse. Steer with A / D. J follows the marked course. Shift + J sets a course home.</p>
+<p class="touch-copy">Use the stick to steer, push up for throttle and down for reverse. Tap J to follow the course. Hold J to head home.</p>
+<p>Steering cancels assistance. On foot after landing, J leads to the ladder. Aboard, it takes you to the case, then the wheel. The return control leads back to the ladder.</p>
+</details>
+<details id="dive-help">
+<summary>Swimming and diving</summary>
+<p>Walk into the lagoon to swim. Hold C to go under. Without a cylinder, let go to float back up.</p>
+<p>At the wheel, N steers to the shallow reef. Wait for the boat to settle, then E to cut the engine. On deck, N takes you to the rack. Use E to fit the mask and cylinder. J leads to the rail. Use E to enter the water.</p>
+<p class="instructions">Swim with W A S D. Hold Space to rise. J follows the reef; Shift + J takes you back to the rail.</p>
+<p class="touch-copy">Swim with the stick. Hold ↑ to rise. Tap J to follow the reef or hold J to return to the rail.</p>
+<p>With the kit on, let go to hold depth. N switches the lamp. Hold Q to check your wrist: the long hand shows depth, the short one shows air. Low air triggers flotation in open water.</p>
+<p>Surface beside the ladder and face it. Use E to climb aboard, N to find the rack, then E to stow the kit before driving.</p>
+</details>
+<details id="return-help">
+<summary>Following the second bearing</summary>
+<p>Take both photographs and inspect the dial in case 26. At the wheel, let J take you to the cut. When the launch stops, press J again. Cut the engine with E at the second stop and fit the kit.</p>
+<p>In the water, switch on the lamp with N. J follows the line to the next pause. You can turn to look around. Swim by hand to take over, or press J to stop.</p>
+<p>At a closed passage, face the pale pull on your left, use E, then J. Watch the long hand while you wait. There’s no need to race the gate.</p>
+<p class="instructions">Shift + J follows the line out. If you’re already moving on the line, press J to pause first.</p>
+<p class="touch-copy">Hold J to follow the line out. Tap J to pause first if you’re already moving.</p>
+</details>
+</aside>
+</section>
+<nav id="mobile" hidden aria-label="Touch controls">
+<button id="pause" aria-label="Pause"><svg viewBox="0 0 24 24"><path d="M8 5v14m8-14v14"/></svg></button>
+<button id="duck" aria-label="Crouch or dive">C</button><button id="notes" aria-label="Field book or dive equipment">N</button>
+<button id="rise" aria-label="Rise to the surface">↑</button>
+<button id="follow" aria-label="Follow trail; hold to return">J</button><button id="focus" aria-label="Look closer">Q</button>
+<button id="use" aria-label="Use">E</button><div id="stick" aria-hidden="true"><i></i></div>
+</nav>
+</main>
+</body></html>
