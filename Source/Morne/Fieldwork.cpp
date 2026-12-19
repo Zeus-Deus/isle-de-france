@@ -145,6 +145,7 @@ void FFieldwork::OpenFile()
         for(int I=0;I<=2;++I)
             if(Data==SaveData(I) && Notes.Restore(I))
             {
+                Story.RestoreObservations(I);
                 UE_LOG(LogTemp,Display,TEXT("LEMURIA restored %d observations"),I);return;
             }
     }
@@ -163,6 +164,7 @@ void FFieldwork::StoreFile() const
 
 void FFieldwork::Reset()
 {
+    Story.RestoreObservations(Notes.Count());
     Notes.Restore(Notes.Count());Seeking=Focus=false;Current=-1;Raise=Lean=Turn=Advance=Zoom=0;
     if(W.Spur)W.Spur->Reset();
     for(auto* C:{Rubber,Wire,Stop,Paper,Leaf,Hands[0],Hands[1]})C->SetHiddenInGame(true);
@@ -229,7 +231,7 @@ FString FFieldwork::Use()
         if(!Notes.Stable() || Lean<.95f){if(W.Sound)W.Sound->Handle(3);return TEXT("not_aligned");}
         // Only accept what the player saw on the most recent draw.
         if(!Notes.Shutter(Current,Gap)){if(W.Sound)W.Sound->Handle(3);return TEXT("not_yet");}
-        Advance=1.28f;StoreFile();
+        Advance=1.28f;Story.Observe(Current);StoreFile();
         UE_LOG(LogTemp,Display,TEXT("LEMURIA exposed frame at %s, archive %d"),NameAt(Current),Notes.Count());
         if(W.Sound)W.Sound->Handle(2);
         return {};
@@ -284,6 +286,10 @@ FString FFieldwork::Route() const
     if(W.Launch && !W.Launch->Route().IsEmpty())return W.Launch->Route();
     return W.Spur ? W.Spur->Goal() : FString();
 }
+void FFieldwork::ReachTideCourt()
+{
+    Story.ReachTideCourt();
+}
 void FFieldwork::Describe(FJsonObject& Out) const
 {
     auto UI=MakeShared<FJsonObject>();UI->SetBoolField(TEXT("menu"),Notes.Open);Out.SetObjectField(TEXT("ui"),UI);
@@ -291,7 +297,10 @@ void FFieldwork::Describe(FJsonObject& Out) const
     Out.SetNumberField(TEXT("observations"),Notes.Count());
     Out.SetBoolField(TEXT("steady"),Notes.Stable());
     Out.SetStringField(TEXT("station"),Notes.AtCamera()?NameAt(Notes.Station()):TEXT(""));
-    Out.SetStringField(TEXT("objective"),Notes.Exposed(1)?TEXT("Find camera 26 on the survey launch."):Notes.Exposed(0)?TEXT("Follow orange webbing inland to the high station."):TEXT("Read the field packet and repeat Ada's waterline photograph."));
+    Out.SetStringField(TEXT("objective"),Story.Objective());
+    Out.SetStringField(TEXT("chapter"),UTF8_TO_TCHAR(Story.ChapterName()));
+    Out.SetStringField(TEXT("companion"),UTF8_TO_TCHAR(Story.CompanionName()));
+    Out.SetStringField(TEXT("companion_cue"),UTF8_TO_TCHAR(Story.CompanionCue()));
     TArray<TSharedPtr<FJsonValue>> Entities;
     for(int I=0;I<Stations.Num();++I)
     {

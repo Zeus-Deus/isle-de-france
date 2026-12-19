@@ -1,5 +1,6 @@
 #include "Skiff.h"
 #include "BeachWalker.h"
+#include "Fieldwork.h"
 #include "ShoreSound.h"
 #include "Spur.h"
 #include "Camera/CameraComponent.h"
@@ -157,6 +158,7 @@ void FSkiff::CourtStep(double Dt)
         ++W.Steps;
         if(W.Sound)W.Sound->Handle(6+Landing);
     }
+    if(Court.Standing() && A.X>96.)W.Field->ReachTideCourt();
     DryStep=Court.Steps*PI/.45;
 }
 

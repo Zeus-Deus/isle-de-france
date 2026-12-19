@@ -50,4 +50,4 @@ Before expanding the view, make the pressure changes legible in reverse, make in
 - Prepare continuous contact surfaces, branch structure, landforms, weathering and survey artwork offline. Respond live to body weight, wind, sun angle, reflected light, attenuation, equipment, player inputs and persistent discoveries. Prefer visual landmarks to floating UI. The web cover is a launch and handback surface, not an in-game HUD.
 - Never use aerial reference as a skybox. Match the shape and the scale of the reef as seen from an attainable height; do not promise the equivalent of a helicopter view. The shore approach, field sites, late access, aviation and people are fiction. This is not a map, expedition plan or diving guide.
 
-For current implementation status and open work, see [the build journal](BUILD-JOURNAL.md).
+For current implementation status and open work, see [the build journal](BUILD-JOURNAL.md). The larger creative direction, research guardrails, systems architecture and next vertical slice are in [the expanded vision](LEMURIA-VISION.md).

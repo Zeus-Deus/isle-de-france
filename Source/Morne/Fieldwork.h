@@ -1,5 +1,6 @@
 #pragma once
 #include "CoreMinimal.h"
+#include "ExpeditionState.h"
 #include "Logbook.h"
 
 class ABeachWalker;
@@ -23,6 +24,7 @@ public:
     bool CanUseCamera(const FString& Target) const;
     FString Follow(const FString& Target);
     FString Route() const;
+    void ReachTideCourt();
     bool Allows(const FVector& P) const;
     void Describe(FJsonObject& Out) const;
     void Controls(float Dt,APlayerController& PC);
@@ -39,6 +41,7 @@ private:
     double Gap=0.;
     ABeachWalker& W;
     Lemuria::FLogbook Notes;
+    Lemuria::FExpeditionState Story;
     struct FStation
     {
         FVector Foot=FVector::ZeroVector;
