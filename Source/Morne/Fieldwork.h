@@ -25,6 +25,8 @@ public:
     FString Follow(const FString& Target);
     FString Route() const;
     void ReachTideCourt();
+    Lemuria::FExpeditionState& StoryState() { return Story; }
+    void PersistStory() const;
     bool Allows(const FVector& P) const;
     void Describe(FJsonObject& Out) const;
     void Controls(float Dt,APlayerController& PC);

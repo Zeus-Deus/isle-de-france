@@ -10,6 +10,7 @@
 #include "PoolWake.h"
 #include "Quay.h"
 #include "Garden.h"
+#include "DryGarden.h"
 #include "Visitors.h"
 
 class ABeachWalker;
@@ -92,9 +93,13 @@ private:
     TArray<UPointLightComponent*> Returns;
     double MaskLift=0.,DryStep=0.,HandleGap=-1.;
     bool InWorks=false,OnStair=false,Clasped=false;
+    Lemuria::FDryGarden DryGardenLogic;
+    UStaticMeshComponent *GardenBody=nullptr,*GardenChannel=nullptr,*GardenFlow=nullptr,*GardenSalt=nullptr,*GardenHandle[2]={};
+    UMaterialInstanceDynamic *GardenFlowMaterial=nullptr,*GardenSaltMaterial=nullptr;
     double Stowage=0.;
     Lemuria::FQuay QuayGait;
     bool PrepareCourt();
+    bool PrepareGarden();
     void WarmCourt(int32 At);
     void CourtPose(double Dt);
     void ReadBars(double Dt);
@@ -109,6 +114,9 @@ private:
     void WornMask();
     void CourtSound();
     void DescribeCourt(FJsonObject& Out) const;
+    void GardenPose(double Dt);
+    bool UseGarden();
+    void GardenVisibility(bool Show);
     void SetWorks(bool Show);
     UStaticMeshComponent *Scull[2]={};
     UStaticMeshComponent *Blade[2]={};

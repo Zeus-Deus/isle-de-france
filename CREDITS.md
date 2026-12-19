@@ -32,7 +32,7 @@ The filao, wrack, stride and massif source notes contain more credits and reprod
 
 The expedition adds synthesized woodland, wing, launch, diving and tide-court sounds. The generators live in `Tools/expedition/` (`upland.py`, `marine.py`, `tidevoice.py`, `reply.py`). The field book uses in-game photographs and lettering rendered with Kalam, Courier Prime and Caveat from [Google Fonts](https://github.com/google/fonts/tree/main/ofl). Font files are not included. See [field research](docs/FIELD-RESEARCH.md) for sources and the distinction between geography and fiction.
 
-The optional browser playtest uses the stock Unreal adapter from [PlayRelay 0.4.0](https://github.com/Zeus-Deus/playrelay/tree/v0.4.0). The broker and a separate Unreal installation are required for streaming.
+The optional browser playtest uses the stock Unreal adapter from [PlayRelay 0.5.0](https://github.com/Zeus-Deus/playrelay/tree/v0.5.0). The broker and a separate Unreal installation are required for streaming.
 
 ## Engine
 

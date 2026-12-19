@@ -52,7 +52,7 @@ def serve(code,ticket,port,admission=None):
 
     class Handler(_Handler):
         def frame(self,data):
-            # PlayRelay 0.4.0's default viewer also drops the *control*
+            # PlayRelay 0.5.0's default viewer also drops the *control*
             # grant on a single missing JPEG. Its media transport can
             # restart without detaching the game. Keep these reads neutral:
             # neither refresh the input deadline nor replay an old frame.

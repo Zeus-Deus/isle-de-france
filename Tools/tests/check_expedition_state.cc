@@ -30,6 +30,14 @@ int main()
     assert(std::strcmp(s.CompanionName(),"receiver_echo")==0);
     assert(std::strstr(s.CompanionCue(),"pattern")!=nullptr);
 
+    s.SetGardenState(Lemuria::EDryGardenState::Trickle);
+    assert(s.Chapter()==Lemuria::EChapter::DryGarden);
+    assert(s.Companion()==Lemuria::ECompanionPresence::Nearby);
+    assert(std::strstr(s.Objective(),"waterline")!=nullptr);
+    s.RestoreSaved(2,true,Lemuria::EDryGardenState::Drained);
+    assert(s.GardenState()==Lemuria::EDryGardenState::Drained);
+    assert(s.Chapter()==Lemuria::EChapter::DryGarden);
+
     s.RestoreObservations(99);
     assert(s.Observations==2 && !s.TideCourtReached);
     s.RestoreObservations(-4);

@@ -26,10 +26,27 @@ namespace
     const TCHAR* NameAt(int Id){ return Id==0 ? TEXT("shore") : TEXT("upper"); }
     float Ease(float Value){return FMath::SmoothStep(0.f,1.f,Value);}
     constexpr float TurnTime=.62f;
-    FString SaveData(int32 Count)
+    FString LegacySaveData(int32 Count)
     {
         const FString Head=FString::Printf(TEXT("LeMorne/1:%d"),Count);
         return Head+FString::Printf(TEXT(":%08x"),FCrc::StrCrc32(*Head));
+    }
+    FString SaveData(const Lemuria::FExpeditionState& Story)
+    {
+        const FString Head=FString::Printf(TEXT("LeMorne/2:%d:%d:%d"),Story.Observations,
+            Story.TideCourtReached?1:0,int(Story.GardenState()));
+        return Head+FString::Printf(TEXT(":%08x"),FCrc::StrCrc32(*Head));
+    }
+    bool ParseSaveData(const FString& Data,int32& Observations,bool& Reached,Lemuria::EDryGardenState& Garden)
+    {
+        TArray<FString> Parts;Data.ParseIntoArray(Parts,TEXT(":"),false);
+        if(Parts.Num()!=5 || Parts[0]!=TEXT("LeMorne/2"))return false;
+        const FString Head=FString::Printf(TEXT("%s:%s:%s:%s"),*Parts[0],*Parts[1],*Parts[2],*Parts[3]);
+        int32 Check=0,RawGarden=-1,RawReached=0;
+        if(!LexTryParseString(Observations,*Parts[1]) || !LexTryParseString(RawReached,*Parts[2]) ||
+           !LexTryParseString(RawGarden,*Parts[3]) || !LexTryParseString(Check,*Parts[4]))return false;
+        if(Check!=int32(FCrc::StrCrc32(*Head)) || RawReached<0 || RawReached>1 || RawGarden<0 || RawGarden>3)return false;
+        Reached=RawReached!=0;Garden=Lemuria::EDryGardenState(RawGarden);return true;
     }
 }
 
@@ -143,11 +160,17 @@ void FFieldwork::OpenFile()
     if(Files.FileSize(*File)<96 && FFileHelper::LoadFileToString(Data,*File))
     {
         for(int I=0;I<=2;++I)
-            if(Data==SaveData(I) && Notes.Restore(I))
+            if(Data==LegacySaveData(I) && Notes.Restore(I))
             {
                 Story.RestoreObservations(I);
                 UE_LOG(LogTemp,Display,TEXT("LEMURIA restored %d observations"),I);return;
             }
+        int32 Observations=0;bool Reached=false;Lemuria::EDryGardenState Garden=Lemuria::EDryGardenState::Closed;
+        if(ParseSaveData(Data,Observations,Reached,Garden) && Notes.Restore(Observations))
+        {
+            Story.RestoreSaved(Observations,Reached,Garden);
+            UE_LOG(LogTemp,Display,TEXT("LEMURIA restored story v2 observations=%d garden=%d"),Observations,int(Garden));return;
+        }
     }
     // Never destroy an unrecognised or newer save.
     AllowSave=false;UE_LOG(LogTemp,Warning,TEXT("LEMURIA unreadable field file preserved"));
@@ -157,14 +180,18 @@ void FFieldwork::StoreFile() const
 {
     if(!AllowSave)return;
     const FString Temp=File+TEXT(".new");
-    if(!FFileHelper::SaveStringToFile(SaveData(Notes.Count()),*Temp,FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM) ||
+    if(!FFileHelper::SaveStringToFile(SaveData(Story),*Temp,FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM) ||
        !IFileManager::Get().Move(*File,*Temp,true,false,false,true))
         UE_LOG(LogTemp,Warning,TEXT("LEMURIA observation not saved"));
+}
+void FFieldwork::PersistStory() const
+{
+    StoreFile();
 }
 
 void FFieldwork::Reset()
 {
-    Story.RestoreObservations(Notes.Count());
+    Story.RestoreSaved(Notes.Count(),Story.TideCourtReached,Story.GardenState());
     Notes.Restore(Notes.Count());Seeking=Focus=false;Current=-1;Raise=Lean=Turn=Advance=Zoom=0;
     if(W.Spur)W.Spur->Reset();
     for(auto* C:{Rubber,Wire,Stop,Paper,Leaf,Hands[0],Hands[1]})C->SetHiddenInGame(true);

@@ -28,12 +28,14 @@ def prepare(root):
     run('massif/branchlets',root/'massif')
     for key in ('optics','scrub','coconut','ensemble'): run('coast/'+key,root)
     for key in ('geology','contact','tracks','shirt','sole','windrow','litter','field','deposition','datum','comber','flume','backtrace','wetlace','wetrim','wet_toe','lodgement','tidegrid','capillary','rafts','crumble','library'):run('coast/'+key,compiled)
+    run('expedition/drygarden',compiled,compiled)
     run('coast/foley',root/'refs')
 
 
 def validate(root):
     for name in ('mesh','shore','grains','worn','field_audio'): run('tests/check_'+name)
     for name in ('scans','scrub'): run('tests/check_'+name,root/'source')
+    run('tests/check_dry_garden_assets',root/'compiled')
     for name in ('manifest','field','tracks','ecology','wash','sprays','topology','palms','limbs','silhouette','sole','surf','yoke','mat','embedded'):
         run('tests/check_'+name,root/'compiled')
     run('tests/check_ensemble',root)

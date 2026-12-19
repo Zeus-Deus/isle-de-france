@@ -78,6 +78,7 @@ bool FSkiff::SwimStep(float Dt,FVector Walk,bool Down,bool Up)
 {
     const auto P=W.GetActorLocation();
     const bool Here=!W.StreamMix || W.Remote.Awake;
+    if(DryGardenLogic.Busy())Walk=FVector::ZeroVector,Down=Up=false;
     if(!Swimming())
     {
         if(!Here || ToBoat || P.Y> -340. || W.Ground> -91.f || W.Field->AtRest() || Walk.IsNearlyZero(.05))return false;

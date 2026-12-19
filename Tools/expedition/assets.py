@@ -29,4 +29,6 @@ class Assets(Library):
             for i in items:
                 assert i['name'] not in target
                 target[i['name']]=i
-                if 'file'in i:shutil.copyfile(other/i['file'],self.d/i['file'])
+                if 'file'in i:
+                    source=(other/i['file']).resolve();target=(self.d/i['file']).resolve()
+                    if source!=target:shutil.copyfile(source,target)

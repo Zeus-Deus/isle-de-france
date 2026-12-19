@@ -73,6 +73,8 @@ bool FSkiff::Plant()
 void FSkiff::Reset()
 {
     Court=Lemuria::FRefuge();OnStair=false;MaskLift=DryStep=0.;HandleGap=-1.;SetWorks(false);
+    DryGardenLogic.Restore(W.Field?W.Field->StoryState().GardenState():Lemuria::EDryGardenState::Closed);
+    GardenVisibility(false);
     Receiver={};ResponseFrame=-1;
     if(W.Sound)W.Sound->EndResponse();
     Swimmer=Lemuria::FSwimmer();Aquatic=RiseEase=WaterAudio=0.;WaterLens(false);
@@ -88,7 +90,7 @@ void FSkiff::Reset()
     HideGrips();Mechanism();
 }
 void FSkiff::Suspend(){Cancel();Crew.Suspend();Swimmer.Rest();CheckDepth(false);}
-void FSkiff::Cancel(){ToBoat=ToRail=ToReef=false;LookTime=0.;Crew.Cancel();Court.Cancel();}
+void FSkiff::Cancel(){ToBoat=ToRail=ToReef=false;LookTime=0.;Crew.Cancel();Court.Cancel();DryGardenLogic.Abort();}
 bool FSkiff::Readable() const {return !On() && !Swimming();}
 void FSkiff::RehearseLanding(){Released=true;}
 
@@ -183,6 +185,12 @@ FString FSkiff::Use()
 {
     if(Swimming() && Court.Inside)
     {
+        const auto A=Lemuria::FWeir::Local(Swimmer.X,Swimmer.Y);
+        if(Court.Standing() && A.X>99.2 && GardenBody)
+        {
+            if(UseGarden())return {};
+            return UTF8_TO_TCHAR(DryGardenLogic.LastRefusal());
+        }
         if(!CanWind() || !Court.Use(Swimmer,W.Aim.Yaw,W.Aim.Pitch))return TEXT("out_of_reach");
         CheckDepth(false);Swimmer.Rest();
         if(W.Sound)W.Sound->Seal(4);
@@ -645,7 +653,8 @@ void FSkiff::Pose(float Dt)
         SwimPose(Dt);
         ReadBars(!W.StreamMix || W.Remote.Awake?Dt:0.);
     }
-    else if(RiseEase>0.)
+    GardenPose(!W.StreamMix || W.Remote.Awake?Dt:0.);
+    if(!Swimming() && RiseEase>0.)
     {
         W.Eye.Z=FMath::Lerp(W.Eye.Z,Swimmer.Z*100.,FBoard::Ease(0.,.56,RiseEase));
         W.Height=W.Eye.Z-W.Ground;RiseEase=FMath::Max(0.,RiseEase-Dt);
