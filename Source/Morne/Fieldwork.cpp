@@ -37,15 +37,30 @@ namespace
             Story.TideCourtReached?1:0,int(Story.GardenState()));
         return Head+FString::Printf(TEXT(":%08x"),FCrc::StrCrc32(*Head));
     }
+    bool ParseHex32(const FString& Text,uint32& Value)
+    {
+        if(Text.Len()!=8)return false;
+        Value=0;
+        for(const TCHAR Ch:Text)
+        {
+            uint32 Digit=0;
+            if(Ch>='0' && Ch<='9')Digit=uint32(Ch-'0');
+            else if(Ch>='a' && Ch<='f')Digit=uint32(Ch-'a'+10);
+            else if(Ch>='A' && Ch<='F')Digit=uint32(Ch-'A'+10);
+            else return false;
+            Value=(Value<<4)|Digit;
+        }
+        return true;
+    }
     bool ParseSaveData(const FString& Data,int32& Observations,bool& Reached,Lemuria::EDryGardenState& Garden)
     {
         TArray<FString> Parts;Data.ParseIntoArray(Parts,TEXT(":"),false);
         if(Parts.Num()!=5 || Parts[0]!=TEXT("LeMorne/2"))return false;
         const FString Head=FString::Printf(TEXT("%s:%s:%s:%s"),*Parts[0],*Parts[1],*Parts[2],*Parts[3]);
-        int32 Check=0,RawGarden=-1,RawReached=0;
+        uint32 Check=0;int32 RawGarden=-1,RawReached=0;
         if(!LexTryParseString(Observations,*Parts[1]) || !LexTryParseString(RawReached,*Parts[2]) ||
-           !LexTryParseString(RawGarden,*Parts[3]) || !LexTryParseString(Check,*Parts[4]))return false;
-        if(Check!=int32(FCrc::StrCrc32(*Head)) || RawReached<0 || RawReached>1 || RawGarden<0 || RawGarden>3)return false;
+           !LexTryParseString(RawGarden,*Parts[3]) || !ParseHex32(Parts[4],Check))return false;
+        if(Check!=FCrc::StrCrc32(*Head) || RawReached<0 || RawReached>1 || RawGarden<0 || RawGarden>3)return false;
         Reached=RawReached!=0;Garden=Lemuria::EDryGardenState(RawGarden);return true;
     }
 }
@@ -315,7 +330,7 @@ FString FFieldwork::Route() const
 }
 void FFieldwork::ReachTideCourt()
 {
-    Story.ReachTideCourt();
+    if(!Story.TideCourtReached){Story.ReachTideCourt();PersistStory();}
 }
 void FFieldwork::Describe(FJsonObject& Out) const
 {

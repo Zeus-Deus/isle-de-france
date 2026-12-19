@@ -25,6 +25,10 @@ int main()
     assert(std::strcmp(g.LastRefusal(),"out_of_reach")==0);
     assert(!g.Begin(Lemuria::EDryGardenHandle::Sluice,1.0,.2,true));
     assert(std::strcmp(g.LastRefusal(),"not_facing")==0);
+    assert(!g.Begin(Lemuria::EDryGardenHandle::Sluice,1.0,.9,true));
+    assert(std::strcmp(g.LastRefusal(),"no_flow")==0);
+    assert(!g.Begin(Lemuria::EDryGardenHandle::Bypass,-1.0,.9,true));
+    assert(std::strcmp(g.LastRefusal(),"invalid_contact")==0);
 
     assert(g.Begin(Lemuria::EDryGardenHandle::Bypass,1.0,.9,true));
     g.Tick(1.1);
@@ -36,6 +40,10 @@ int main()
     g.Tick(1.1);
     assert(g.State()==Lemuria::EDryGardenState::Salted);
     assert(std::strstr(g.Objective(),"salt")!=nullptr);
+    assert(!g.Begin(Lemuria::EDryGardenHandle::Bypass,1.0,.9,true));
+    assert(std::strcmp(g.LastRefusal(),"salted")==0);
+    assert(!g.Begin(Lemuria::EDryGardenHandle::Sluice,1.0,.9,true));
+    assert(std::strcmp(g.LastRefusal(),"salted")==0);
 
     g.Restore(Lemuria::EDryGardenState::Drained);
     assert(g.State()==Lemuria::EDryGardenState::Drained && g.Flow()>.1);

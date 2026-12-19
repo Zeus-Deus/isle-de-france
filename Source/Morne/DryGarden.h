@@ -1,5 +1,6 @@
 #pragma once
 #include <algorithm>
+#include <cmath>
 #include <cstdint>
 
 namespace Lemuria
@@ -27,13 +28,15 @@ public:
     bool Begin(EDryGardenHandle Handle,float DistanceM,float FacingDot,bool HandContact)
     {
         if(Busy())return Refuse("busy");
+        if(!std::isfinite(DistanceM) || !std::isfinite(FacingDot) || DistanceM<0.f)
+            return Refuse("invalid_contact");
         if(DistanceM>1.20f)return Refuse("out_of_reach");
-        if(FacingDot<.62f)return Refuse("not_facing");
+        if(FacingDot<.62f || FacingDot>1.01f)return Refuse("not_facing");
         if(!HandContact)return Refuse("no_contact");
-        if(Handle==EDryGardenHandle::Bypass && State_==EDryGardenState::Salted)
-            return Refuse("salted");
-        if(Handle==EDryGardenHandle::Sluice && State_==EDryGardenState::Closed)
-            return Refuse("no_flow");
+        if(Handle==EDryGardenHandle::Bypass && State_!=EDryGardenState::Closed &&
+           State_!=EDryGardenState::Trickle)return Refuse(State_==EDryGardenState::Salted?"salted":"no_bypass");
+        if(Handle==EDryGardenHandle::Sluice && State_!=EDryGardenState::Trickle &&
+           State_!=EDryGardenState::Drained)return Refuse(State_==EDryGardenState::Salted?"salted":"no_flow");
         Active_=true;Handle_=Handle;Progress_=0.f;Before_=State_;LastRefusal_="";return true;
     }
 

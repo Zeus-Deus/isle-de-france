@@ -135,7 +135,14 @@ bool FSkiff::PrepareGarden()
     }
     GardenFlowMaterial=GardenFlow->CreateDynamicMaterialInstance(0);
     GardenSaltMaterial=GardenSalt->CreateDynamicMaterialInstance(0);
-    return GardenFlowMaterial && GardenSaltMaterial;
+    if(!GardenFlowMaterial || !GardenSaltMaterial)
+    {
+        GardenBody=GardenChannel=GardenFlow=GardenSalt=nullptr;GardenHandle[0]=GardenHandle[1]=nullptr;
+        GardenFlowMaterial=GardenSaltMaterial=nullptr;
+        UE_LOG(LogTemp,Warning,TEXT("LEMURIA dry garden material setup failed; return remains playable"));
+        return false;
+    }
+    return true;
 }
 
 void FSkiff::GardenVisibility(bool Show)
