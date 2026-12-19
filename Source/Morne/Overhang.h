@@ -72,7 +72,14 @@ struct FOverhang
             return true;
         }
         if(X< -3.)return Aperture(Y,Z);
-        if(X>100.38 || A>9. || Z<Floor(X,Y)+.54)return false;
+        if(X>100.38)
+        {
+            // The return now opens onto the first Dry Garden landing. Keep
+            // this extension bounded to the authored footprint; it is not a
+            // second free-space route or an invitation to leave the map.
+            return X<118.4 && A<5.5 && Z<4.4 && Z>=Floor(X,Y)+.54;
+        }
+        if(A>9. || Z<Floor(X,Y)+.54)return false;
         // The rough canopy drops before the first jamb. Include the head
         // offset and the cylinder before entering the low section.
         if(X<7.50)return A<(X<2.?2.23:1.99) && Z<4.49 && Z> -2.03;

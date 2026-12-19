@@ -5,6 +5,8 @@ import json,sys
 root=Path(__file__).resolve().parents[2]
 recipe=(root/'Tools/expedition/drygarden.py').read_text()
 assert 'SM_DryGardenBody' in recipe and 'SM_DryGardenHandle' in recipe
+collision=(root/'Source/Morne/Overhang.h').read_text()
+assert 'first Dry Garden landing' in collision and 'X<118.4' in collision
 if len(sys.argv)<2:
     print('Dry Garden recipe source guard passed')
     raise SystemExit(0)
