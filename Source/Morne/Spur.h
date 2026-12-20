@@ -1,9 +1,12 @@
 #pragma once
 #include "CoreMinimal.h"
 #include "Clamber.h"
+#include "WarmRail.h"
+#include "FieldMargin.h"
 
 class ABeachWalker;
 class FJsonObject;
+class FJsonValue;
 class UStaticMeshComponent;
 class UMaterialInstanceDynamic;
 
@@ -28,6 +31,11 @@ public:
     bool Brisk() const { return Guiding() && !Scrambling(); }
     FString Goal() const;
     void Describe(FJsonObject& Out) const;
+    void AddRailSight(TArray<TSharedPtr<FJsonValue>>& Entities) const;
+    void TickRail(double Dt,bool Rehearsal);
+    void PreviewRail(int32 At);
+    bool Watching() const {return RailVisible && RailWatch.Ready();}
+    bool SawMeal() const {return RailWatch.Strike();}
     bool Walk(float Dt,FVector& Intent);
     FVector Brow() const { return Path.Last(); }
     int32 Nearest(const FVector& Pos) const;
@@ -47,6 +55,13 @@ private:
     bool Bend=false;
     int32 Station(double Distance) const;
     void ClearPassage();
+    void MountRail(const FTransform& Gate);
+    UStaticMeshComponent *RailWood=nullptr,*Gecko=nullptr,*Ant=nullptr;
+    UMaterialInstanceDynamic* Pigment=nullptr;
+    FTransform RailFrame=FTransform::Identity;
+    Lemuria::FWarmRail RailAnimal;
+    Lemuria::FRailWatch RailWatch;
+    bool NearRail=false,RailVisible=false;
 
     struct FFace
     {

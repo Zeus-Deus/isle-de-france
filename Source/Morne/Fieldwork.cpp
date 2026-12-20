@@ -33,8 +33,9 @@ namespace
     }
     FString SaveData(const Lemuria::FExpeditionState& Story)
     {
-        const FString Head=FString::Printf(TEXT("LeMorne/3:%d:%d:%d:%u"),Story.Observations,
-            Story.TideCourtReached?1:0,int(Story.GardenState()),Story.Conversations);
+        FString Head=FString::Printf(TEXT("LeMorne/%d:%d:%d:%d:%u"),Story.Margin.Bits()?4:3,
+            Story.Observations,Story.TideCourtReached?1:0,int(Story.GardenState()),Story.Conversations);
+        if(Story.Margin.Bits())Head+=FString::Printf(TEXT(":%u"),Story.Margin.Bits());
         return Head+FString::Printf(TEXT(":%08x"),FCrc::StrCrc32(*Head));
     }
     bool ParseHex32(const FString& Text,uint32& Value)
@@ -56,12 +57,13 @@ namespace
     {
         TArray<FString> Parts;Data.ParseIntoArray(Parts,TEXT(":"),false);
         const bool Old=Parts.Num()==5 && Parts[0]==TEXT("LeMorne/2");
-        if(!Old && (Parts.Num()!=6 || Parts[0]!=TEXT("LeMorne/3")))return false;
+        const bool Margin=Parts.Num()==7 && Parts[0]==TEXT("LeMorne/4");
+        if(!Old && !Margin && (Parts.Num()!=6 || Parts[0]!=TEXT("LeMorne/3")))return false;
         uint32 Check=0;
         if(!ParseHex32(Parts.Last(),Check) || Check!=FCrc::StrCrc32(*Data.LeftChop(9)))return false;
         // Bounded decimal tokens only; accepting a numeric prefix would destroy
         // unrecognised data at the next exposure. Validate before mutating play.
-        uint32 Values[4]={};
+        uint32 Values[5]={};
         for(int I=1;I<Parts.Num()-1;++I)
         {
             if(Parts[I].IsEmpty() || Parts[I].Len()>5)return false;
@@ -74,8 +76,10 @@ namespace
         if(Values[0]>2 || Values[1]>1 || Values[2]>3 || (!Values[1] && Values[2]))return false;
         if(Values[3] && ((!Values[1] && (Values[3]>>6)) || (Values[0]<2 && Lemuria::Answer(Values[3],2)) ||
             (Values[0]<1 && Lemuria::Answer(Values[3],1))))return false;
-        if(!Result.RestoreConversations(Values[3]))return false;
-        Result.RestoreSaved(int(Values[0]),Values[1]!=0,Lemuria::EDryGardenState(Values[2]));
+        Lemuria::FExpeditionState Story;
+        if(!Story.RestoreConversations(Values[3]) || (Margin && !Values[4]) || !Story.Margin.Restore(Values[4]))return false;
+        Story.RestoreSaved(int(Values[0]),Values[1]!=0,Lemuria::EDryGardenState(Values[2]));
+        Result=Story;
         return true;
     }
 }
@@ -237,7 +241,7 @@ void FFieldwork::Reset()
 {
     Story.RestoreSaved(Notes.Count(),Story.TideCourtReached,Story.GardenState());
     Notes.Restore(Notes.Count());Seeking=Focus=false;Current=-1;Raise=Lean=Turn=Advance=Zoom=0;
-    Listening=false;Unfold=Transit=0;Slip=-1;
+    Listening=Aside=false;Unfold=Transit=0;Slip=-1;
     if(FieldSet)FieldSet->SetHiddenInGame(true);
     if(W.Spur)W.Spur->Reset();
     for(auto* C:{Rubber,Wire,Stop,Paper,Leaf,Hands[0],Hands[1]})C->SetHiddenInGame(true);
@@ -286,7 +290,7 @@ void FFieldwork::Read()
     if(W.Launch && !W.Launch->Readable())return;
     if(Advance>0.f || (W.Spur && W.Spur->Scrambling()) || (W.Sail && W.Sail->Active()))return;
     W.Touring=false;StopSteering();Notes.Read();
-    Listening=false;Transit=0;
+    Listening=Aside=false;Transit=0;
     Turn=0;Spread(Notes.Spread(),false);
     if(W.Sound)W.Sound->Handle(1);
 }
@@ -308,12 +312,12 @@ FString FFieldwork::Signal(const FString& Request)
     else
     {
         if(!Listening)return TEXT("set_closed");
-        if(Request==TEXT("close"))Listening=false;
+        if(Request==TEXT("close"))Listening=Aside=false;
         else
         {
             const int Choice=Request==TEXT("first")?1:Request==TEXT("second")?2:0;
             if(!Choice)return TEXT("invalid_target");
-            if(!Story.Reply(Choice))return TEXT("already_sent");
+            if(!Story.Reply(Choice,Aside))return TEXT("already_sent");
             // Commit the outgoing words on the key press. Folding in the
             // quiet that follows cannot retract a message already sent.
             StoreFile();Transit=.93f;
@@ -330,7 +334,7 @@ FString FFieldwork::Use()
     if(Advance>0 || Turn>0 || (Notes.Open && Raise<.82f))return TEXT("busy");
     if(Notes.Open)
     {
-        if(Listening)return Signal(Story.Sent()?TEXT("close"):TEXT("first"));
+        if(Listening)return Signal(Story.Sent(Aside)?TEXT("close"):TEXT("first"));
         if(Unfold>0)return TEXT("busy");
         Notes.Next();Turn=TurnTime;Spread(Notes.Spread(),true);
         if(W.Sound)W.Sound->Handle(1);
@@ -352,6 +356,18 @@ FString FFieldwork::Use()
     if(Id<0)
     {
         if(!W.Spur || Raise>.01f || Lean>.01f)return TEXT("out_of_reach");
+        if(W.Spur->Watching() && Display && Unfold<=0.f)
+        {
+            // Deliberate use, not a notification. Keep the exposure and
+            // survey conversations exactly where the player left them.
+            const bool Meal=W.Spur->SawMeal();
+            Read();if(!Notes.Open)return TEXT("busy");
+            const auto Old=Story.Margin.Bits();
+            Story.Margin.Note(Meal);
+            if(Old!=Story.Margin.Bits())StoreFile();
+            Listening=Aside=true;
+            return {};
+        }
         const FString Reason=W.Spur->Grasp();
         if(Reason.IsEmpty()){StopSteering();W.Touring=false;}
         return Reason;
@@ -411,16 +427,18 @@ void FFieldwork::Describe(FJsonObject& Out) const
     Out.SetStringField(TEXT("chapter"),UTF8_TO_TCHAR(Story.ChapterName()));
     const bool Receiving=Listening && SignalReady();
     Out.SetStringField(TEXT("companion"),Listening?TEXT("noemie_remote"):UTF8_TO_TCHAR(Story.CompanionName()));
-    Out.SetStringField(TEXT("companion_cue"),Transit>0?TEXT("Sending"):UTF8_TO_TCHAR(Story.CompanionCue()));
+    const char* Cue=Receiving?Story.Message(Aside):Story.CompanionCue();
+    Out.SetStringField(TEXT("companion_cue"),Transit>0?TEXT("Sending"):UTF8_TO_TCHAR(Cue));
     Out.SetBoolField(TEXT("signal_available"),Display!=nullptr);
     Out.SetBoolField(TEXT("signal_ready"),SignalReady());
-    Out.SetStringField(TEXT("dispatch"),Receiving?UTF8_TO_TCHAR(Story.Channel().Id):TEXT(""));
+    Out.SetStringField(TEXT("dispatch"),Receiving?UTF8_TO_TCHAR(Story.Channel(Aside).Id):TEXT(""));
+    if(Story.Margin.Bits())Out.SetStringField(TEXT("field_note"),Story.Margin.Bits()&2u?TEXT("ant"):TEXT("gecko"));
     if(Receiving)
     {
-        Out.SetStringField(TEXT("message"),UTF8_TO_TCHAR(Story.Message()));
+        Out.SetStringField(TEXT("message"),UTF8_TO_TCHAR(Story.Message(Aside)));
         TArray<TSharedPtr<FJsonValue>> Replies;
-        if(!Story.Sent())
-            for(const char* Line:{Story.Channel().First,Story.Channel().Second})
+        if(!Story.Sent(Aside))
+            for(const char* Line:{Story.Channel(Aside).First,Story.Channel(Aside).Second})
                 Replies.Add(MakeShared<FJsonValueString>(UTF8_TO_TCHAR(Line)));
         Out.SetArrayField(TEXT("replies"),Replies);
     }
@@ -436,6 +454,7 @@ void FFieldwork::Describe(FJsonObject& Out) const
         Item->SetNumberField(TEXT("x"),Point.X);Item->SetNumberField(TEXT("y"),Point.Y);
         Entities.Add(MakeShared<FJsonValueObject>(Item));
     }
+    if(W.Spur && Display && !AtRest())W.Spur->AddRailSight(Entities);
     Out.SetArrayField(TEXT("entities"),Entities);
     if(W.Spur)W.Spur->Describe(Out);
     if(W.Sail)W.Sail->Describe(Out);
@@ -451,7 +470,7 @@ void FFieldwork::Controls(float Dt,APlayerController& PC)
     else if(Key(EKeys::E)||Key(EKeys::LeftMouseButton)||Key(EKeys::Gamepad_FaceButton_Bottom)||W.Remote.Tap(FSurveyInput::Use))Use();
     else if(Key(EKeys::J)||W.Remote.Tap(FSurveyInput::Resume)||(Notes.Open && Key(EKeys::Gamepad_FaceButton_Left)))
     {
-        if(Notes.Open)Signal(!Listening?TEXT("open"):Story.Sent()?TEXT("close"):TEXT("second"));
+        if(Notes.Open)Signal(!Listening?TEXT("open"):Story.Sent(Aside)?TEXT("close"):TEXT("second"));
         else if(W.Sail && W.Sail->Active())W.Sail->Guide();
         else if(!Route().IsEmpty())StopSteering();
         else Follow(PC.IsInputKeyDown(EKeys::LeftShift)||W.Remote.Is(FSurveyInput::Brisk)?TEXT("shore"):TEXT("inland"));
@@ -546,7 +565,7 @@ void FFieldwork::SetPose(float Dt)
     FieldSet->SetHiddenInGame(Unfold<=0.f || Raise<=.006f);
     if(Unfold>0 && Transit<=0)
     {
-        const int32 Card=Story.ChannelIndex()*3+Story.Sent();
+        const int32 Card=Story.ChannelIndex(Aside)*3+Story.Sent(Aside);
         if(Card!=Slip){Slip=Card;Display->SetScalarParameterValue(TEXT("Slip"),float(Slip));}
     }
 }

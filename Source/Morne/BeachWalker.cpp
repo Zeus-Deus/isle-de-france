@@ -6,6 +6,7 @@
 #include "Skiff.h"
 #include "ShoreSound.h"
 #include "ShoreStand.h"
+#include "SightFrame.h"
 #include "Camera/CameraComponent.h"
 #include "Components/AudioComponent.h"
 #include "Components/DirectionalLightComponent.h"
@@ -16,6 +17,8 @@
 #include "Engine/DirectionalLight.h"
 #include "Engine/Engine.h"
 #include "Engine/ExponentialHeightFog.h"
+#include "Engine/GameViewportClient.h"
+#include "Engine/LocalPlayer.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/StaticMeshActor.h"
 #include "Engine/SkyLight.h"
@@ -28,6 +31,8 @@
 #include "Materials/MaterialInterface.h"
 #include "Misc/CommandLine.h"
 #include "Misc/Parse.h"
+#include "RHIGlobals.h"
+#include "SceneView.h"
 
 AMorneGameMode::AMorneGameMode()
 {
@@ -638,6 +643,7 @@ void ABeachWalker::Tick(float Seconds)
     if(Spur) Spur->Pose();
     if(Sail) Sail->Pose();
     if(Launch) Launch->Pose(Dt);
+    if(Spur) Spur->TickRail(Dt,Rehearsal || (Recorder && !Recorder->Capturing()));
     Lens->SetWorldLocationAndRotation(Eye,View);
     if (!Rehearsal) UpdateSound();
     if (FieldRelay && Sound && StreamMix && !Rehearsal) FieldRelay->AfterMix();
@@ -646,6 +652,47 @@ void ABeachWalker::Tick(float Seconds)
 void ABeachWalker::UpdateSound()
 {
     if (Sound) Sound->Update(Ground,Pace,View.Yaw,Steps,Preferences.Gain(),GetActorLocation().Y*.01,Spur && Spur->Scrambling(),Sail?Sail->Airspeed():0.f);
+}
+
+bool ABeachWalker::InFrame(const FVector& Subject) const
+{
+    const auto* PC=Cast<APlayerController>(Controller);
+    const auto* Local=PC?PC->GetLocalPlayer():nullptr;
+    if(!Local || PC->GetViewTarget()!=this || !Lens || Lens->ProjectionMode!=ECameraProjectionMode::Perspective ||
+       Subject.ContainsNaN() || Eye.ContainsNaN() || View.ContainsNaN())return false;
+
+    FVector2D Pixels=FVector2D::ZeroVector;
+    if(const auto* Client=Cast<UGameViewportClient>(Local->GetViewportClient()))Client->GetViewportSize(Pixels);
+    if(Pixels.ContainsNaN() || Local->Size.ContainsNaN())return false;
+    // Only viewport-less NullRHI uses a virtual 16:9 player frame. Otherwise
+    // truncate the allocated subregion just as ULocalPlayer::GetProjectionData does.
+    if(Pixels.X>0. && Pixels.Y>0.)
+    {
+        if(Local->Size.X<=0. || Local->Size.X>1. || Local->Size.Y<=0. || Local->Size.Y>1.)return false;
+        Pixels*=Local->Size;
+    }
+    else if(GUsingNullRHI)Pixels=FVector2D(1920,1080);
+    else return false;
+    const FIntRect Rect(0,0,int32(Pixels.X),int32(Pixels.Y));
+    if(Rect.Width()<=0 || Rect.Height()<=0)return false;
+
+    // Pose has already updated the lens, but the camera manager and component
+    // transform may still describe last tick. Use the same Eye/View as CalcCamera.
+    FMinimalViewInfo Info;
+    Info.FOV=Lens->FieldOfView;
+    Info.AspectRatio=Lens->AspectRatio;
+    Info.bConstrainAspectRatio=Lens->bConstrainAspectRatio;
+    if(Lens->bOverrideAspectRatioAxisConstraint)Info.AspectRatioAxisConstraint=Lens->AspectRatioAxisConstraint;
+    if(!FMath::IsFinite(Info.FOV) || Info.FOV<=0.f || Info.FOV>=180.f ||
+       !FMath::IsFinite(Info.AspectRatio) || Info.AspectRatio<=0.f)return false;
+    FSceneViewProjectionData Projection;
+    Projection.SetViewRectangle(Rect);
+    FMinimalViewInfo::CalculateProjectionMatrixGivenViewRectangle(Info,Local->AspectRatioAxisConstraint,Rect,Projection);
+    if(!Projection.IsPerspectiveProjection())return false;
+    const auto& M=Projection.ProjectionMatrix.M;
+    const Lemuria::FSightFrame Frame{M[0][0],M[1][1],Info.GetFinalPerspectiveNearClipPlane()};
+    const FVector Offset=View.UnrotateVector(Subject-Eye);
+    return Frame.Contains(Offset.X,Offset.Y,Offset.Z);
 }
 
 void ABeachWalker::CalcCamera(float DeltaTime,FMinimalViewInfo& Out)

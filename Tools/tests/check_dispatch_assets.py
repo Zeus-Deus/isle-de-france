@@ -20,14 +20,24 @@ assert np.ptp(face[:,1])>.11 and np.ptp(face[:,2])>.14
 assert v[:,0].max()<-.003 and v[:,1].min()>0 and v[:,1].max()<.163
 cards=[json.loads('['+s+']') for s in re.findall(r'^    \{(".*")\},?$',(root/'Source/Morne/Dispatch.h').read_text(),re.M)]
 assert 8<=len(cards)<=21 and len(set(row[0] for row in cards))==len(cards)
-tex=Image.open(p/'T_Dispatches.png').convert('L');assert tex.size==(4096,4096)
+with Image.open(p/'T_Dispatches.png') as atlas:
+    tex=atlas.convert('L');assert tex.size==(4096,4096)
 for i in range(len(cards)*3):
     x,y=512*(i%8),512*(i//8)
     q=tex.crop((x+15,y+20,x+497,y+488));assert ImageStat.Stat(q).stddev[0]>34
     assert np.mean(np.asarray(q)<96)>.065,('blank tile',i)
-first=Image.open(p/'T_FieldLetters.png');assert first.size==(4096,4096)
-if len(sys.argv)>2:
-    old=Image.open(sys.argv[2])
-    changed=ImageChops.difference(first,old).getbbox()
-    assert changed and changed[2]<=2048 and changed[3]<=2048
-print('Fitted field set,',len(cards),'exchanges,',len(cards)*3,'printed messages; original unlocked pages retained.')
+with Image.open(p/'T_FieldLetters.png') as first:
+    assert first.size==(4096,4096)
+    # A quiet invitation to wait, below the photograph on the second spread.
+    # Don't reveal the animal or overwrite a station number with the cue.
+    page=first.crop((2048,0,4096,2048)).resize((2048,1280)).convert('L')
+    note=np.array(page.crop((120,1162,924,1246)))<105
+    assert note.sum()>1400 and not note[:3].any() and not note[-3:].any(), 'missing or clipped note at the gate'
+    # A printed key, not another floating marker. Keep it separate from ink.
+    assert not note[:,122:140].any() and note[:,:122].sum()>220 and note[:,140:].sum()>2200, 'missing field-note key'
+    if len(sys.argv)>2:
+        with Image.open(sys.argv[2]) as old:
+            delta=ImageChops.difference(first,old)
+            changed=delta.getbbox()
+            assert changed and 2168<=changed[0]<changed[2]<=2972 and 1859<=changed[1]<changed[3]<=1994,changed
+print('Fitted field set,',len(cards),'exchanges,',len(cards)*3,'printed messages; margin cue clear.')

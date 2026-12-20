@@ -10,6 +10,12 @@ You processed images for a small coastal survey. A run of frames from the high s
 
 The initial rule is simple: the sun can move across two different lenses; a fixed scar in the sea cannot. Keep the low view honest. The light on the water on that first afternoon must be worth staying for even if you never pick up the trail. At the second station the sea should be allowed to fill the screen for a long time *before* asking the player to pick out a small detail.
 
+## What the camera missed
+
+Before the climb, crouch on the seaward side of the low gate. Ada left the tin proud of the timber at both ends. Somebody has replaced one set of screws. There is a reason no one hammered it flat.
+
+Look at the repair quietly with the book shut. **E** while watching the little visitor sends a note, not a photograph. You can ask when the gate was mended. If you see a successful hunt, you can have a different conversation. Who took a picture, when it was printed and what got left out of the picture are three different questions. Neither call is required. Running straight through is fine too.
+
 ## Playable releases, in order
 
 | Section | Journey | The thing to prove before broadening it |

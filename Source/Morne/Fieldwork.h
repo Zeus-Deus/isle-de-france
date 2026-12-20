@@ -59,7 +59,7 @@ private:
     UMaterialInstanceDynamic* Ink=nullptr;
     UStaticMeshComponent* FieldSet=nullptr;
     UMaterialInstanceDynamic* Display=nullptr;
-    bool Listening=false;
+    bool Listening=false,Aside=false;
     float Unfold=0,Transit=0;
     int32 Slip=-1;
     bool SignalReady() const;

@@ -3,6 +3,7 @@
 #include <cstdint>
 #include "DryGarden.h"
 #include "Dispatch.h"
+#include "FieldMargin.h"
 
 namespace Lemuria
 {
@@ -32,12 +33,14 @@ struct FExpeditionState
     bool TideCourtReached=false;
     FDryGarden Garden;
     uint32_t Conversations=0;
+    FFieldMargin Margin;
 
     void RestoreObservations(int Count)
     {
         Observations=std::clamp(Count,0,2);
         TideCourtReached=false;
         Conversations=0;
+        Margin={};
         Garden.Restore(EDryGardenState::Closed);
     }
 
@@ -65,8 +68,9 @@ struct FExpeditionState
         Conversations=Bits;
         return true;
     }
-    int ChannelIndex() const
+    int ChannelIndex(bool Aside=false) const
     {
+        if(Aside && Margin.Bits())return Margin.Card();
         if(GardenState()==EDryGardenState::Salted)return 9;
         if(GardenState()==EDryGardenState::Drained)return 8;
         if(GardenState()==EDryGardenState::Trickle)return 7;
@@ -76,15 +80,16 @@ struct FExpeditionState
         if(Observations==1)return Opening==1?1:Opening==2?2:3;
         return 0;
     }
-    const FDispatch& Channel() const {return Dispatches[ChannelIndex()];}
-    int Sent() const {return Answer(Conversations,Channel().Slot);}
-    const char* Message() const
+    const FDispatch& Channel(bool Aside=false) const {return Dispatches[ChannelIndex(Aside)];}
+    int Sent(bool Aside=false) const {return Aside?Margin.Sent():Answer(Conversations,Channel().Slot);}
+    const char* Message(bool Aside=false) const
     {
-        const auto& Call=Channel();
-        return Sent()==1?Call.AnswerA:Sent()==2?Call.AnswerB:Call.Incoming;
+        const auto& Call=Channel(Aside);
+        return Sent(Aside)==1?Call.AnswerA:Sent(Aside)==2?Call.AnswerB:Call.Incoming;
     }
-    bool Reply(int Choice)
+    bool Reply(int Choice,bool Aside=false)
     {
+        if(Aside)return Margin.Reply(Choice);
         if(Sent() || (Choice!=1 && Choice!=2))return false;
         Conversations|=uint32_t(Choice)<<(2*Channel().Slot);
         return true;
@@ -102,7 +107,7 @@ struct FExpeditionState
     ECompanionPresence Companion() const
     {
         if(TideCourtReached)return ECompanionPresence::Echo;
-        if(Conversations)return ECompanionPresence::Remote;
+        if(Conversations || Margin.Bits())return ECompanionPresence::Remote;
         return ECompanionPresence::Packet;
     }
 

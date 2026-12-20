@@ -26,6 +26,7 @@ void ABeachWalker::PrepareStream()
     if(Spur)
     {
         Spur->Prewarm(At);
+        Spur->PreviewRail(At);
         const auto Preview=[this](double Distance,double Yaw,double Pitch)
         {
             const FVector Seat=Spur->AtDistance(Distance);

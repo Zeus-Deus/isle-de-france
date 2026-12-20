@@ -80,6 +80,9 @@ class Paper:
             self.line(223,920,'A    WATERLINE',58,'bold')
             self.line(272,1015,'The reef looks flat.',61,'pencil',INK,fit=687)
             self.line(274,1108,'No clear view from here.',61,'pencil',INK,fit=683)
+            d.rounded_rectangle((167,1175,232,1234),radius=6,outline=SOFT,width=3)
+            self.line(200,1189,'E',46,'bold',SOFT,'mt')
+            self.line(277,1178,'Crouch at the gate. Watch the tin.',53,'hand',BLUE,fit=638)
             for j,text in enumerate(['Stand behind the camera.', 'Sight along the white water.', 'Hold the horizon level', 'and trip the shutter.', '', 'Then turn inland.', 'Look for the low gate', 'between the palms.']):self.line(1118,238+91*j,text,60,'pencil',INK,fit=804)
             self.line(1120,1045,'Bring both frames back.',69,'hand',RUST,fit=795)
         elif i==2:
