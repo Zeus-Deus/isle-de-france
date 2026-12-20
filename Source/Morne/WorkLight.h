@@ -1,6 +1,7 @@
 #pragma once
 #include "Boarding.h"
 #include "Sluice.h"
+#include "GardenPlan.h"
 
 namespace Lemuria
 {
@@ -19,7 +20,12 @@ struct FWorkLight
         // The pale face on the far bars is back in air. Turn the core
         // below it and let the soft edge, not the hotspot, light the scale.
         const double Dial=1.-B::Ease(1.65,5.25,std::hypot(101.237-X,6.279-Y));
-        const double Close=std::max(1.-B::Ease(.86,2.95,Range),Dial);
+        // The dry branch has the same pale ceramic at standing height.
+        // Restore the search cone across the open street between the two.
+        const double DX=X-FGardenPlan::GripX,DZ=Z-FGardenPlan::GripZ;
+        const double DY=std::min(std::abs(Y-FGardenPlan::GripY(0)),std::abs(Y-FGardenPlan::GripY(1)));
+        const double Bar=1.-B::Ease(.86,2.64,std::sqrt(DX*DX+DY*DY+DZ*DZ));
+        const double Close=std::max(1.-B::Ease(.86,2.95,Range),std::max(Dial,Bar));
         const double Race=B::Ease(20.,27.,X)*(1.-B::Ease(67.,74.,X));
         const double Lm=B::Mix(168.+130.*Race,65.,Close);
         // Lower the wrist to rake the cable race at swimming depth.

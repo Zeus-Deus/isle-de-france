@@ -2,23 +2,33 @@
 #include <cassert>
 #include <cstring>
 #include <iostream>
+#include <limits>
+#include "PullHand.h"
 
 int main()
 {
     Lemuria::FDryGarden g;
     assert(g.State()==Lemuria::EDryGardenState::Closed);
-    assert(std::strcmp(g.Objective(),"Find the dry branch beyond the return.")==0);
+    assert(std::strstr(g.Objective(),"pale") && std::strstr(g.Objective(),"dry way"));
+
+    assert(!g.Begin(Lemuria::EDryGardenHandle(255),.58,.91,true));
+    assert(g.Begin(Lemuria::EDryGardenHandle::Bypass,.58,.91,true));
+    g.Tick(std::numeric_limits<float>::infinity(),true);
+    assert(g.Busy() && !g.Progress());
+    g.Tick(1.11f,true);
+    assert(g.Busy() && g.State()==Lemuria::EDryGardenState::Closed);
+    g.Abort();
 
     assert(g.Begin(Lemuria::EDryGardenHandle::Bypass,1.0,.9,true));
     assert(g.Busy());
-    g.Tick(.45);
+    g.Tick(.45,true);
     assert(g.State()==Lemuria::EDryGardenState::Closed);
-    g.Tick(.65);
+    g.Tick(Lemuria::FPullHand::End-.44,true);
     assert(g.State()==Lemuria::EDryGardenState::Trickle);
     assert(g.Flow()>0.4 && g.Flow()<0.8);
 
     assert(g.Begin(Lemuria::EDryGardenHandle::Bypass,1.0,.9,true));
-    g.Tick(1.2);
+    g.Tick(Lemuria::FPullHand::End,true);
     assert(g.State()==Lemuria::EDryGardenState::Closed);
 
     assert(!g.Begin(Lemuria::EDryGardenHandle::Sluice,1.4,.9,true));
@@ -31,13 +41,13 @@ int main()
     assert(std::strcmp(g.LastRefusal(),"invalid_contact")==0);
 
     assert(g.Begin(Lemuria::EDryGardenHandle::Bypass,1.0,.9,true));
-    g.Tick(1.1);
+    g.Tick(Lemuria::FPullHand::End,true);
     assert(g.State()==Lemuria::EDryGardenState::Trickle);
     assert(g.Begin(Lemuria::EDryGardenHandle::Sluice,1.0,.9,true));
-    g.Tick(1.1);
+    g.Tick(Lemuria::FPullHand::End,true);
     assert(g.State()==Lemuria::EDryGardenState::Drained);
     assert(g.Begin(Lemuria::EDryGardenHandle::Sluice,1.0,.9,true));
-    g.Tick(1.1);
+    g.Tick(Lemuria::FPullHand::End,true);
     assert(g.State()==Lemuria::EDryGardenState::Salted);
     assert(std::strstr(g.Objective(),"salt")!=nullptr);
     assert(!g.Begin(Lemuria::EDryGardenHandle::Bypass,1.0,.9,true));

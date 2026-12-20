@@ -1,6 +1,7 @@
 #pragma once
 #include "Weir.h"
 #include "Sluice.h"
+#include "GardenPlan.h"
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
@@ -15,9 +16,10 @@ struct FOverhang
     static constexpr int Width=609,Height=193;
     static constexpr double Step=.25,West=-24.,South=-24.;
     const unsigned char* Map=nullptr;
+    FGardenPlan Branch;
     bool Bind(const unsigned char* Data,std::size_t Size)
     {
-        Map=nullptr;
+        Map=nullptr;Branch={};
         if(!Data || Size!=24+4*Width*Height)return false;
         const std::uint32_t Count[]={Width,Height};
         const float Frame[]={float(West),float(South),float(Step)};
@@ -72,12 +74,11 @@ struct FOverhang
             return true;
         }
         if(X< -3.)return Aperture(Y,Z);
-        if(X>100.38)
+        if(X>100.38 || FGardenPlan::Beyond(X,Y))
         {
-            // The return now opens onto the first Dry Garden landing. Keep
-            // this extension bounded to the authored footprint; it is not a
-            // second free-space route or an invitation to leave the map.
-            return X<118.4 && A<5.5 && Z<4.4 && Z>=Floor(X,Y)+.54;
+            // Only the transverse opening leads off the quay. Never advance
+            // through the return bars or outside the measured cover.
+            return Branch.Contains(X,Y) && Z>=1.12 && Z<=2.11 && Sample(X,Y,true)>Z+.8;
         }
         if(A>9. || Z<Floor(X,Y)+.54)return false;
         // The rough canopy drops before the first jamb. Include the head

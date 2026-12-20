@@ -26,6 +26,9 @@ int main()
         assert(At.Lumens>60. && At.Outer>16. && At.Outer<18.);
         assert(Cd(At)>200. && Cd(At)<280. && Cd(At)<.21*Cd(Street));
         assert(FWorkLight::Meter(true,9.12+10.*I,1.30,-1.45).Lumens>At.Lumens*2.);
+        const auto Branch=FWorkLight::Meter(true,98.25,I?-4.85:1.20,1.94);
+        assert(Cd(Branch)<280. && Cd(Branch)>200. && Branch.Outer>16.);
+        assert(Cd(FWorkLight::Meter(true,98.25,-2.,1.94))>720.);
     }
     double Flux=0.,Cone=0.,Angle=0.;
     for(double Y:{-2.,-1.65,-.2,0.,.8,2.1,5.6})

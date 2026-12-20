@@ -32,7 +32,7 @@ public:
     void Reset();
     void Suspend();
     void Cancel();
-    static constexpr int32 SettleAt=269;
+    static constexpr int32 SettleAt=281;
     void Prewarm(int32 At);
     bool On() const {return Crew.On();}
     bool Swimming() const {return Swimmer.Active;}
@@ -94,8 +94,12 @@ private:
     double MaskLift=0.,DryStep=0.,HandleGap=-1.;
     bool InWorks=false,OnStair=false,Clasped=false;
     Lemuria::FDryGarden DryGardenLogic;
-    UStaticMeshComponent *GardenBody=nullptr,*GardenChannel=nullptr,*GardenFlow=nullptr,*GardenSalt=nullptr,*GardenHandle[2]={};
-    UMaterialInstanceDynamic *GardenFlowMaterial=nullptr,*GardenSaltMaterial=nullptr;
+    UStaticMeshComponent *GardenBody=nullptr,*GardenTools=nullptr,*GardenChannel=nullptr;
+    UStaticMeshComponent *GardenFlow=nullptr,*GardenSalt=nullptr,*GardenHandle[2]={};
+    UStaticMeshComponent *GardenShutter=nullptr,*GardenLift=nullptr,*GardenStreet=nullptr;
+    UMaterialInstanceDynamic* GardenMaterial=nullptr;
+    bool GardenShown=false;
+    double GardenWet=0.,GardenCrust=0.;
     double Stowage=0.;
     Lemuria::FQuay QuayGait;
     bool PrepareCourt();
@@ -106,6 +110,7 @@ private:
     void CourtStep(double Dt);
     void QuayFoot(int32 Id,FVector& Ankle,FQuat& Shoe,double& TreadLift,bool& Planted) const;
     bool CanWind() const;
+    const UStaticMeshComponent* LoadedHandle() const;
     void GateHand(FVector& Wrist,FQuat& Hand,FVector& Shoulder);
     double GripGap() const;
     void FinClip(int32 Id,const FTransform& Sole,const FTransform& Waist);

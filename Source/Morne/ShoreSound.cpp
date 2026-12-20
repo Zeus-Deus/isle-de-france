@@ -314,6 +314,7 @@ void FShoreSound::Paint(int32 Frames,TArray<int16>& Out)
         const float FarSwash=FMath::Lerp(FMath::Lerp(Distance,.063f+.086f*Wood,Range),.07f,Sail);
         const float FarTrees=FMath::Lerp(Gust,.021f+.148f*Wood,Range)*(1.f-Sail);
         const float Action=Detail();
+        const auto Branch=Rill.Next();
         if(Boat)AdvanceBoat();
         const float Catch=Starter>0?FMath::Clamp(1.f-Starter/9600.f,0.f,1.f):1.f;
         const bool Water=Wet.Audible() || Gas.Audible();
@@ -350,6 +351,7 @@ void FShoreSound::Paint(int32 Frames,TArray<int16>& Out)
                 for(const FCue& F:Foley)if(F.Track>=0)L+=Read(F.Track,F.Start+F.At,C)*F.Gain*(1.f+F.Bias*Side);
             }
             L+=Action*(1.f-.071f*Side);
+            L+=C==0?Branch.L:Branch.R;
             if (Contact>=0)
             {
                 const int32 Offset=((Foot*5+Foot/5)%8)*24000;

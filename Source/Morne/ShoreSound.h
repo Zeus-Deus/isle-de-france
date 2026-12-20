@@ -1,5 +1,6 @@
 #pragma once
 #include "CoreMinimal.h"
+#include "Rill.h"
 
 class UAudioComponent;
 class USoundWaveProcedural;
@@ -12,6 +13,7 @@ public:
     void Update(float Ground,float Pace,double Yaw,int32 Steps,float Gain,double Inland,bool Climbing,float Airspeed);
     void Ocean(float Distance,float Board,float Throttle,float Revs,float Speed,float Slam,float Side,float Under,bool Regulator);
     void Refuge(float Fall, float Pipes, float Inside, float Air, float Bias);
+    Lemuria::FRill Rill;
     void Skiff(int32 Slot);
     void Seal(int32 Slot);
     void BeginResponse();

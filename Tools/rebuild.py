@@ -36,6 +36,10 @@ def validate(root):
     for name in ('mesh','shore','grains','worn','field_audio'): run('tests/check_'+name)
     for name in ('scans','scrub'): run('tests/check_'+name,root/'source')
     run('tests/check_dry_garden_assets',root/'compiled')
+    run('tests/check_garden_graph',root/'compiled')
+    run('tests/check_return_arch',root/'compiled')
+    run('tests/check_branch_mesh',root/'compiled')
+    run('tests/check_shutter_well',root/'compiled')
     for name in ('manifest','field','tracks','ecology','wash','sprays','topology','palms','limbs','silhouette','sole','surf','yoke','mat','embedded'):
         run('tests/check_'+name,root/'compiled')
     run('tests/check_ensemble',root)

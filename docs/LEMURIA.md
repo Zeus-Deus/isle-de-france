@@ -36,13 +36,15 @@ The second bearing leads to the first tide court and back. The two photographs m
 
 The first thing in the dry room that belongs to our century is an instrument clamped to the return grate. It carries the same number as the case. Stand still. Three small impacts move the vane. The next three drive it much farther. A pressure wash follows after the vane comes to rest. Nothing appears on the screen to translate that into a quest. Hearing the pattern does not prove that Ada is alive. It does mean someone put a receiver where there was supposed to be nothing to hear.
 
-The grate is the current limit of exploration. There is a way back to the launch, not yet a way through to the city. The field file keeps the two accepted photographs; the reply is a repeatable physical event, not a third saved observation.
+The grate still closes the return. Stand by the clamp and look back along the wall for a transverse opening. There is a dry way into the room beyond it, even if you never touch either handle. The receiver's reply is a repeatable physical event, not a third saved photograph.
 
-## Next playable section · not in this build
+## The dry garden · spoilers
 
-**The dry garden.** Let the first choice be whether to open the bypass, not which glowing symbol to press. Give the player a sight line from the foot of the overflow stair to the seed beds on one side and the submerged street on the other. Let a partial turn wet only the lowest step and reveal the direction of flow. The player can close it again before the water reaches the beds. The second, deliberate turn drains part of the street but sends the first salt water into the garden. Show the cost at the same scale as the clue: the water line crossing the handle of a trowel somebody put down yesterday.
+Seedlings before statues. A crooked rake lies across a catch pan. One of its teeth is broken. Across the wet street a worker has left a ceramic tally short by one. You can walk all the way around the end of the pans to look at it.
 
-Before expanding the view, make the pressure changes legible in reverse, make interrupted motion safe and let the player come back from every reachable state. Only then open the far threshold. A series of the same overflow stairs recedes across a whole inhabited elevation. The scale of the place should come from recognizing how many people once needed those steps.
+The nearer pale grip feeds a sloping channel. Turn it back and the water stops. Draw on the lower handle instead and the street drains. The counterweight takes a moment to lift the bars. A second draw at that same handle sends brine into the beds. This is damage, not the price of admission. It leaves no extra way through. Breaking off a turn before you release the barrel changes nothing. Completed changes remain in the field file. Back on land Noémie asks what to put in the record.
+
+**Beyond the tally, still to build.** The holders of the water shares do not agree about why that place was left vacant. They need a witness, not a rescuer. Give the player a chance to see someone else taking a turn, find out where the missing share went and decide whether to put a name to the action. The elevation should reveal its scale by the number of people who still need those steps.
 
 ## Working method
 

@@ -139,12 +139,12 @@ Introduce a compact, versioned `FExpeditionState` owned by the expedition layer:
 - world clock, weather seed and habitat schedules;
 - visited/changed landmarks, with bounded event history.
 
-The current implementation is intentionally narrower: it derives chapter and
-companion context at runtime from the existing two-observation logbook and the
-reached tide court, then exposes that context through PlayRelay. It does not
-yet persist relationships, regions, conversation state, weather or consequence
-history. Those future fields require an explicit save version and migration
-coverage before they become player data.
+The field file currently records two repeat photographs, arrival at Tide
+Court, the last completed garden action and answers sent to Noémie. Older
+books still open. A player who leaves the handles alone keeps the original
+water allocation. A player who has turned the lower handle twice comes back
+to salt. Neither is a morality score. A shared world clock, obligations to
+residents and district history still need their own migration and play tests.
 
 Keep transient pose, held input, camera alignment, pressure hand position and streaming state out of the save. Preserve unknown/newer save files exactly as the current logbook does.
 
@@ -160,17 +160,17 @@ Keep transient pose, held input, camera alignment, pressure hand position and st
 
 Keep authored geometry and data partitioned by region. Begin with additive sublevels/Data Layers and a bounded asset manifest rather than migrating the whole map to World Partition before a use case exists. Near-field actors and animation are admitted only when visible or semantically relevant. Far-field state advances in a cheap deterministic model. The real browser gate remains rendered frames, controls, audio output, handback and clean shutdown separately.
 
-## Next vertical slice: The Dry Garden
+## Beyond the receiver: The Dry Garden
 
-This is the next build target after the return grate. It is intentionally small but systemic.
+The branch is beside the grate, not through it. The walk, handles and water states are in the game. The garden still needs an unaided visual test, and the people affected by the water have yet to make an appearance.
 
 **Player experience:**
 
 1. The receiver response points to a dry maintenance branch, not a quest marker.
 2. The player finds a garden/tool trace and a bypass with two physically distinct handles.
-3. A partial operation wets only the lowest step and reveals flow direction.
-4. The player can close it again, drain part of the street, or continue and accept salt intrusion into the garden.
-5. The same choice changes waterline, sound, accessible footing, a resident's later trust and which route opens first.
+3. Completing the first turn admits a trickle. Taking a hand away early does not commit the action.
+4. The player can close it again, drain part of the street, or continue and accept salt intrusion into the garden. There is also a longer way around, without touching either grip.
+5. The choice changes the waterline, sound and footing. The next test is whether a returning player can tell whose work it changed, without opening a menu.
 6. No choice deletes the route. Every reachable state has a reversible path or a clearly legible long-term consequence.
 
 **Acceptance gates:**
@@ -178,7 +178,7 @@ This is the next build target after the return grate. It is intentionally small 
 - New-player test: the player can infer the first choice without a floating marker.
 - Geometry: garden, street, bypass, handle and tool traces read at foot and hand scale.
 - Interaction: both handles require approach, facing, hand contact and continuous motion.
-- State: partial, closed, drained and salt-intrusion states persist through restart.
+- State: trickle, closed, drained and salt-intrusion states persist through restart. A partially turned grip does not.
 - Return: the player can back out from every intermediate position without a camera cut.
 - Audio: water flow and mechanism state differ; silence remains intentional during handback.
 - Semantic: PlayRelay exposes the garden state and refuses handles from the wrong side.

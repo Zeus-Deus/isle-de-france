@@ -46,10 +46,15 @@ namespace
         const auto Q=Seat.GetRotation()*FQuat(DialNormal,FMath::DegreesToRadians(Angle));
         return FTransform(Q,Seat.GetLocation());
     }
-    FVector GardenHandlePoint(int32 Id)
+    FTransform GardenSpindle(int32 Id,double Roll)
     {
-        const auto P=FWeir::World(Id?115.35:107.55,Id?2.05:-2.05);
-        return FVector(P.X,P.Y,FWeir::Level+3.18)*100.;
+        using G=Lemuria::FGardenPlan;
+        return FTransform(FRotator(0.,FWeir::Heading+180.,Roll),AtWeir(G::GripX,G::GripY(Id),G::GripZ));
+    }
+    FTransform Suspension(double Rise)
+    {
+        const double Foot=2.55+Rise;
+        return FTransform(FRotator(0.,FWeir::Heading,0.),AtWeir(0.,0.,Foot),FVector(1.,1.,5.48-Foot));
     }
 }
 
@@ -105,109 +110,137 @@ bool FSkiff::PrepareCourt()
     Bounce(89.14,-1.7,4.06,7550,951,59,Clay,true);
     Bounce(97.67,6.23,2.9,2870,880,94,Air,true);
     UE_LOG(LogTemp,Display,TEXT("LEMURIA return mounted %d surfaces, %d reveals"),Stone.Num(),Returns.Num());
-    PrepareGarden();
+    if(PrepareGarden())
+    {
+        // Cool spill from the upper race; a smaller, warmer return from
+        // the repaired clay liners. Neither light follows the player.
+        Bounce(98.39,1.38,4.61,6350,802,77,Air,true);
+        Bounce(97.73,-5.27,3.38,3130,635,55,Clay,true);
+        Bounce(101.61,-2.14,3.08,1830,468,49,Air,true);
+    }
     return true;
 }
 
 bool FSkiff::PrepareGarden()
 {
+    // Fail closed as a unit. The original stair and listening route do not
+    // depend on this branch, even on an installation missing a package.
+    Shelf.Branch={};
     GardenBody=T.Piece(TEXT("SM_DryGardenBody"));
+    GardenTools=T.Piece(TEXT("SM_DryGardenTools"));
     GardenChannel=T.Piece(TEXT("SM_DryGardenChannel"));
     GardenFlow=T.Piece(TEXT("SM_DryGardenFlow"));
     GardenSalt=T.Piece(TEXT("SM_DryGardenSalt"));
-    for(int32 I=0;I<2;++I)GardenHandle[I]=T.Piece(TEXT("SM_DryGardenHandle"));
-    if(!GardenBody || !GardenChannel || !GardenFlow || !GardenSalt || !GardenHandle[0] || !GardenHandle[1])
+    GardenStreet=T.Piece(TEXT("SM_DryGardenStreet"));
+    GardenShutter=T.Piece(TEXT("SM_DryGardenShutter"));
+    GardenLift=T.Piece(TEXT("SM_DryGardenLift"));
+    for(auto& Part:GardenHandle)Part=T.Piece(TEXT("SM_DryGardenHandle"));
+    const auto Abandon=[this]()
     {
-        GardenBody=GardenChannel=GardenFlow=GardenSalt=nullptr;GardenHandle[0]=GardenHandle[1]=nullptr;
-        GardenFlowMaterial=GardenSaltMaterial=nullptr;
+        for(auto** Slot:{&GardenBody,&GardenTools,&GardenChannel,&GardenFlow,&GardenSalt,
+                         &GardenStreet,&GardenShutter,&GardenLift,&GardenHandle[0],&GardenHandle[1]})
+        {
+            if(*Slot)(*Slot)->DestroyComponent();
+            *Slot=nullptr;
+        }
+        GardenMaterial=nullptr;
         UE_LOG(LogTemp,Warning,TEXT("LEMURIA dry garden assets unavailable; return remains playable"));
         return false;
-    }
-    const auto Bed=SeatAt(112.,0.,1.94);
-    for(auto* Part:{GardenBody,GardenChannel,GardenFlow,GardenSalt})
-    {
-        Part->SetWorldTransform(Bed);Part->SetHiddenInGame(true);Part->SetCastShadow(true);
-    }
-    for(int32 I=0;I<2;++I)
-    {
-        GardenHandle[I]->SetWorldTransform(SeatAt(I?115.35:107.55,I?2.05:-2.05,1.94));
-        GardenHandle[I]->SetHiddenInGame(true);
-    }
-    GardenFlowMaterial=GardenFlow->CreateDynamicMaterialInstance(0);
-    GardenSaltMaterial=GardenSalt->CreateDynamicMaterialInstance(0);
-    if(!GardenFlowMaterial || !GardenSaltMaterial)
-    {
-        GardenBody=GardenChannel=GardenFlow=GardenSalt=nullptr;GardenHandle[0]=GardenHandle[1]=nullptr;
-        GardenFlowMaterial=GardenSaltMaterial=nullptr;
-        UE_LOG(LogTemp,Warning,TEXT("LEMURIA dry garden material setup failed; return remains playable"));
-        return false;
-    }
+    };
+    for(auto* Part:{GardenBody,GardenTools,GardenShutter,GardenLift,GardenHandle[0],GardenHandle[1]})
+        if(!Part || !Part->GetMaterial(0) || Part->GetMaterial(0)->GetName()!=TEXT("M_Spillway"))return Abandon();
+    for(auto* Part:{GardenChannel,GardenFlow,GardenStreet,GardenSalt})
+        if(!Part || !Part->GetMaterial(0) || Part->GetMaterial(0)->GetName()!=TEXT("M_DryGarden"))return Abandon();
+    GardenMaterial=GardenChannel->CreateDynamicMaterialInstance(0);
+    float Initial=0.f;
+    if(!GardenMaterial || !GardenMaterial->GetScalarParameterValue(TEXT("Flow"),Initial) ||
+       !GardenMaterial->GetScalarParameterValue(TEXT("Salt"),Initial))return Abandon();
+    for(auto* Part:{GardenFlow,GardenStreet,GardenSalt})Part->SetMaterial(0,GardenMaterial);
+    for(auto* Part:{GardenFlow,GardenStreet})Part->SetCastShadow(false);
+    for(auto* Part:{GardenBody,GardenTools,GardenChannel,GardenFlow,GardenSalt,GardenStreet,GardenShutter})
+        Part->SetWorldTransform(SeatAt(0.,0.,0.));
+    for(int32 I=0;I<2;++I)GardenHandle[I]->SetWorldTransform(GardenSpindle(I,0.));
+    GardenLift->SetWorldTransform(Suspension(0.));
+    Shelf.Branch.Available=true;
     return true;
 }
 
 void FSkiff::GardenVisibility(bool Show)
 {
-    if(!GardenBody)return;
-    for(auto* Part:{GardenBody,GardenChannel,GardenFlow,GardenSalt})Part->SetHiddenInGame(!Show);
-    for(auto* Part:GardenHandle)Part->SetHiddenInGame(!Show);
+    if(!Shelf.Branch.Available || Show==GardenShown)return;
+    GardenShown=Show;
+    for(auto* Part:{GardenBody,GardenTools,GardenChannel,GardenShutter,GardenLift,GardenStreet,GardenFlow,GardenSalt,
+                    GardenHandle[0],GardenHandle[1]})Part->SetHiddenInGame(!Show);
 }
 
 bool FSkiff::UseGarden()
 {
-    int32 Id=-1;double Best=1.e9;
-    for(int32 I=0;I<2;++I)
-    {
-        const double Distance=FVector::Dist2D(W.Eye,GardenHandlePoint(I));
-        if(Distance<Best){Best=Distance;Id=I;}
-    }
-    if(Id<0)return false;
-    const FVector To=GardenHandlePoint(Id)-W.Eye;
+    const auto P=FWeir::Local(Swimmer.X,Swimmer.Y);
+    const int32 Id=FMath::Abs(P.Y-Lemuria::FGardenPlan::GripY(0))<FMath::Abs(P.Y-Lemuria::FGardenPlan::GripY(1))?0:1;
+    const auto& Pull=GardenHandle[Id]->GetComponentTransform();
+    const FVector To=Pull.GetLocation()-W.Eye;
     const double Facing=FVector::DotProduct(W.View.Vector(),To.GetSafeNormal());
-    const bool Contact=Best<=120. && Facing>.62;
-    return DryGardenLogic.Begin(Lemuria::EDryGardenHandle(Id),float(Best*.01),float(Facing),Contact);
+    const FVector Shoulder=T.Arms[0].Sleeve->GetComponentLocation();
+    const double Span=FVector::Distance(Shoulder,Pull.TransformPosition(CrankWrist));
+    const bool Contact=HasTools() && GardenShown && MaskLift==1. && !Swimmer.Wet &&
+        !Court.Following() && Swimmer.Effort<.24 && Span>25. && Span<62. &&
+        Pull.InverseTransformPosition(W.Eye).X< -8.;
+    return DryGardenLogic.Begin(Lemuria::EDryGardenHandle(Id),float(To.Size()*.01),float(Facing),Contact);
 }
 
 void FSkiff::GardenPose(double Dt)
 {
-    if(!GardenBody || !Swimming() || !Court.Standing())
+    if(!Shelf.Branch.Available)return;
+    const bool Show=InWorks && Swimming() && Court.Inside && FWeir::Local(Swimmer.X,Swimmer.Y).X>64.;
+    const bool First=Show && !GardenShown;
+    GardenVisibility(Show);
+    if(!Show)return;
+    // Read the previous draw's applied finger transforms BEFORE advancing
+    // the barrel. Grip samples straddle the load by one maximum player tick.
+    const bool Winding=DryGardenLogic.Busy();
+    const double Gap=Winding?GripGap():-1.;
+    const auto Was=DryGardenLogic.State();
+    const double Before=DryGardenLogic.Age();
+    const double Height=DryGardenLogic.Lift();
+    DryGardenLogic.Tick(Dt,Gap>=0. && Gap<.12);
+    if(W.Sound && Before<Lemuria::FPullHand::Wind && DryGardenLogic.Age()>=Lemuria::FPullHand::Wind)
+        W.Sound->Rill.Trip();
+    if(Was!=DryGardenLogic.State() && W.Field)
     {
-        GardenVisibility(false);return;
+        W.Field->StoryState().SetGardenState(DryGardenLogic.State());
+        W.Field->PersistStory();
     }
-    const auto A=FWeir::Local(Swimmer.X,Swimmer.Y);
-    const bool Near=A.X>99.2;
-    GardenVisibility(Near || DryGardenLogic.Busy());
-    if(!Near || !GardenFlowMaterial || !GardenSaltMaterial)return;
-    if(DryGardenLogic.Busy() && (!W.StreamMix || W.Remote.Awake))
+    for(int32 I=0;I<2;++I)
     {
-        const bool WasBusy=DryGardenLogic.Busy();DryGardenLogic.Tick(Dt);
-        if(WasBusy && !DryGardenLogic.Busy())
-        {
-            if(W.Field)
-            {
-                W.Field->StoryState().SetGardenState(DryGardenLogic.State());
-                W.Field->PersistStory();
-            }
-            if(W.Sound)W.Sound->Handle(6+int(DryGardenLogic.State()));
-        }
+        const auto Id=Lemuria::EDryGardenHandle(I);
+        const double Current=GardenHandle[I]->GetComponentRotation().Roll;
+        const double Next=First?DryGardenLogic.Angle(Id):DryGardenLogic.Spindle(Id,Current,Dt);
+        if(!FMath::IsNearlyEqual(Current,Next,.00001))
+            GardenHandle[I]->SetWorldTransform(GardenSpindle(I,Next));
     }
-    GardenFlowMaterial->SetScalarParameterValue(TEXT("Flow"),DryGardenLogic.Flow());
-    GardenSaltMaterial->SetScalarParameterValue(TEXT("Salt"),DryGardenLogic.State()==Lemuria::EDryGardenState::Salted?1.f:0.f);
-    const float Bypass=DryGardenLogic.State()==Lemuria::EDryGardenState::Trickle?1.f:0.f;
-    const float Sluice=DryGardenLogic.State()==Lemuria::EDryGardenState::Drained?1.f:
-        DryGardenLogic.State()==Lemuria::EDryGardenState::Salted?1.18f:0.f;
-    GardenHandle[0]->SetWorldTransform(SeatAt(107.55,-2.05,1.94,Bypass*62.f));
-    GardenHandle[1]->SetWorldTransform(SeatAt(115.35,2.05,1.94,Sluice*62.f));
-    if(DryGardenLogic.Busy())
+    const double Drained=DryGardenLogic.Drawdown();
+    if(First || Height!=DryGardenLogic.Lift() || (!Shelf.Branch.LowWater && Drained>0.))
     {
-        const int32 Id=int(DryGardenLogic.Handle());
-        const FVector Shoulder=T.Arms[0].Forearm->GetComponentLocation();
-        const FVector HandTarget=GardenHandlePoint(Id)-W.View.Vector()*9.;
-        const FQuat Hand=FRotationMatrix::MakeFromZX(-W.View.Vector(),W.View.Quaternion().GetAxisY()).ToQuat();
-        Sleeve(0,Scull[0],Shoulder,FTransform(Hand,HandTarget,FVector(1.,-1.,1.)),
-            -W.View.Vector(),Hand.GetAxisY());
-        const auto Aim=(GardenHandlePoint(Id)-W.Eye).Rotation();
-        W.Aim.Yaw=FMath::FInterpTo(W.Aim.Yaw,Aim.Yaw,Dt,8.f);
-        W.Aim.Pitch=FMath::FInterpTo(W.Aim.Pitch,Aim.Pitch,Dt,8.f);
+        GardenShutter->SetWorldTransform(SeatAt(0.,0.,DryGardenLogic.Lift()));
+        GardenLift->SetWorldTransform(Suspension(DryGardenLogic.Lift()));
+        GardenStreet->SetWorldTransform(SeatAt(0.,0.,-Drained));
+        GardenStreet->SetHiddenInGame(Drained>.23);
+        Shelf.Branch.LowWater=DryGardenLogic.LowWater();
+    }
+    const double PriorWet=GardenWet,PriorCrust=GardenCrust;
+    GardenWet=FMath::FInterpConstantTo(GardenWet,double(DryGardenLogic.Flow()),Dt,.47);
+    GardenCrust=FMath::FInterpConstantTo(GardenCrust,DryGardenLogic.State()==Lemuria::EDryGardenState::Salted?1.:0.,Dt,.20);
+    if(First || PriorWet!=GardenWet)
+    {
+        GardenMaterial->SetScalarParameterValue(TEXT("Flow"),float(GardenWet));
+        GardenFlow->SetWorldTransform(SeatAt(0.,0.,-.024*(1.-FMath::Min(1.,GardenWet/.62))));
+        GardenFlow->SetHiddenInGame(GardenWet<=.01);
+    }
+    if(First || PriorCrust!=GardenCrust)
+    {
+        GardenMaterial->SetScalarParameterValue(TEXT("Salt"),float(GardenCrust));
+        GardenSalt->SetWorldTransform(SeatAt(0.,0.,-.075*(1.-GardenCrust)));
+        GardenSalt->SetHiddenInGame(GardenCrust<=.01);
     }
 }
 
@@ -228,9 +261,10 @@ void FSkiff::WarmCourt(int32 At)
         {-22.,.2,9.,12.,-56.},{-16.5,.1,-1.89,16.,-34.},{-5.8,-1.65,-1.45,-3.,-4.},
         {8.,-.25,-1.45,-9.,-6.},{15.5,.5,-1.45,0.,-9.},{35.,.8,-1.45,22.,-7.},
         {62.6,2.7,-1.45,-35.,-6.},{74.,-2.1,-1.45,9.,38.},{76.,-2.1,.14,9.,5.},
-        {87.9,-2.1,1.94,68.,-10.},{100.03,5.62,1.94,27.,-13.},{85.9,-2.1,1.64,182.,-18.}};
+        {87.9,-2.1,1.94,68.,-10.},{100.03,5.62,1.94,27.,-13.},{85.9,-2.1,1.64,182.,-18.},
+        {98.25,4.27,1.94,-90.,-10.},{98.17,1.24,1.94,157.,-38.},{98.54,-3.04,1.94,-144.,-23.}};
     const auto& P=Places[FMath::Clamp(At/4,0,int32(UE_ARRAY_COUNT(Places))-1)];
-    SetWorks(true);HideGrips();Fins(false);
+    SetWorks(true);GardenVisibility(At>=48);HideGrips();Fins(false);
     W.Eye=AtWeir(P.X,P.Y,P.Z);W.View=FRotator(P.Pitch,FWeir::Heading+P.Yaw,0.);
     PrewarmDive();LampPower=1.;WaterLens(true);
     const auto View=W.View.Quaternion();
@@ -291,14 +325,20 @@ bool FSkiff::CanWind() const
     return Span>28. && Span<62. && Swimmer.Effort<.38;
 }
 
+const UStaticMeshComponent* FSkiff::LoadedHandle() const
+{
+    if(DryGardenLogic.Busy())return GardenHandle[int(DryGardenLogic.Handle())];
+    return Court.Touch>=0 && Court.GripTime>0.?Toggle[Court.Touch]:nullptr;
+}
+
 void FSkiff::GateHand(FVector& Wrist,FQuat& Hand,FVector& Shoulder)
 {
-    if(Court.Touch<0 || Court.GripTime<=0.)return;
+    const auto* Lever=LoadedHandle();if(!Lever)return;
     using FHand=Lemuria::FPullHand;
-    const double Age=FHand::End-Court.GripTime;
+    const double Age=DryGardenLogic.Busy()?DryGardenLogic.Age():FHand::End-Court.GripTime;
     const auto Beat=FHand::Pose(Age);
     const double Reach=FBoard::Ease(0.,FHand::Arrive,Age)*(1.-FBoard::Ease(FHand::Free,FHand::End,Age));
-    const auto Pull=Toggle[Court.Touch]->GetComponentTransform();
+    const auto Pull=Lever->GetComponentTransform();
     const auto Seat=Pull.TransformPosition(CrankWrist);
     const auto Grasp=PullBasis(Pull);
     const auto Axis=Seat-Shoulder;
@@ -314,7 +354,8 @@ void FSkiff::GateHand(FVector& Wrist,FQuat& Hand,FVector& Shoulder)
 
 double FSkiff::GripGap() const
 {
-    if(!Clasped || Court.Touch<0 || CrankGrip->bHiddenInGame)return -1.;
+    const auto* Lever=LoadedHandle();
+    if(!Clasped || !Lever || (W.VisibleArms && CrankGrip->bHiddenInGame))return -1.;
     // Source skin vertices paired with the closest points on the ceramic
     // triangles, in centimetres. Use the actual mirrored hand after IK.
     static const FVector Pads[]={
@@ -326,7 +367,7 @@ double FSkiff::GripGap() const
         {2.7928736,1.6307747,.2848466},{-2.3007265,-2.3016941,-.8875422},
         {2.8313794,1.633495,-1.8115876},{2.2677444,2.2619026,2.3767763}};
     const auto& Skin=CrankGrip->GetComponentTransform();
-    const auto& Pull=Toggle[Court.Touch]->GetComponentTransform();
+    const auto& Pull=Lever->GetComponentTransform();
     double Gap=0.;
     for(int32 I=0;I<6;++I)Gap=FMath::Max(Gap,FVector::Distance(Skin.TransformPosition(Pads[I]),Pull.TransformPosition(Barrel[I])));
     return Gap;
@@ -447,6 +488,13 @@ void FSkiff::CourtSound()
     const FVector Offset=(AtWeir(A.X<0.?-10.:34.,4.7,-1.75)-W.Eye).GetSafeNormal();
     const double Bias=FVector::DotProduct(W.View.Quaternion().GetAxisY(),Offset);
     W.Sound->Refuge(Fall,Pipes*WaterAudio,Inside,Air,Bias);
+    const bool Working=GardenShown && Air>0.;
+    const FVector Spill=AtWeir(97.29,FMath::Clamp(A.Y,-5.62,2.38),.69)-W.Eye;
+    const FVector Outlet=AtWeir(99.93,-2.,.40)-W.Eye;
+    const double Drain=Working && DryGardenLogic.Lift()<2.49?DryGardenLogic.Drawdown()/.27:0.;
+    const double D=Working?1.-FBoard::Ease(3.2,8.2,Spill.Size()*.01):0.;
+    const double Side=FVector::DotProduct(W.View.Quaternion().GetAxisY(),(Drain>.22?Outlet:Spill).GetSafeNormal());
+    W.Sound->Rill.Aim(float(GardenWet*D),float(Drain/(1.+.004*Outlet.Size())),float(Side));
 }
 
 void FSkiff::DescribeCourt(FJsonObject& Out) const
@@ -460,11 +508,13 @@ void FSkiff::DescribeCourt(FJsonObject& Out) const
     Out.SetNumberField(TEXT("line_stop"),Court.Target);Out.SetNumberField(TEXT("mask_lift"),MaskLift);
     Out.SetNumberField(TEXT("outer"),Court.Gate.Raise[0]);Out.SetNumberField(TEXT("inner"),Court.Gate.Raise[1]);
     Out.SetNumberField(TEXT("head"),Court.Gate.Head);
-    const bool GardenZone=Court.Standing() && A.X>99.2;
-    if(GardenZone)
+    const auto Place=FWeir::Local(Swimmer.X,Swimmer.Y);
+    const bool GardenZone=Court.Standing() && Lemuria::FGardenPlan::Beyond(Place.X,Place.Y);
+    if(Court.Standing() && Place.X>96.)
     {
-        Out.SetBoolField(TEXT("garden"),true);
-        Out.SetBoolField(TEXT("garden_available"),GardenBody && GardenFlowMaterial && GardenSaltMaterial);
+        Out.SetBoolField(TEXT("garden"),GardenZone);
+        Out.SetBoolField(TEXT("garden_available"),Shelf.Branch.Available);
+        Out.SetNumberField(TEXT("local_x"),Place.X);Out.SetNumberField(TEXT("local_y"),Place.Y);
         Out.SetStringField(TEXT("garden_state"),UTF8_TO_TCHAR(DryGardenLogic.StateName()));
         Out.SetStringField(TEXT("garden_objective"),UTF8_TO_TCHAR(DryGardenLogic.Objective()));
         Out.SetNumberField(TEXT("garden_flow"),DryGardenLogic.Flow());
@@ -472,13 +522,27 @@ void FSkiff::DescribeCourt(FJsonObject& Out) const
         Out.SetBoolField(TEXT("garden_busy"),DryGardenLogic.Busy());
         Out.SetStringField(TEXT("garden_handle"),DryGardenLogic.Busy()?DryGardenLogic.Handle()==Lemuria::EDryGardenHandle::Bypass?TEXT("bypass"):TEXT("sluice"):TEXT(""));
         Out.SetStringField(TEXT("garden_refusal"),UTF8_TO_TCHAR(DryGardenLogic.LastRefusal()));
-    }
-    if(Court.Standing() && A.X>96.)
-    {
+        if(Shelf.Branch.Available)
+        {
+            const auto* Lever=GardenHandle[int(DryGardenLogic.Handle())];
+            const double Gap=DryGardenLogic.Busy()?GripGap():-1.;
+            Out.SetBoolField(TEXT("garden_held"),Gap>=0.);
+            Out.SetNumberField(TEXT("garden_gap_mm"),Gap<0.?-1.:10.*Gap);
+            Out.SetNumberField(TEXT("garden_angle"),Lever->GetComponentRotation().Roll);
+            Out.SetBoolField(TEXT("garden_crossing"),Shelf.Branch.LowWater);
+            Out.SetNumberField(TEXT("garden_lift"),GardenShutter->GetComponentLocation().Z*.01-FWeir::Level);
+            Out.SetNumberField(TEXT("garden_span"),GardenLift->GetComponentScale().Z);
+            Out.SetNumberField(TEXT("garden_water"),.518+GardenStreet->GetComponentLocation().Z*.01-FWeir::Level);
+            Out.SetNumberField(TEXT("garden_wet"),GardenMaterial->K2_GetScalarParameterValue(TEXT("Flow")));
+            Out.SetNumberField(TEXT("garden_crust"),GardenMaterial->K2_GetScalarParameterValue(TEXT("Salt")));
+        }
         Out.SetBoolField(TEXT("answered"),Receiver.Heard);
         Out.SetNumberField(TEXT("vane"),Lemuria::FContactDial::Angle(ResponseFrame));
     }
-    Out.SetStringField(TEXT("objective"),GardenZone && GardenBody?UTF8_TO_TCHAR(DryGardenLogic.Objective()):GardenZone?TEXT("Dry Garden package unavailable; the return remains playable."):Court.Standing()?TEXT("Listen at the far return."):Court.Inside?
+    const bool Return=Court.Standing() && Place.X>96. && !GardenZone;
+    Out.SetStringField(TEXT("objective"),GardenZone?UTF8_TO_TCHAR(DryGardenLogic.Objective()):
+        Return && !Shelf.Branch.Available?TEXT("Dry Garden package unavailable; the return remains playable."):
+        Return && Receiver.Heard?TEXT("The answer came from behind you. Look for three cuts on the arch."):Court.Standing()?TEXT("Listen at the far return."):Court.Inside?
         (A.X<21.?TEXT("Check the pale replacements to the left."):TEXT("Follow the paired channels.")):TEXT("Find the change in the falling sand."));
 }
 

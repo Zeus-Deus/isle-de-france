@@ -59,7 +59,7 @@ class Yard:
             tri = np.vstack((wrap(m,n), fan(n,m*n)[:,::-1], fan(n,m*n+1,(m-1)*n)))
             self.add(pts, tri, mat, np.r_[s.ravel(), s[[0,-1]].mean(1)], soft)
 
-    def emit(self, lib, name):
+    def emit(self, lib, name, material='M_Spillway'):
         p, t, c, softness = map(np.concatenate, zip(*self.parts))
         self.parts.clear()
         p = p.astype(np.float32)
@@ -124,7 +124,7 @@ class Yard:
             normals = np.vstack((normals,f[np.nonzero(bad)[0]]))
             uv = np.vstack((uv,uv[extra]))
             u = (np.cumsum(keep)-1)[u]
-        lib.add(name,'M_Spillway',p[idx[keep]],u,n=normals[keep],uv=uv[keep],
+        lib.add(name,material,p[idx[keep]],u,n=normals[keep],uv=uv[keep],
                 c=c[idx[keep]],nanite=False,collision=False)
 
 
@@ -539,11 +539,21 @@ def returns(g):
     courses(g,[a,b,7.2,9.43],[.19,1.02,2.45,3.88,5.89,8.24],2.48,mat=tint(STONE,.82))
     courses(g,[a,b,4.,7.2],[3.88,4.68,6.31,7.89],3.6,mat=tint(STONE,.89))
     stone(g,90.34,91.32,3.76,7.39,3.892,4.29,STONE,.078)
-    # In the return a continuous low gutter runs behind the right kerb.
+    # Shorten the six existing blocks at the transverse joint. Keep the
+    # surrounding bond, random wear and fragile receiver seat unchanged.
+    # Cut the beds before projecting the stone charts, not just collision.
+    wall = len(g.parts)
     for lo,hi in ((.25,1.01),(2.62,4.48),(4.48,6.71),(6.71,7.93)):
         courses(g,[93.15,101.45,3.11,4.],[lo,hi],2.49,axis=0,mat=tint(STONE,.77))
     for x,X in ((93.17,94.34),(95.52,95.89),(96.58,101.38)):
         courses(g,[x,X,3.11,4.],[.996,1.83,2.64],1.61,axis=0,mat=tint(STONE,.85))
+    for p,_,_,_ in g.parts[wall:]:
+        x = p[:,0]
+        if p[:,2].min()>2.56 or x.max()<97.18 or x.min()>99.34:continue
+        a,b = x.min(),x.max()
+        left,right = (a,97.18) if a<97.18 else (99.34,b)
+        assert right-left>.21
+        x[:] = left+(x-a)*(right-left)/(b-a)
     stone(g,94.19,96.69,2.88,3.34,.93,2.73,tint(ROCK,.53),.046)
     for x,X,h in ((94.28,95.57,1.16),(95.84,96.64,1.48)):
         stone(g,x,X,3.21,4.14,.953,h,STONE,.057)
@@ -862,12 +872,18 @@ def dresser(g):
     bowl(g,90.44,1.78,.175,.064,tint(SLIP,.74),2,2.76)
 
 
+def return_wall(lib):
+    g=Yard(8031)
+    returns(g)
+    g.emit(lib,'SM_Returns')
+
+
 def build(lib):
-    for name,recipe,seed in [('SM_Cistern',vault,4826),('SM_Quays',quays,1464),
-                             ('SM_Returns',returns,8031),('SM_Dresser',dresser,373)]:
+    for name,recipe,seed in [('SM_Cistern',vault,4826),('SM_Quays',quays,1464),('SM_Dresser',dresser,373)]:
         g = Yard(seed)
         recipe(g)
         g.emit(lib,name)
+    return_wall(lib)
 
 
 if __name__ == '__main__':

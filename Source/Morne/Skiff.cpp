@@ -74,6 +74,8 @@ void FSkiff::Reset()
 {
     Court=Lemuria::FRefuge();OnStair=false;MaskLift=DryStep=0.;HandleGap=-1.;SetWorks(false);
     DryGardenLogic.Restore(W.Field?W.Field->StoryState().GardenState():Lemuria::EDryGardenState::Closed);
+    Shelf.Branch.LowWater=DryGardenLogic.LowWater();
+    GardenWet=DryGardenLogic.Flow();GardenCrust=DryGardenLogic.State()==Lemuria::EDryGardenState::Salted?1.:0.;
     GardenVisibility(false);
     Receiver={};ResponseFrame=-1;
     if(W.Sound)W.Sound->EndResponse();
@@ -186,9 +188,13 @@ FString FSkiff::Use()
     if(Swimming() && Court.Inside)
     {
         const auto A=Lemuria::FWeir::Local(Swimmer.X,Swimmer.Y);
-        if(Court.Standing() && A.X>99.2 && GardenBody)
+        if(Court.Standing() && Lemuria::FGardenPlan::Beyond(A.X,A.Y) && Shelf.Branch.Available)
         {
-            if(UseGarden())return {};
+            if(UseGarden())
+            {
+                CheckDepth(false);Swimmer.Rest();Court.Cancel();
+                return {};
+            }
             return UTF8_TO_TCHAR(DryGardenLogic.LastRefusal());
         }
         if(!CanWind() || !Court.Use(Swimmer,W.Aim.Yaw,W.Aim.Pitch))return TEXT("out_of_reach");
@@ -252,13 +258,14 @@ FString FSkiff::Follow(const FString& Target)
     if(Swimming())
     {
         const bool Home=Back || Target==TEXT("rail") || Target==TEXT("boat");
+        if(DryGardenLogic.Busy())return TEXT("busy");
         if(!Home && Target!=TEXT("reef") && Target!=TEXT("inland"))return TEXT("unknown_target");
         if(Home && !ClearDrop())return TEXT("shallow");
         if(Lemuria::FRefuge::Near(Swimmer) && Target!=TEXT("reef") &&
            (!Home || Court.Inside || Lemuria::FWeir::Local(Swimmer.X,Swimmer.Y).X> -14.))
         {
             if(!Swimmer.Equipped)return TEXT("no_kit");
-            if(!Court.Guide(Swimmer,Home))return TEXT("out_of_reach");
+            if(!Court.Guide(Swimmer,Home,Shelf.Branch))return TEXT("out_of_reach");
             ToRail=ToReef=false;SwimLook=true;LastGaze=W.Aim;return {};
         }
         if(!Home && FMath::Square(Swimmer.X-Lemuria::FCleaning::ReefX)+FMath::Square(Swimmer.Y-Lemuria::FCleaning::ReefY)>FMath::Square(85.))return TEXT("out_of_reach");
@@ -646,6 +653,7 @@ void FSkiff::Pose(float Dt)
         return;
     }
     CourtPose(!W.StreamMix || W.Remote.Awake?Dt:0.);
+    GardenPose(!W.StreamMix || W.Remote.Awake?Dt:0.);
     if(On())Body(Dt);
     if(Swimming())
     {
@@ -653,7 +661,6 @@ void FSkiff::Pose(float Dt)
         SwimPose(Dt);
         ReadBars(!W.StreamMix || W.Remote.Awake?Dt:0.);
     }
-    GardenPose(!W.StreamMix || W.Remote.Awake?Dt:0.);
     if(!Swimming() && RiseEase>0.)
     {
         W.Eye.Z=FMath::Lerp(W.Eye.Z,Swimmer.Z*100.,FBoard::Ease(0.,.56,RiseEase));

@@ -78,7 +78,7 @@ bool FSkiff::SwimStep(float Dt,FVector Walk,bool Down,bool Up)
 {
     const auto P=W.GetActorLocation();
     const bool Here=!W.StreamMix || W.Remote.Awake;
-    if(DryGardenLogic.Busy())Walk=FVector::ZeroVector,Down=Up=false;
+    if(DryGardenLogic.Busy() && (!Walk.IsNearlyZero(.09) || Down || Up))DryGardenLogic.Abort();
     if(!Swimming())
     {
         if(!Here || ToBoat || P.Y> -340. || W.Ground> -91.f || W.Field->AtRest() || Walk.IsNearlyZero(.05))return false;
@@ -171,7 +171,7 @@ bool FSkiff::SwimStep(float Dt,FVector Walk,bool Down,bool Up)
     // At speed a kick carries the loaded hips down the line even when
     // looking sideways. Sculling in place frees the shoulders to turn.
     const double Offset=FMath::FindDeltaAngleDegrees(TrimYaw,W.Aim.Yaw);
-    if(Court.OnPull())return true; // eyes are free; keep the loaded shoulder at the handle
+    if(Court.OnPull() || DryGardenLogic.Busy())return true; // eyes are free; keep the loaded shoulder at the handle
     if(S.Equipped)
     {
         const double Limit=FMath::Lerp(85.,25.,FBoard::Ease(.24,1.21,FMath::Sqrt(S.U*S.U+S.V*S.V)));
@@ -323,7 +323,7 @@ void FSkiff::SwimPose(float Dt)
         auto Hand=FRotationMatrix::MakeFromZX(Finger,-Up+Across*(Side*(.12+.42*B))).ToQuat();
         if(Weight>0.)Hand=FQuat::Slerp(Hand,FRotationMatrix::MakeFromZX(-Up+Ahead*.26,-Across*Side).ToQuat(),Weight);
         Uncurl[I]=0.;
-        if(!I && Court.GripTime>0.)GateHand(Wrist,Hand,Shoulder);
+        if(!I && (Court.GripTime>0. || DryGardenLogic.Busy()))GateHand(Wrist,Hand,Shoulder);
         if(!I && Wearing && MaskLift>0. && MaskLift<1.)Unseal(Shoulder,Wrist,Hand,Hinge);
         else if(Wearing && (!I || DrawLamp>0.))DiveArm(I,Shoulder,Wrist,Hand,Hinge);
         else Sleeve(I,Scull[I],Shoulder,FTransform(Hand,Wrist,FVector(1.,Side,1.)),Hinge,Hand.GetAxisY());

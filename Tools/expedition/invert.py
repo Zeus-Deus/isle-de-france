@@ -694,6 +694,13 @@ def _wash(q):
             _chip(q,(x,y,h-.009),(w,.67*w,.58*w),SAND if i%4 else GRAIN,5)
 
 
+def toggle(lib,name):
+    # Every pressure handle has the same bearing and finger clearance.
+    q = _Quarry(1707)
+    _crank(q)
+    q.finish(lib, name)
+
+
 def build(lib):
     walls = _Quarry(6179)
     for cx in (11.,21.):
@@ -702,11 +709,11 @@ def build(lib):
     _breach(walls)
     _scarp(walls)
     walls.finish(lib, 'SM_Invert')
-    for name, sculpt, seed in [('SM_Threshold',_wash,1833),('SM_Sluice',_slide,753),
-                               ('SM_Toggle',_crank,1707)]:
+    for name, sculpt, seed in [('SM_Threshold',_wash,1833),('SM_Sluice',_slide,753)]:
         q = _Quarry(seed)
         sculpt(q)
         q.finish(lib, name)
+    toggle(lib,'SM_Toggle')
 
 
 if __name__ == '__main__':

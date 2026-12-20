@@ -2,6 +2,7 @@
 #include "Overhang.h"
 #include "Swimmer.h"
 #include "Tow.h"
+#define LEMURIA_BRANCH_LINE 1
 
 namespace Lemuria
 {
@@ -28,16 +29,22 @@ struct FRefuge
         {88.79,-.08,1.94,72.,-13.,false}, {88.79,5.6,1.94,11.,-2.,false},
         {99.95,5.60,1.94,24.,-12.,true}};
     static constexpr int Last=int(sizeof(Route)/sizeof(FMark))-1;
+    // The branch folds back beneath the gallery. X alone cannot tell the
+    // dry side of a planter from its flooded side. Build only the current
+    // walk, reacquiring the appropriate cross aisle on every interruption.
+    FMark Turns[6]={};
+    int TurnCount=0;
+    const FMark& Mark() const {return Target>Last?Turns[Target-Last-1]:Route[Target];}
     static constexpr double Degrees=57.29577951308232;
     FSluice Gate;
     bool Inside=false,Reverse=false,Home=false,Rescue=false;
-    bool Resealing=false;
+    bool Resealing=false,AtReturn=false;
     int Target=-1,Touch=-1;
     double Steps=0.,Rest=0.,Support=0.;
     double GripTime=0.;
     bool Following() const {return Target>=0;}
     bool Standing() const {return Support>.5;}
-    void Cancel(){Target=-1;Reverse=Home=false;Rest=0.;}
+    void Cancel(){Target=-1;TurnCount=0;Reverse=Home=false;Rest=0.;}
     static bool Near(const FSwimmer& S)
     {
         const auto P=FWeir::Local(S.X,S.Y);
@@ -47,15 +54,56 @@ struct FRefuge
     {
         return FWeir::Level+.009*std::sin(X*2.2+Time*1.38)+.005*std::sin(3.71*Y-.87*Time)+.003*std::cos(5.3*X-3.1*Y+2.18*Time);
     }
-    bool Guide(const FSwimmer& S,bool Back)
+    bool GardenLine(double X,double Y,bool Back,const FGardenPlan& Plan)
+    {
+        using G=FGardenPlan;
+        const auto Add=[&](double A,double B,double Yaw=0.,double Pitch=-12.,bool Stop=false)
+        {
+            Turns[TurnCount++]={A,B,1.94,Yaw,Pitch,Stop};
+        };
+        const bool Away=X>99.22 && Y<=4.58;
+        const double Cross=Plan.LowWater && Y>-4.16?G::WetCross:G::DryCross;
+        if(Back)
+        {
+            if(Away)
+            {
+                if(X>=101.)Add(G::Gallery,Cross);
+                Add(G::Axis,Cross);
+            }
+            // Come back to the middle before trying to round either cheek.
+            if(Y<2.28)Add(G::Axis,1.84);
+            Add(G::Axis,G::DoorY);
+        }
+        else if(Away)
+        {
+            if(X>100.94 && std::abs(Y-Cross)<.4)return false;
+            Add(G::Gallery,Cross,0.,-13.,true);
+        }
+        else if(Y>G::Upper+.26)
+        {
+            if(Y>4.58)Add(G::Axis,G::DoorY);
+            Add(G::Axis,G::Upper,157.,-38.,true);
+        }
+        else if(Y>G::Lower+.26)Add(G::Axis,G::Lower,157.,-38.,true);
+        else
+        {
+            const double End=Plan.LowWater?G::WetCross:G::DryCross;
+            Add(G::Axis,End);Add(G::Gallery,End,0.,-13.,true);
+        }
+        Target=Last+1;
+        return true;
+    }
+    bool Guide(const FSwimmer& S,bool Back,const FGardenPlan& Plan={})
     {
         if(!Near(S) || !S.Equipped || Following())return false;
         const auto P=FWeir::Local(S.X,S.Y);
         if(!Inside && P.X> -3.)return false;
-        if(!Back && (S.Recover || S.Reserve<.30 || P.X>99.47))return false;
+        if(!Back && (S.Recover || S.Reserve<.30))return false;
         // Every restart acquires the nearest reachable section. A turn
         // beside a jamb must come out of the recess before going through.
-        Reverse=Back;Home=false;Rest=0.;
+        Reverse=Back;Home=false;Rest=0.;TurnCount=0;
+        if(Inside && (FGardenPlan::Beyond(P.X,P.Y) || (!Back && (P.X>99.47 || (AtReturn && P.X>97.5)))))
+            return Plan.Available && GardenLine(P.X,P.Y,Back,Plan);
         if(!Inside && P.X< -14. && (Back || std::abs(S.Z-FWeir::Level-Route[0].Z)>.52 || P.X< -16.9))Target=0;
         else if(Back)
         {
@@ -104,25 +152,27 @@ struct FRefuge
         FSight Eye;
         if(!Here || !(Dt>0.) || !S.Active)return Eye;
         auto A=FWeir::Local(S.X,S.Y);
+        if(A.X>99.47 && A.Y>4.58)AtReturn=true;
+        if(A.X<96.)AtReturn=false;
         if(std::hypot(East,North)>.09 || Up || Down)Cancel();
         if(Inside && S.Reserve<.22 && !Rescue)
         {
             // Do not surface through stone. The return is reserved before
             // entering; a near-empty supply invokes the same exit strokes.
-            Rescue=true;Cancel();Guide(S,true);
+            Rescue=true;Cancel();Guide(S,true,Map.Branch);
         }
-        if(Rescue && !Following() && Inside)Guide(S,true);
+        if(Rescue && !Following() && Inside)Guide(S,true,Map.Branch);
         // On the return stroke pull the skirt down while still at the
         // surface. A manual press does the same; releasing never queues a dive.
         Resealing=Inside && A.X<79.8 && (Down || (Reverse && Following() &&
-            (Route[Target].Z<0. || (Route[Target].X<=76. && A.X<77.38))));
+            (Mark().Z<0. || (Mark().X<=76. && A.X<77.38))));
         Gate.Step(Dt,A.X,true);
         GripTime=std::max(0.,GripTime-Dt);if(GripTime==0.)Touch=-1;
         double Sink=Down?1.:0.,Rise=Up?1.:0.;
         double WantZ=S.Z-FWeir::Level;
         if(Following())
         {
-            const FMark& M=Route[Target];
+            const FMark& M=Mark();
             const double DX=M.X-A.X,DY=M.Y-A.Y,Span=std::hypot(DX,DY);
             WantZ=M.Z;
             const bool Stop=!Reverse && M.Pause;
@@ -141,7 +191,7 @@ struct FRefuge
             const double DZ=WantZ-(S.Z-FWeir::Level);
             const double Sign=Reverse?-1.:1.;
             const double Facing=Span>.16?std::atan2(DY,DX)*Degrees:(Reverse?180.:0.);
-            const double Look=Reverse?0.:1.-FSwimmer::Ease(.12,Stop?2.16:1.04,Span);
+            const double Look=Reverse || (Target>Last && !Stop)?0.:1.-FSwimmer::Ease(.12,Stop?2.16:1.04,Span);
             const double Yaw=Facing+Look*std::remainder(M.Yaw-Facing,360.);
             const double Pitch=std::clamp(std::atan2(DZ,std::max(2.4,Span))*Degrees,-48.,29.);
             Eye={FWeir::Heading+Yaw,Pitch+(M.Pitch-Pitch)*Look,true};
@@ -164,7 +214,13 @@ struct FRefuge
                 }
                 else
                 {
-                    Target+=int(Sign);Rest=0.;
+                    if(Target>Last)
+                    {
+                        ++Target;
+                        if(Target>Last+TurnCount)Target=Last-1;
+                    }
+                    else Target+=int(Sign);
+                    Rest=0.;
                     if(Target<0){Home=true;Reverse=false;Rescue=false;}
                 }
             }
