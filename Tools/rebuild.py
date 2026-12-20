@@ -31,6 +31,7 @@ def prepare(root):
     run('expedition/drygarden',compiled,compiled)
     run('expedition/warmrail',compiled,compiled)
     run('expedition/cleaner',compiled,compiled)
+    run('expedition/sandrunner',compiled,compiled)
     run('coast/foley',root/'refs')
 
 
@@ -42,6 +43,9 @@ def validate(root):
     run('tests/check_warm_rail_assets',root/'compiled')
     run('tests/check_cleaner_assets',root/'compiled')
     run('tests/check_cleaner_player')
+    run('tests/check_sandrunner_art',root/'compiled')
+    run('tests/check_sandrunner_patch',root/'compiled',Path(__file__).resolve().parents[1]/'Content/Field/Runup.hgt',root/'compiled')
+    run('tests/check_wild_strand')
     run('tests/check_pan_work',root/'compiled')
     run('tests/check_garden_graph',root/'compiled')
     run('tests/check_return_arch',root/'compiled')

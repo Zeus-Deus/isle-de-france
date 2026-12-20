@@ -1,0 +1,17 @@
+float3 shell=Texture2DSample(Grit,GritSampler,Chart).rgb;
+float3 wood=Texture2DSample(Fibre,FibreSampler,Chart).rgb;
+shell=lerp(shell,wood,part==0?saturate(Rig.x):0.);
+float relief=part==0 ? 1.24 : (Film<.22 ? .04 : .84);
+float3 facet=normalize(float3((shell.xy*2.-1.)*relief,1.));
+float3x3 frame=Parameters.TangentToWorld;
+float3x3 basis=GetLocalToWorld3x3(Parameters);
+float3 w=mul(facet,frame);
+float3 yAxis=basis[1];
+w=w*cos(blade)+cross(yAxis,w)*sin(blade)+yAxis*dot(yAxis,w)*(1.-cos(blade));
+float3 a=mul(axis,basis);
+w=w*cos(angle)+cross(a,w)*sin(angle)+a*dot(a,w)*(1.-cos(angle));
+Nrm=normalize(mul(frame,w));
+Rough=clamp(Film+.16*relief*(shell.b-.5),.11,.86);
+Spec=lerp(.46,.29,smoothstep(.15,.64,Film));
+Cavity=saturate(.91+.17*(shell.b-.5));
+return Tint.rgb*(1.+relief*(shell.b-.5)*.8);

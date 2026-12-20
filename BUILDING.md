@@ -74,6 +74,12 @@ Reopen against the whole library. Retain the old map and the complete placement 
 
 Run `check_freight_rejoin.cc` and `check_dial_layer.cc` with the four field files `Tongue.cave`, `Slip.hgt`, `Cap.hgt`, `Rocks.hgt` in that order. In play, step against the inside of the flight and request a return without steering away. Repeat against the west wall below. Look up towards the return dial from there, then face it from the gallery: only the exposed side should answer.
 
+For **the wrack line**, use the coast preparation with `sandrunner.py` and rebuild the field set from `Dispatch.h`. In a disposable project use the same asset-only procedure for `T_SandGrain T_StrandFibre T_Dispatches M_SandRunner SM_SandRunner SM_SandRefuge`. Save the packages and reopen the whole library, not just the six changes. Keep `WestShore` and its existing shoreline data. The toe samples in `SandFooting.h` belong to this triangulation.
+
+Run `check_sandrunner_art.py`, `check_sandrunner_shaders.py` and `check_dispatch_assets.py` on `JOINED`. Give `check_sandrunner_patch.py` the joined directory, `Content/Field/Runup.hgt` and the joined directory again. Compile the C++17 checks `check_sandrunner.cc`, `check_sand_cadence.cc`, `check_sand_letter.cc` and `check_sand_watch.cc` with `Source/Morne` on the include path. Pass the watch executable's `--samples` output file as the second argument to `check_sand_veil.py` after `JOINED`.
+
+In private PlayRelay games run `check_sand_mcp.py` with its two positional arguments as for the other player tests, then `--resume` on that earned book. Use a second new book for `--quiet`, followed by `--resume --quiet`. In a separate copy remove only `SM_SandRefuge` and use `--missing`. Don't use a player's book for these tests. Check a crouched, moving and returning view in the rendered game as well.
+
 **Full landscape rebuild only** (not an equipment or street update):
 
 ```sh

@@ -106,6 +106,7 @@ bool FSpur::Plant()
         if(!Stand || Stand->Plant(Patch.Mesh,Patch.Rows,Patch.Distance,Patch.Shadow!=0,Patch.Trace!=0,Patch.Collision!=0)!=Patch.Rows.Num())return false;
         if(Patch.Mesh->GetName()==TEXT("SM_FieldGate") && Patch.Rows.Num()==1)MountRail(Patch.Rows[0]);
     }
+    MountStrand();
     UE_LOG(LogTemp,Display,TEXT("LEMURIA planted %d fixed beds / %d plants / %d stems. Approach %.2f m"),Beds,Plants,Roots,Arc.Last()*.01);
     return true;
 }
@@ -178,6 +179,7 @@ void FSpur::Reset()
 {
     Cancel();OnLine=-1;Belt=SteppedOff=false;Transfer=0;Set=Hold=0;
     RailWatch={};RailVisible=false;
+    SandWatch.Reset();StrandVisible=false;
     Stow();
 }
 void FSpur::Cancel(){Direction=0;Target=-1;Bend=false;Stuck=0.;}

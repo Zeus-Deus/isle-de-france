@@ -97,7 +97,7 @@ struct FExpeditionState
     }
     int ChannelIndex(bool Aside=false) const
     {
-        if(Aside && Margin.Bits())return Margin.Card();
+        if(Aside && Margin.Open())return Margin.Card();
         if(Reportable())return 14+(Told()?int((Dispatch-1u)/2u):int(Shift.Ledger.Meter.LastReceipt()));
         if(GardenState()==EDryGardenState::Salted)return 9;
         if(GardenState()==EDryGardenState::Drained)return 8;
@@ -142,7 +142,7 @@ struct FExpeditionState
     ECompanionPresence Companion() const
     {
         if(TideCourtReached)return ECompanionPresence::Echo;
-        if(Conversations || Margin.Bits())return ECompanionPresence::Remote;
+        if(Conversations || Margin.Any())return ECompanionPresence::Remote;
         return ECompanionPresence::Packet;
     }
 

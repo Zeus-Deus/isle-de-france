@@ -3,6 +3,7 @@
 #include "Clamber.h"
 #include "WarmRail.h"
 #include "FieldMargin.h"
+#include "SandWatch.h"
 
 class ABeachWalker;
 class FJsonObject;
@@ -36,6 +37,11 @@ public:
     void PreviewRail(int32 At);
     bool Watching() const {return RailVisible && RailWatch.Ready();}
     bool SawMeal() const {return RailWatch.Strike();}
+    void AddStrandSight(TArray<TSharedPtr<FJsonValue>>& Entities) const;
+    void TickStrand(double Dt,bool Rehearsal);
+    void PreviewStrand(int32 At);
+    bool StudyingStrand() const {return StrandVisible && SandWatch.Ready();}
+    bool SawSift() const {return SandWatch.Sifted();}
     bool Walk(float Dt,FVector& Intent);
     FVector Brow() const { return Path.Last(); }
     int32 Nearest(const FVector& Pos) const;
@@ -62,6 +68,12 @@ private:
     Lemuria::FWarmRail RailAnimal;
     Lemuria::FRailWatch RailWatch;
     bool NearRail=false,RailVisible=false;
+    void MountStrand();
+    UStaticMeshComponent *Curl=nullptr,*Shell=nullptr;
+    UMaterialInstanceDynamic* Carapace=nullptr;
+    Lemuria::FSandRunner Runner;
+    Lemuria::FSandWatch SandWatch;
+    bool NearStrand=false,StrandVisible=false;
 
     struct FFace
     {

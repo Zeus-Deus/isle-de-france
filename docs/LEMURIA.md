@@ -12,6 +12,10 @@ The initial rule is simple: the sun can move across two different lenses; a fixe
 
 ## What the camera missed
 
+Near the low tripod a strip of bark has curled up off the sand. The tracks lead underneath it. Wait a little way back. Watch which claw the crab puts to its mouth.
+
+Noémie remembers spending an afternoon there with Ada. You remember being there too. You can tell her, ask about the shutter cable, or leave her first message unanswered. If she takes another look at that strip of film, what she notices depends on what you said. These are loose notes. They don't use up either exposure.
+
 Before the climb, crouch on the seaward side of the low gate. Ada left the tin proud of the timber at both ends. Somebody has replaced one set of screws. There is a reason no one hammered it flat.
 
 Look at the repair quietly with the book shut. **E** while watching the little visitor sends a note, not a photograph. You can ask when the gate was mended. If you see a successful hunt, you can have a different conversation. Who took a picture, when it was printed and what got left out of the picture are three different questions. Neither call is required. Running straight through is fine too.

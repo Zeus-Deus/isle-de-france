@@ -34,10 +34,12 @@ namespace
     FString SaveData(const Lemuria::FExpeditionState& Story)
     {
         const uint32 City=Story.CityBits();
-        FString Head=FString::Printf(TEXT("LeMorne/%d:%d:%d:%d:%u"),City?5:Story.Margin.Bits()?4:3,
+        const uint32 Strand=Story.Margin.StrandBits();
+        FString Head=FString::Printf(TEXT("LeMorne/%d:%d:%d:%d:%u"),Strand?6:City?5:Story.Margin.Bits()?4:3,
             Story.Observations,Story.TideCourtReached?1:0,int(Story.GardenState()),Story.Conversations);
-        if(City || Story.Margin.Bits())Head+=FString::Printf(TEXT(":%u"),Story.Margin.Bits());
-        if(City)Head+=FString::Printf(TEXT(":%u"),City);
+        if(Strand || City || Story.Margin.Bits())Head+=FString::Printf(TEXT(":%u"),Story.Margin.Bits());
+        if(Strand || City)Head+=FString::Printf(TEXT(":%u"),City);
+        if(Strand)Head+=FString::Printf(TEXT(":%u"),Strand);
         return Head+FString::Printf(TEXT(":%08x"),FCrc::StrCrc32(*Head));
     }
     bool ParseHex32(const FString& Text,uint32& Value)
@@ -61,12 +63,13 @@ namespace
         const bool Old=Parts.Num()==5 && Parts[0]==TEXT("LeMorne/2");
         const bool Margin=Parts.Num()==7 && Parts[0]==TEXT("LeMorne/4");
         const bool City=Parts.Num()==8 && Parts[0]==TEXT("LeMorne/5");
-        if(!Old && !Margin && !City && (Parts.Num()!=6 || Parts[0]!=TEXT("LeMorne/3")))return false;
+        const bool Strand=Parts.Num()==9 && Parts[0]==TEXT("LeMorne/6");
+        if(!Old && !Margin && !City && !Strand && (Parts.Num()!=6 || Parts[0]!=TEXT("LeMorne/3")))return false;
         uint32 Check=0;
         if(!ParseHex32(Parts.Last(),Check) || Check!=FCrc::StrCrc32(*Data.LeftChop(9)))return false;
         // Bounded decimal tokens only; accepting a numeric prefix would destroy
         // unrecognised data at the next exposure. Validate before mutating play.
-        uint32 Values[6]={};
+        uint32 Values[7]={};
         for(int I=1;I<Parts.Num()-1;++I)
         {
             if(Parts[I].IsEmpty() || Parts[I].Len()>5)return false;
@@ -82,7 +85,8 @@ namespace
         Lemuria::FExpeditionState Story;
         if(!Story.RestoreConversations(Values[3]) || (Margin && !Values[4]) || !Story.Margin.Restore(Values[4]))return false;
         Story.RestoreSaved(int(Values[0]),Values[1]!=0,Lemuria::EDryGardenState(Values[2]));
-        if(City && !Story.RestoreCity(Values[5]))return false;
+        if((City || Values[5]) && !Story.RestoreCity(Values[5]))return false;
+        if(Strand && (!Values[6] || !Story.Margin.RestoreStrand(Values[6])))return false;
         Result=Story;
         return true;
     }
@@ -360,6 +364,16 @@ FString FFieldwork::Use()
     if(Id<0)
     {
         if(!W.Spur || Raise>.01f || Lean>.01f)return TEXT("out_of_reach");
+        if(W.Spur->StudyingStrand() && Display && Unfold<=0.f)
+        {
+            const bool Sifted=W.Spur->SawSift();
+            Read();if(!Notes.Open)return TEXT("busy");
+            const auto Old=Story.Margin.StrandBits();
+            Story.Margin.Strand(Sifted);
+            if(Old!=Story.Margin.StrandBits())StoreFile();
+            Listening=Aside=true;
+            return {};
+        }
         if(W.Spur->Watching() && Display && Unfold<=0.f)
         {
             // Deliberate use, not a notification. Keep the exposure and
@@ -437,6 +451,7 @@ void FFieldwork::Describe(FJsonObject& Out) const
     Out.SetBoolField(TEXT("signal_ready"),SignalReady());
     Out.SetStringField(TEXT("dispatch"),Receiving?UTF8_TO_TCHAR(Story.Channel(Aside).Id):TEXT(""));
     if(Story.Margin.Bits())Out.SetStringField(TEXT("field_note"),Story.Margin.Bits()&2u?TEXT("ant"):TEXT("gecko"));
+    if(Story.Margin.StrandBits())Out.SetStringField(TEXT("strand_note"),Story.Margin.StrandBits()&2u?TEXT("sifting"):TEXT("crab"));
     if(Receiving)
     {
         Out.SetStringField(TEXT("message"),UTF8_TO_TCHAR(Story.Message(Aside)));
@@ -459,6 +474,7 @@ void FFieldwork::Describe(FJsonObject& Out) const
         Entities.Add(MakeShared<FJsonValueObject>(Item));
     }
     if(W.Spur && Display && !AtRest())W.Spur->AddRailSight(Entities);
+    if(W.Spur && Display && !AtRest())W.Spur->AddStrandSight(Entities);
     Out.SetArrayField(TEXT("entities"),Entities);
     if(W.Spur)W.Spur->Describe(Out);
     if(W.Sail)W.Sail->Describe(Out);
@@ -567,7 +583,9 @@ void FFieldwork::SetPose(float Dt)
     }
     Unfold=FMath::FInterpConstantTo(Unfold,Listening?1.f:0.f,Dt,Listening?2.45f:3.3f);
     FieldSet->SetHiddenInGame(Unfold<=0.f || Raise<=.006f);
-    if(Unfold>0 && Transit<=0)
+    // Let the last letter fold away. Closing has already released its
+    // channel; choosing a new one now would flash the main dispatch.
+    if(Listening && Unfold>0 && Transit<=0)
     {
         const int32 Card=Story.ChannelIndex(Aside)*3+Story.Sent(Aside);
         if(Card!=Slip){Slip=Card;Display->SetScalarParameterValue(TEXT("Slip"),float(Slip));}

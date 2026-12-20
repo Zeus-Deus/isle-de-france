@@ -8,7 +8,9 @@
 
 You can adjust the sound while listening in the game. The panel releases your movement keys, but the live world keeps running. Choose **Done** to return to play. **Esc** closes Settings first; outside the panel it releases control. The cover stays silent until you enter. Settings stay in this browser on this site when local storage is available, not in the field book. The native player has a separate **O** menu for volume and mouse/right-stick sensitivity.
 
-**A detour.** At the first low gate inland, try **C** on the beach side and back off a step. Keep the book closed. Hold **Q** to look closer if you like. If something comes out from under the repair, watch it without moving for a second, then use **E**. Try again if you see it catch an ant. It can miss, hide or leave. This is not a timed objective or a third exposure.
+**By the tripod.** Look for little tracks under the curled bark on the sand. Crouch with **C** a step or two back, book closed. When the crab comes out, watch it quietly and press **E**. Fold the reader with **N**, with or without answering. If you see the small claw scoop and lift sand to its mouth, try **E** again. The conversation can wait. Nothing here takes a picture or answers the original call.
+
+**At the low gate.** Try **C** on the beach side and back off a step. Keep the book closed. Hold **Q** to look closer if you like. If something comes out from under the repair, watch it without moving for a second, then use **E**. Try again if you see it catch an ant. It can miss, hide or leave. This is not a timed objective or a third exposure.
 
 ## Local PlayRelay station
 

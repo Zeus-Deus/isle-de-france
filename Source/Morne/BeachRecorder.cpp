@@ -562,6 +562,7 @@ bool FBeachRecorder::Camera(float Dt,APlayerController& PC)
         if (Warm==12) Pose(TEXT("feet"));
         if (Warm==18) Pose(TEXT("water"));
         if (Warm==24) Pose(TEXT("reverse"));
+        if (Walker->Spur) Walker->Spur->PreviewStrand(Warm);
         if (Walker->Spur) Walker->Spur->PreviewRail(Warm);
         if (Warm==30) Pose(Route);
         if((!Passage.IsEmpty() || !Dive.IsEmpty()) && Walker->Launch)
