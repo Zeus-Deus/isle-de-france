@@ -77,6 +77,7 @@ void FSkiff::Reset()
     Shelf.Branch.LowWater=DryGardenLogic.LowWater();
     GardenWet=DryGardenLogic.Flow();GardenCrust=DryGardenLogic.State()==Lemuria::EDryGardenState::Salted?1.:0.;
     GardenVisibility(false);
+    ResetIntake();
     Receiver={};ResponseFrame=-1;
     if(W.Sound)W.Sound->EndResponse();
     Swimmer=Lemuria::FSwimmer();Aquatic=RiseEase=WaterAudio=0.;WaterLens(false);
@@ -92,7 +93,11 @@ void FSkiff::Reset()
     HideGrips();Mechanism();
 }
 void FSkiff::Suspend(){Cancel();Crew.Suspend();Swimmer.Rest();CheckDepth(false);}
-void FSkiff::Cancel(){ToBoat=ToRail=ToReef=false;LookTime=0.;Crew.Cancel();Court.Cancel();DryGardenLogic.Abort();}
+void FSkiff::Cancel()
+{
+    ToBoat=ToRail=ToReef=false;LookTime=0.;Crew.Cancel();Court.Cancel();DryGardenLogic.Abort();
+    if(W.Field)Knock.Cancel(W.Field->StoryState().Shift.Ledger);
+}
 bool FSkiff::Readable() const {return !On() && !Swimming();}
 void FSkiff::RehearseLanding(){Released=true;}
 
@@ -190,6 +195,7 @@ FString FSkiff::Use()
         const auto A=Lemuria::FWeir::Local(Swimmer.X,Swimmer.Y);
         if(Court.Standing() && Lemuria::FGardenPlan::Beyond(A.X,A.Y) && Shelf.Branch.Available)
         {
+            if(Shelf.Branch.Street && A.X>103.68)return UseIntake();
             if(UseGarden())
             {
                 CheckDepth(false);Swimmer.Rest();Court.Cancel();
@@ -258,7 +264,7 @@ FString FSkiff::Follow(const FString& Target)
     if(Swimming())
     {
         const bool Home=Back || Target==TEXT("rail") || Target==TEXT("boat");
-        if(DryGardenLogic.Busy())return TEXT("busy");
+        if(DryGardenLogic.Busy() || Knock.Busy())return TEXT("busy");
         if(!Home && Target!=TEXT("reef") && Target!=TEXT("inland"))return TEXT("unknown_target");
         if(Home && !ClearDrop())return TEXT("shallow");
         if(Lemuria::FRefuge::Near(Swimmer) && Target!=TEXT("reef") &&
@@ -554,6 +560,7 @@ void FSkiff::Pose(float Dt)
     if(SeaCheck>0)
     {
         InPreview=true;
+        if(SeaCheck>=162 && Shelf.Branch.Street){WarmIntake(SeaCheck-162);return;}
         if(SeaCheck>=158){WarmCleaner();return;}
         if(SeaCheck>97){WarmCourt(SeaCheck-98);return;}
         if(SeaCheck>73)
@@ -668,6 +675,7 @@ void FSkiff::Pose(float Dt)
         W.Height=W.Eye.Z-W.Ground;RiseEase=FMath::Max(0.,RiseEase-Dt);
     }
     OutfitPose();ReefPose(Dt);WaterLens(Swimming());
+    if(Shelf.Branch.Street)IntakePose(Dt);
     if(W.Sound)
     {
         const FVector MotorRay=Motor->GetComponentLocation()-W.Eye;
@@ -708,6 +716,7 @@ void FSkiff::Describe(FJsonObject& Out) const
     Out.SetNumberField(TEXT("reserve"),Swimmer.Reserve);Out.SetNumberField(TEXT("swum"),Swimmer.Distance);
     Out.SetNumberField(TEXT("eye_z"),W.Eye.Z);Out.SetNumberField(TEXT("wet_mix"),WaterAudio);
     DescribeCourt(Out);
+    DescribeIntake(Out);
     DescribeReef(Out);
     if(!Near())return;
     Out.SetNumberField(TEXT("boat_x"),H.X);Out.SetNumberField(TEXT("boat_y"),H.Y);

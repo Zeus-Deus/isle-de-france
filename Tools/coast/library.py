@@ -25,7 +25,7 @@ def block(label,code,outputs,**inputs):
 class Library:
     def __init__(self,d):
         self.d=d
-        self.textures={};self.materials={};self.meshes={}
+        self.textures={};self.materials={};self.meshes={};self.figures={}
     def texture(self,n,mode='color',file=None):
         filename=file or (n+('.hdr' if mode=='hdr' else '.png'))
         self.textures[n]=dict(name=n,file=filename,mode=mode)
@@ -34,7 +34,9 @@ class Library:
     def mesh(self,n,mat,nanite=False,collision=False):
         self.meshes[n]=dict(name=n,file=n+'.bin',mat=mat,nanite=nanite,collision=collision)
     def commit(self):
-        self.d.joinpath('manifest.json').write_text(json.dumps({k:list(getattr(self,k).values()) for k in ['textures','materials','meshes']},indent=2))
+        groups=['textures','materials','meshes']
+        if self.figures:groups.append('figures')
+        self.d.joinpath('manifest.json').write_text(json.dumps({k:list(getattr(self,k).values()) for k in groups},indent=2))
 
 
 def coast(lib):

@@ -24,6 +24,30 @@ def acquire(d):
         assert hashlib.sha256(file.read_bytes()).hexdigest()==digest
     return root
 
+def balance(lines,font,width):
+    """Fit the same type and line count, favouring phrase boundaries."""
+    words=' '.join(lines).split();n=len(words)
+    # Work backwards so a full line never strands the last word. Leave
+    # feathering on the right; these are slips, not justified columns.
+    @lru_cache(None)
+    def wrap(i,rows):
+        if not rows:return (0.,[]) if i==n else (float('inf'),[])
+        best=(float('inf'),[])
+        for j in range(i+1,n-rows+2):
+            line=' '.join(words[i:j]);span=font.getlength(line)/width
+            if span>1.:break
+            cost,tail=wrap(j,rows-1)
+            cost+=(1.-span)**2
+            if j<n:
+                if words[j-1].lower() in ('a','an','i','the','my','of','to','her','our'):cost+=.094
+                if line.endswith(('.',',','?')):cost-=.067
+            if cost<best[0]:best=(cost,[line,*tail])
+        return best
+    result=wrap(0,len(lines))[1]
+    assert len(result)==len(lines) and ' '.join(result)==' '.join(lines)
+    return result
+
+
 INK='#23363d';RUST='#963a29';SOFT='#48545a';BLUE='#24455a'
 class Paper:
     def __init__(self,dir):

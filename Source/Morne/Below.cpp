@@ -64,7 +64,7 @@ void FSkiff::DivePose(double Dt)
     // Dampen the needle at the surface before mapping it to an angle.
     const double Water=Court.Inside?Court.Pressure(S):FMath::Max(0.,S.Surface-S.Z);
     DepthM+=(Water-DepthM)*(1.-FMath::Exp(-11.*Dt));
-    const bool FreeHand=Court.GripTime<=0. && !DryGardenLogic.Busy() && (MaskLift==0. || MaskLift==1.);
+    const bool FreeHand=Court.GripTime<=0. && !DryGardenLogic.Busy() && !Knock.Busy() && (MaskLift==0. || MaskLift==1.);
     LiftGauge=FMath::Clamp(LiftGauge+(Inspecting && FreeHand?1.39:-1.62)*Dt,0.,1.);
     DrawLamp=FMath::Clamp(DrawLamp+(LightOn?1.09:-1.27)*Dt,0.,1.);
     LampPower=FBoard::Ease(.68,.81,DrawLamp);

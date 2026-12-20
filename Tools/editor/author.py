@@ -6,17 +6,17 @@ import sys,os,json,argparse,time
 from mcp import connect,invoke,call,PY
 
 def planned(manifest,stage,only):
-    groups=('textures','materials','meshes')
+    groups=('textures','materials','meshes','figures')
     if stage not in (*groups,'assets','all'):
         if only is not None and stage!='inspect':raise ValueError(f'--only is not applicable to {stage}')
         return {}
     valid=groups if stage in ('all','assets') else (stage,)
-    names={item['name'] for k in valid for item in manifest[k]}
+    names={item['name'] for k in valid for item in manifest.get(k,[])}
     if only is not None:
         if not only or len(only)!=len(set(only)) or set(only)-names:
             raise ValueError(f'Empty, duplicate or unrecognized {stage} selection: {only!r}')
         names=set(only)
-    order={k:[i for i in manifest[k] if i['name'] in names] for k in valid}
+    order={k:[i for i in manifest.get(k,[]) if i['name'] in names] for k in valid}
     return {k:v for k,v in order.items() if v}
 
 class Editor:
@@ -25,6 +25,9 @@ class Editor:
         self.art=a.art.resolve()
         self.m=json.loads((self.art/'manifest.json').read_text())
         self.plan=planned(self.m,a.stage,a.only)
+        if a.stage in ('all','scene','verify'):
+            import populate
+            populate.read_plan(self)
         self.c=connect(Path(a.root),a.port)
         self.a=a
         self.log={}
@@ -45,19 +48,38 @@ class Editor:
         if not items:raise ValueError((kind,self.a.only))
         for item in items:
             t=time.monotonic();name=item['name']
-            target={'textures':'Textures','materials':'Materials','meshes':'Meshes'}[kind]
+            target={'textures':'Textures','materials':'Materials','meshes':'Meshes','figures':'Figures'}[kind]
             path='/Game/LeMorne/'+target+'/'+name
-            if self.a.missing and (self.project.parent/'Content'/'LeMorne'/target/(name+'.uasset')).exists():continue
+            directory=self.project.parent/'Content'/'LeMorne'/target
+            present=(directory/(name+'.uasset')).exists()
+            if kind=='figures':
+                # The converter takes a *new* mesh. Never delete or reparent
+                # an old skeleton in a piecemeal refresh of the coast.
+                if item['rig']!='Rig_'+name[3:] or not name.startswith('SK_'):raise ValueError(name)
+                if (directory/(item['rig']+'.uasset')).exists()!=present:raise RuntimeError('Incomplete figure: '+name)
+                if present and not self.a.missing:raise RuntimeError('Rebuild figures in a fresh copy without the old pair: '+name)
+            if self.a.missing and present:continue
             print('Authoring',path,flush=True)
+            extra=''
             if kind=='textures':
                 expr=f"unreal.ShoreWorkshop.build_texture({name!r},{str(self.art/item['file'])!r},{item['mode']!r})"
             elif kind=='materials':
                 expr=f"unreal.ShoreWorkshop.build_material({json.dumps(item)!r})"
+            elif kind=='figures':
+                mp='/Game/LeMorne/Materials/'+item['mat']
+                expr=f"unreal.ShoreWorkshop.build_worker({name!r},{str(self.art/item['file'])!r},unreal.load_asset({mp!r}))"
+                rig='/Game/LeMorne/Figures/'+item['rig']
+                extra=f'''s=o.get_editor_property('skeleton')
+assert s and s.get_path_name()=={(rig+'.'+item['rig'])!r}
+unreal.ShoreWorkshop.drain()
+assert unreal.EditorAssetLibrary.save_loaded_asset(s,False)
+assert unreal.EditorAssetLibrary.does_asset_exist({rig!r})'''
             else:
                 mp='/Game/LeMorne/Materials/'+item['mat']
                 expr=f"unreal.ShoreWorkshop.build_mesh({name!r},{str(self.art/item['file'])!r},unreal.load_asset({mp!r}),{item['nanite']!r},{item['collision']!r})"
             value=self.py(f'''o={expr}
 assert o is not None, 'No asset: {name}'
+{extra}
 await asyncio.sleep(0)
 assert unreal.EditorAssetLibrary.save_loaded_asset(o,False), 'Save failed: {name}'
 [o.get_path_name(),unreal.EditorAssetLibrary.does_asset_exist({path!r})]''')
@@ -71,7 +93,7 @@ def args():
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument('art',type=Path);p.add_argument('--port',type=int,required=True)
     p.add_argument('--root',default=os.getenv('UE_ROOT',str(Path.home()/'Downloads/UnrealEngine-5.9.0')))
-    p.add_argument('--stage',choices=['textures','materials','meshes','assets','scene','inspect','verify','close','all'],default='all')
+    p.add_argument('--stage',choices=['textures','materials','meshes','figures','assets','scene','inspect','verify','close','all'],default='all')
     p.add_argument('--only',nargs='*');p.add_argument('--missing',action='store_true')
     return p.parse_args()
 

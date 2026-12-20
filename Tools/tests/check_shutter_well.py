@@ -43,9 +43,16 @@ print('Suspension reaches from both moving shoes to the head through the complet
 # of a crouched and standing eye, including oblique rays through the grille.
 body=triangles('SM_DryGardenBody')
 face=body[(body[:,:,0].min(1)>102.30)&(body[:,:,0].max(1)<103.22)]
-def opaque(y,z,slope):
+street=p/'SM_MeasureStreet.bin'
+if street.is_file():
+    # Two real doorways now continue into the covered hall. Check the far
+    # basalt skin through both; all other old rays must still stop here.
+    hall=triangles('SM_MeasureStreet')
+    backing=hall[(hall[:,:,0].min(1)>108.10)&(hall[:,:,2].min(1)<.0)&(hall[:,:,2].max(1)>4.)]
+    assert len(backing)>0
+def opaque(y,z,slope,surface=face):
     # Shear to test oblique rays as vertical line / triangle intersections.
-    h=face.copy();h[:,:,1]-=(h[:,:,0]-102.66)*slope
+    h=surface.copy();h[:,:,1]-=(h[:,:,0]-102.66)*slope
     a,b,c=h[:,:,1:].transpose(1,0,2);u=b-a;v=c-a
     cross=lambda p,q:p[...,0]*q[...,1]-p[...,1]*q[...,0]
     det=cross(u,v);front=det< -1.e-12
@@ -56,5 +63,10 @@ for slope in (0.,.084,-.23):
     y=np.r_[np.linspace(-6.71,-1.05,217),np.linspace(-1.671,-1.658,26)]
     for z in (1.32,1.94,2.24,2.36):
         solid=opaque(y,np.full_like(y,z),slope)
+        if street.is_file():
+            portals=((y>-6.98)&(y<-5.65))|((y>-2.77)&(y<-1.23))
+            assert solid[~portals].all(),('joint beside the new entrances',slope,z,y[~portals&~solid][:3])
+            assert (~solid&(abs(y+6.32)<.28)).any() and (~solid&(abs(y+2.)<.30)).any()
+            solid|=opaque(y,np.full_like(y,z),slope,backing)
         assert solid.all(),('see through the wall',slope,z,y[~solid][:3])
 print('The gallery wall has continuous support behind the worn arrises.')

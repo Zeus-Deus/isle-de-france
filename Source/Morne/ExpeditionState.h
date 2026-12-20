@@ -4,6 +4,8 @@
 #include "DryGarden.h"
 #include "Dispatch.h"
 #include "FieldMargin.h"
+#include "FilterRun.h"
+#define LEMURIA_WORKING_SHIFT 1
 
 namespace Lemuria
 {
@@ -34,13 +36,38 @@ struct FExpeditionState
     FDryGarden Garden;
     uint32_t Conversations=0;
     FFieldMargin Margin;
+    FFilterRun Shift;
+    // Keep the actual pair of words sent on shore. A later decision in
+    // the works must never silently change the message Noemie received.
+    uint32_t Dispatch=0;
+    bool Told() const {return Dispatch!=0;}
+    bool Reportable() const {return Shift.Ledger.MetSenn() || Shift.Ledger.MetNeri();}
+    uint32_t CityBits() const {return Shift.Ledger.Bits()|(Dispatch<<11);}
+    bool RestoreCity(uint32_t Value)
+    {
+        FLedger Visit;
+        const auto SentCode=Value>>11;
+        if(!TideCourtReached || !Value || !Visit.Restore(Value&2047u) || !Visit.Here() || SentCode>6u)return false;
+        if(SentCode && !Visit.MetSenn() && !Visit.MetNeri())return false;
+        if(SentCode>2u && unsigned(Visit.Meter.LastReceipt())!=(SentCode-1u)/2u)return false;
+        // The signed obligation carries into a fresh shift, never an old
+        // load in transit. Restore only after the whole entry is valid.
+        Shift={};Shift.Ledger=Visit;Dispatch=SentCode;
+        return true;
+    }
+    bool Report(int Choice)
+    {
+        if(!Reportable() || Told() || (Choice!=1 && Choice!=2))return false;
+        Dispatch=uint32_t(Choice)+2u*unsigned(Shift.Ledger.Meter.LastReceipt());
+        return true;
+    }
 
     void RestoreObservations(int Count)
     {
         Observations=std::clamp(Count,0,2);
         TideCourtReached=false;
         Conversations=0;
-        Margin={};
+        Margin={};Shift={};Dispatch=0;
         Garden.Restore(EDryGardenState::Closed);
     }
 
@@ -71,6 +98,7 @@ struct FExpeditionState
     int ChannelIndex(bool Aside=false) const
     {
         if(Aside && Margin.Bits())return Margin.Card();
+        if(Reportable())return 14+(Told()?int((Dispatch-1u)/2u):int(Shift.Ledger.Meter.LastReceipt()));
         if(GardenState()==EDryGardenState::Salted)return 9;
         if(GardenState()==EDryGardenState::Drained)return 8;
         if(GardenState()==EDryGardenState::Trickle)return 7;
@@ -81,7 +109,12 @@ struct FExpeditionState
         return 0;
     }
     const FDispatch& Channel(bool Aside=false) const {return Dispatches[ChannelIndex(Aside)];}
-    int Sent(bool Aside=false) const {return Aside?Margin.Sent():Answer(Conversations,Channel().Slot);}
+    int Sent(bool Aside=false) const
+    {
+        if(Aside)return Margin.Sent();
+        if(Reportable())return Told()?1+int((Dispatch-1u)%2u):0;
+        return Answer(Conversations,Channel().Slot);
+    }
     const char* Message(bool Aside=false) const
     {
         const auto& Call=Channel(Aside);
@@ -90,6 +123,7 @@ struct FExpeditionState
     bool Reply(int Choice,bool Aside=false)
     {
         if(Aside)return Margin.Reply(Choice);
+        if(Reportable())return Report(Choice);
         if(Sent() || (Choice!=1 && Choice!=2))return false;
         Conversations|=uint32_t(Choice)<<(2*Channel().Slot);
         return true;
@@ -97,6 +131,7 @@ struct FExpeditionState
 
     EChapter Chapter() const
     {
+        if(Shift.Ledger.Here())return EChapter::Lemuria;
         if(GardenState()!=EDryGardenState::Closed)return EChapter::DryGarden;
         if(TideCourtReached)return EChapter::TideCourt;
         if(Observations>=2)return EChapter::Launch;
@@ -139,6 +174,8 @@ struct FExpeditionState
 
     const char* Objective() const
     {
+        if(Reportable())return Told()?Message():"Call Noemie from shore. Decide what to tell her.";
+        if(Shift.Ledger.Here())return "Someone repaired Ada's machine. Two plates face the towpath.";
         if(GardenState()!=EDryGardenState::Closed)return Garden.Objective();
         if(TideCourtReached)return "Listen at the far return.";
         if(Observations>=2)return "Find camera 26 on the survey launch.";
@@ -148,6 +185,7 @@ struct FExpeditionState
 
     const char* CompanionCue() const
     {
+        if(Reportable())return Told()?Message():"Noemie can't hear you through the rock. Use the field set back on shore.";
         if(GardenState()!=EDryGardenState::Closed)return "The field set can reach Noemie again on shore.";
         if(TideCourtReached)return "The receiver answers with a pattern, not a voice.";
         if(Conversations)return Sent()?Message():"There is a new message on the field set.";

@@ -227,6 +227,8 @@ UMaterial* UShoreWorkshop::BuildMaterial(const FString& Specification)
     M->bTangentSpaceNormal=!Spec->GetBoolField(TEXT("world_normal"));
     M->SetUsageByFlag(MATUSAGE_InstancedStaticMeshes,Spec->GetBoolField(TEXT("instance")));
     M->SetUsageByFlag(MATUSAGE_Nanite,Spec->GetBoolField(TEXT("nanite")));
+    bool Skeletal=false;
+    if(Spec->TryGetBoolField(TEXT("skeletal"),Skeletal))M->SetUsageByFlag(MATUSAGE_SkeletalMesh,Skeletal);
     M->bAutomaticallySetUsageInEditor=true;
     if (Ocean) M->RefractionMethod=RM_2DOffset;
     auto* Water=Ocean ? Add<UMaterialExpressionSingleLayerWaterMaterialOutput>(M,-300,900) : nullptr;

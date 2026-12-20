@@ -1,0 +1,92 @@
+{
+  "source": "232321450cb8f1090efb30dd70465c6749dc94d6",
+  "tree": "9bcd6dd66f5eaf02a58e7c8001da9b99c350e132",
+  "grant": [
+    {
+      "path": "LICENSE.md",
+      "size": 3188,
+      "sha": "5cefb60680cb9efd4550a2e65d719021cfbec9dad3658481d11d48ae863ce04d",
+      "git": "88cf832acc18dd64fd27ff2efb84625718bf2201",
+      "url": "https://raw.githubusercontent.com/makehumancommunity/mpfb2/232321450cb8f1090efb30dd70465c6749dc94d6/LICENSE.md"
+    },
+    {
+      "path": "LICENSE.ASSETS.md",
+      "size": 6962,
+      "sha": "f6089cba01cb570a24712b41ab8a586ccd3cc5ef53dc266ca50b95c288956d2c",
+      "git": "f3ede1fc3318f8d794e2cb51924186c62f02f71a",
+      "url": "https://raw.githubusercontent.com/makehumancommunity/mpfb2/232321450cb8f1090efb30dd70465c6749dc94d6/LICENSE.ASSETS.md"
+    }
+  ],
+  "art": [
+    {
+      "path": "src/mpfb/data/3dobjs/base.obj",
+      "size": 1749303,
+      "sha": "8e761e6624b8f54536409135d1636da63b32486a90d4897f84e121d144f6fb4c",
+      "git": "d26635e9326e3cca30778fd7b9c00062b03cce09",
+      "url": "https://raw.githubusercontent.com/makehumancommunity/mpfb2/232321450cb8f1090efb30dd70465c6749dc94d6/src/mpfb/data/3dobjs/base.obj"
+    },
+    {
+      "path": "src/mpfb/data/mesh_metadata/basemesh_vertex_groups.json",
+      "size": 81984,
+      "sha": "8cb1417bc55ae5ec8aa99f90734e81ed5fbb556511ff6a2c00e0534b70911444",
+      "git": "b7604262dd96d6a6428645897340f10b8a84142e",
+      "url": "https://raw.githubusercontent.com/makehumancommunity/mpfb2/232321450cb8f1090efb30dd70465c6749dc94d6/src/mpfb/data/mesh_metadata/basemesh_vertex_groups.json"
+    },
+    {
+      "path": "src/mpfb/data/rigs/standard/rig.game_engine.json",
+      "size": 40936,
+      "sha": "b324ddb4b707721c19630bfadb87c3e3b38eed3b6e4590bb3cead43ea918f799",
+      "git": "e0903a1bc1ed7aae1516b1a8d0fe3085bbc6e5f0",
+      "url": "https://raw.githubusercontent.com/makehumancommunity/mpfb2/232321450cb8f1090efb30dd70465c6749dc94d6/src/mpfb/data/rigs/standard/rig.game_engine.json"
+    },
+    {
+      "path": "src/mpfb/data/rigs/standard/weights.game_engine.json",
+      "size": 3026778,
+      "sha": "9f4a773e74ce5ba08415b4f30070338e9f75bae5971b5075b10cd6b9caa58473",
+      "git": "c9366e4bfe5d1af69c66ebdf4065874b996af6b1",
+      "url": "https://raw.githubusercontent.com/makehumancommunity/mpfb2/232321450cb8f1090efb30dd70465c6749dc94d6/src/mpfb/data/rigs/standard/weights.game_engine.json"
+    },
+    {
+      "path": "src/mpfb/data/targets/macrodetails/african-female-old.target.gz",
+      "size": 125676,
+      "sha": "a097b300928d3be97f30b6182cb252c2de09433cb3a571de890952a1d25d3f18",
+      "git": "8325de883465696e8e9af870a6ff63084b064408",
+      "url": "https://raw.githubusercontent.com/makehumancommunity/mpfb2/232321450cb8f1090efb30dd70465c6749dc94d6/src/mpfb/data/targets/macrodetails/african-female-old.target.gz"
+    },
+    {
+      "path": "src/mpfb/data/targets/macrodetails/african-male-old.target.gz",
+      "size": 127252,
+      "sha": "fb3477ab3c05d6ea421d82717c3df89ff23f926d1e5148092e30c0efe2ea96de",
+      "git": "52f833c2999def4127db26f838e5779f77cbca81",
+      "url": "https://raw.githubusercontent.com/makehumancommunity/mpfb2/232321450cb8f1090efb30dd70465c6749dc94d6/src/mpfb/data/targets/macrodetails/african-male-old.target.gz"
+    },
+    {
+      "path": "src/mpfb/data/targets/macrodetails/asian-female-old.target.gz",
+      "size": 135183,
+      "sha": "b32b6d492ebf48cb26e11bf73bf979ba946316bf9e9f2ba291e0267a2846e3cf",
+      "git": "ef1e37933901962b9f45c4aa41198741f67becc7",
+      "url": "https://raw.githubusercontent.com/makehumancommunity/mpfb2/232321450cb8f1090efb30dd70465c6749dc94d6/src/mpfb/data/targets/macrodetails/asian-female-old.target.gz"
+    },
+    {
+      "path": "src/mpfb/data/targets/macrodetails/asian-male-old.target.gz",
+      "size": 130281,
+      "sha": "8f931e96529904375a442c77be0c31d60ace6c0461645ed7ab1a43a3c378a247",
+      "git": "e142a2b4327ff25a6b1b48b99d3e9f7db8de5ee8",
+      "url": "https://raw.githubusercontent.com/makehumancommunity/mpfb2/232321450cb8f1090efb30dd70465c6749dc94d6/src/mpfb/data/targets/macrodetails/asian-male-old.target.gz"
+    },
+    {
+      "path": "src/mpfb/data/targets/macrodetails/caucasian-female-old.target.gz",
+      "size": 116944,
+      "sha": "2f2e27968953da08ab3bb048ce178e2936e32856f65f397968499567d3afd08f",
+      "git": "6bcb4ae250919d5f177da08381229a61ab31cdff",
+      "url": "https://raw.githubusercontent.com/makehumancommunity/mpfb2/232321450cb8f1090efb30dd70465c6749dc94d6/src/mpfb/data/targets/macrodetails/caucasian-female-old.target.gz"
+    },
+    {
+      "path": "src/mpfb/data/targets/macrodetails/caucasian-male-old.target.gz",
+      "size": 112944,
+      "sha": "123cb7758c86aa2aa71d80ea0c8f5f4b3e96f394180edc1682e34720c4949df6",
+      "git": "f14d7c89660d73c12758623634c4d4f9d0160fb2",
+      "url": "https://raw.githubusercontent.com/makehumancommunity/mpfb2/232321450cb8f1090efb30dd70465c6749dc94d6/src/mpfb/data/targets/macrodetails/caucasian-male-old.target.gz"
+    }
+  ]
+}

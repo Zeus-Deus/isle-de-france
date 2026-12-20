@@ -78,6 +78,8 @@ E.set_level_viewport_camera_info(V(0,300,185),R(pitch=-5,yaw=-68,roll=0))
 '''
 
 def build(e):
+    import populate
+    plan=populate.read_plan(e)
     for k in ['LevelEditorSubsystem.new_level','LevelEditorSubsystem.load_level','LevelEditorSubsystem.save_current_level','UnrealEditorSubsystem.set_level_viewport_camera_info','EditorActorSubsystem.spawn_actor_from_class','PostProcessSettings','ExponentialHeightFogComponent','DirectionalLightComponent','SkyLightComponent']:e.lookup(k)
     path=e.project.parent/'Content/LeMorne/WestShore.umap'
     current=json.loads(e.py(HEADER+'[W.get_path_name()]'))[0]
@@ -91,9 +93,6 @@ assert all(str(a.get_folder_path()) in ('Atmosphere','Coast','Arrival','Plants',
 if old: assert A.destroy_actors(old)
 ''')
     print('Lighting',e.py(HEADER+LIGHTS),flush=True)
-    totals=None
-    if (e.art/'placement.json').exists():
-        import populate
-        totals=populate.plant(e)
+    totals=populate.plant(e,plan)
     print('Save',e.py(HEADER+'assert L.save_current_level()\n[W.get_path_name(),len(A.get_all_level_actors())]'),flush=True)
-    if totals is not None: populate.verify(e,totals)
+    populate.verify(e,totals)

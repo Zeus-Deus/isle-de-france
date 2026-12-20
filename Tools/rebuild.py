@@ -42,6 +42,7 @@ def validate(root):
     run('tests/check_warm_rail_assets',root/'compiled')
     run('tests/check_cleaner_assets',root/'compiled')
     run('tests/check_cleaner_player')
+    run('tests/check_pan_work',root/'compiled')
     run('tests/check_garden_graph',root/'compiled')
     run('tests/check_return_arch',root/'compiled')
     run('tests/check_branch_mesh',root/'compiled')

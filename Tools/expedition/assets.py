@@ -17,6 +17,7 @@ def load(p):
 class Assets(Library):
     def __init__(self,d):
         d=Path(d);d.mkdir(exist_ok=True,parents=True);super().__init__(d)
+        self._placement=None
     def add(self,name,mat,p,t,uv=None,uv1=None,c=None,n=None,nanite=False,collision=False):
         assert name.startswith('SM_') and name not in self.meshes
         count=mesh.encode(self.d/(name+'.bin'),p,t,uv=uv,uv1=uv1,c=c,n=n)
@@ -24,6 +25,13 @@ class Assets(Library):
     def join(self,other):
         import shutil
         data=json.loads((other/'manifest.json').read_text())
+        # A plan belongs to a joined library, not just to its output directory.
+        # Asset-only additions may retain that plan but cannot adopt a stale one.
+        source_plan=other/'placement.json';target_plan=self.d/'placement.json'
+        plan=source_plan.read_bytes() if source_plan.exists() else self._placement
+        if ((self._placement is not None and plan!=self._placement) or
+                (target_plan.exists() and target_plan.read_bytes()!=plan)):
+            raise ValueError('Conflicting or stale placement.json in library join')
         for k,items in data.items():
             target=getattr(self,k)
             for i in items:
@@ -32,3 +40,6 @@ class Assets(Library):
                 if 'file'in i:
                     source=(other/i['file']).resolve();dest=(self.d/i['file']).resolve()
                     if source!=dest:shutil.copyfile(source,dest)
+        if plan is not None and not target_plan.exists():
+            with target_plan.open('xb') as f:f.write(plan)
+        self._placement=plan

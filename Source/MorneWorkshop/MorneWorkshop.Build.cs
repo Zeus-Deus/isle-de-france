@@ -6,6 +6,7 @@ public class MorneWorkshop : ModuleRules
     {
         PCHUsage = PCHUsageMode.UseExplicitOrSharedPCHs;
         PublicDependencyModuleNames.AddRange(new[] { "Core", "CoreUObject", "Engine", "Morne" });
+        PrivateDependencyModuleNames.AddRange(new[] { "AnimationCore", "SkeletalMeshDescription", "SkeletalMeshUtilitiesCommon" });
         PrivateDependencyModuleNames.AddRange(new[] { "UnrealEd", "AssetRegistry", "Json", "ImageCore", "MeshDescription", "MeshConversion", "StaticMeshDescription", "PhysicsCore", "RenderCore", "RHI", "MaterialEditor", "Projects" });
     }
 }

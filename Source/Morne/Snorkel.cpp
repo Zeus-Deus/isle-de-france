@@ -79,6 +79,7 @@ bool FSkiff::SwimStep(float Dt,FVector Walk,bool Down,bool Up)
     const auto P=W.GetActorLocation();
     const bool Here=!W.StreamMix || W.Remote.Awake;
     if(DryGardenLogic.Busy() && (!Walk.IsNearlyZero(.09) || Down || Up))DryGardenLogic.Abort();
+    if(Knock.Busy() && (!Walk.IsNearlyZero(.09) || Down || Up))Knock.Cancel(W.Field->StoryState().Shift.Ledger);
     if(!Swimming())
     {
         if(!Here || ToBoat || P.Y> -340. || W.Ground> -91.f || W.Field->AtRest() || Walk.IsNearlyZero(.05))return false;
@@ -171,7 +172,7 @@ bool FSkiff::SwimStep(float Dt,FVector Walk,bool Down,bool Up)
     // At speed a kick carries the loaded hips down the line even when
     // looking sideways. Sculling in place frees the shoulders to turn.
     const double Offset=FMath::FindDeltaAngleDegrees(TrimYaw,W.Aim.Yaw);
-    if(Court.OnPull() || DryGardenLogic.Busy())return true; // eyes are free; keep the loaded shoulder at the handle
+    if(Court.OnPull() || DryGardenLogic.Busy() || Knock.Busy())return true; // eyes are free; keep the loaded shoulder at the handle
     if(S.Equipped)
     {
         const double Limit=FMath::Lerp(85.,25.,FBoard::Ease(.24,1.21,FMath::Sqrt(S.U*S.U+S.V*S.V)));
@@ -316,7 +317,7 @@ void FSkiff::SwimPose(float Dt)
         Wrist=Shoulder+(Wrist-Shoulder).GetClampedToMaxSize(57.5);
         // Let the catch be led by the elbow, the hand trailing on recovery.
         // Keep the entire stroke in the swimmer's frame, not the boat's.
-        const auto Hinge=Across*Side-Up*(.20+.49*Free)-Ahead*.39;
+        auto Hinge=Across*Side-Up*(.20+.49*Free)-Ahead*.39;
         const auto ForearmAxis=(Wrist-AtJoint(Wrist,Shoulder,Hinge,27.5,32.4)).GetSafeNormal();
         const auto SweepAxis=(Ahead*(1.-.32*Pull)+Across*(Side*(.40*B-.33))-Up*(.08+.39*Flex)).GetSafeNormal();
         const auto Finger=FMath::Lerp(ForearmAxis,SweepAxis,.39+.10*A).GetSafeNormal();
@@ -324,6 +325,7 @@ void FSkiff::SwimPose(float Dt)
         if(Weight>0.)Hand=FQuat::Slerp(Hand,FRotationMatrix::MakeFromZX(-Up+Ahead*.26,-Across*Side).ToQuat(),Weight);
         Uncurl[I]=0.;
         if(!I && (Court.GripTime>0. || DryGardenLogic.Busy()))GateHand(Wrist,Hand,Shoulder);
+        if(!I && Knock.Busy())DeskArm(Shoulder,Wrist,Hand,Hinge);
         if(!I && Wearing && MaskLift>0. && MaskLift<1.)Unseal(Shoulder,Wrist,Hand,Hinge);
         else if(Wearing && (!I || DrawLamp>0.))DiveArm(I,Shoulder,Wrist,Hand,Hinge);
         else Sleeve(I,Scull[I],Shoulder,FTransform(Hand,Wrist,FVector(1.,Side,1.)),Hinge,Hand.GetAxisY());

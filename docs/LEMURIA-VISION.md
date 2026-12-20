@@ -1,6 +1,6 @@
 # LEMURIA · expanded vision and build strategy
 
-**Status:** working direction, 2026-12-19. This document expands the existing West Shore expedition without replacing its playable history. It is a design and engineering contract, not a claim that the future sections already exist.
+**Status:** working direction, 2026-12-20. This document expands the existing West Shore expedition without replacing its playable history. It is a design and engineering contract, not a claim that the future sections already exist.
 
 ## The new definition of completion
 
@@ -130,7 +130,7 @@ Preserve the single `ABeachWalker` camera and input funnel. Add systems around i
 
 ### World state
 
-Introduce a compact, versioned `FExpeditionState` owned by the expedition layer:
+Extend the compact `FExpeditionState` owned by the expedition layer. The long-term scope includes:
 
 - chapter and discovered regions;
 - accepted observations and case state;
@@ -142,9 +142,11 @@ Introduce a compact, versioned `FExpeditionState` owned by the expedition layer:
 The field file currently records two repeat photographs, arrival at Tide
 Court, the last completed garden action and answers sent to Noémie. Older
 books still open. A player who leaves the handles alone keeps the original
-water allocation. A player who has turned the lower handle twice comes back
-to salt. Neither is a morality score. A shared world clock, obligations to
-residents and district history still need their own migration and play tests.
+garden state. A player who has turned the lower handle twice comes back
+to salt. Neither is a morality score. The first street records whom you met,
+the fall you witnessed, the decision and whether the water has reached the
+receiver. The shift can restart with that obligation, not a half-posed body or
+a duplicated load. A shared world clock and district history are still ahead.
 
 Keep transient pose, held input, camera alignment, pressure hand position and streaming state out of the save. Preserve unknown/newer save files exactly as the current logbook does.
 
@@ -162,7 +164,7 @@ Keep authored geometry and data partitioned by region. Begin with additive suble
 
 ## Beyond the receiver: The Dry Garden
 
-The branch is beside the grate, not through it. The walk, handles and water states are in the game. The garden still needs an unaided visual test, and the people affected by the water have yet to make an appearance.
+The branch is beside the grate, not through it. The walk, handles and water states are in the game. The first two people beyond the beds have their own work and can disagree about a water share. Both rooms still need an unaided visual test.
 
 **Player experience:**
 
@@ -208,9 +210,10 @@ The branch is beside the grate, not through it. The walk, handles and water stat
 
 ### Phase D · first inhabited Lemuria district
 
-- Build one ordinary neighborhood before a monumental vista.
-- Add three residents with conflicting needs, one repair economy and one ecological constraint.
-- Make a prior dry-garden decision visible in at least three distant/near views.
+- In the measuring street, Senn times a diversion and Neri binds the filters she can actually send. The water changes the work, not the other way round. The pressure rolls, eye contact and tools still need judgement in motion from the player's height.
+- Next, let the player walk under a floor they recognise. Track the same loaded frame between floors. The return weight should rise beside it. Give the receiver work and an account of Ada at odds with Neri's. A visit downstairs must make sense without ever speaking to either worker above.
+- Give a dry shift a longer way to move its stock. A player who volunteers should have to set something else down. Support a change of mind, a walk back with both hands occupied, a returned load and a resident doing the work without help. No story lock on a favour.
+- Carry the effects of water, heat and repair into the domestic street. Make a change legible at the beds, in the public record and at the far end of the supply. A district is not finished when its machines work.
 
 ### Phase E · the larger world
 

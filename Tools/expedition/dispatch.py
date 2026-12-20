@@ -28,7 +28,9 @@ def slip(artist,row,choice):
                 candidate=(lines[-1]+' '+word).lstrip()
                 if f.getlength(candidate)>width:lines.append(word)
                 else:lines[-1]=candidate
-            if len(lines)<=rows:return lines,size
+            if len(lines)<=rows:
+                # Preserve the type set on the original plates.
+                return (paper.balance(lines,f,width) if slot>=9 else lines),size
         raise ValueError('Unprintable field message: '+text)
     def message(text,y,rows,height):
         lines,size=fitted(text,rows,720,54)

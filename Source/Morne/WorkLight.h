@@ -2,6 +2,7 @@
 #include "Boarding.h"
 #include "Sluice.h"
 #include "GardenPlan.h"
+#include "RunSight.h"
 
 namespace Lemuria
 {
@@ -27,10 +28,14 @@ struct FWorkLight
         const double Bar=1.-B::Ease(.86,2.64,std::sqrt(DX*DX+DY*DY+DZ*DZ));
         const double Close=std::max(1.-B::Ease(.86,2.95,Range),std::max(Dial,Bar));
         const double Race=B::Ease(20.,27.,X)*(1.-B::Ease(67.,74.,X));
-        const double Lm=B::Mix(168.+130.*Race,65.,Close);
+        // A wide, soft inspection cone over the carbon. Keep the centre
+        // below the measurer's eyes when reading the near desk.
+        const double Sheet=std::min(std::abs(Y-FRunSight::Y(0)),std::abs(Y-FRunSight::Y(1)));
+        const double Paper=1.-B::Ease(1.09,2.77,std::hypot(X-FRunSight::X,Sheet,Z-FRunSight::Z));
+        const double Lm=B::Mix(B::Mix(168.+130.*Race,65.,Close),32.,Paper);
         // Lower the wrist to rake the cable race at swimming depth.
         // Free look, the lens and the emitter keep their existing axes.
-        return {B::Mix(2140.,Lm,Cover),6.+Cover*(8.5+3.1*Close),Cover*(2.3+9.3*Race+6.6*Dial)};
+        return {B::Mix(2140.,Lm,Cover),6.+Cover*(8.5+3.1*Close+6.5*Paper),Cover*(2.3+9.3*Race+6.6*Dial+3.4*Paper)};
     }
 };
 }

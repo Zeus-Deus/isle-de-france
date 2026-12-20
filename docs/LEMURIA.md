@@ -42,7 +42,7 @@ There's no button to press. Nobody records it for you.
 
 The sound is a long siphon drawing air, with upper harmonics like a word in the next room. The scar seen from the shoulder is the missing minute of sand when a settling basin backwashes. A manual bypass can clear a submerged street but floods a dry garden. It puts a real cost on curiosity. Ada's second camera recorded the *start* of the cycle: someone is still timing a gate downstream.
 
-## Where this build stops · spoilers
+## At the first receiver · spoilers
 
 The second bearing leads to the first tide court and back. The two photographs make the mark in case 26 useful. The navigator can now stop offshore a second time. No one needs to dive to the depth of the sounder return: the first artificial opening is high in the wall. The diver passes under a stone lip, works two ceramic pulls, watches the depth hand move without a corresponding ascent and surfaces on the far side of the baffle.
 
@@ -56,7 +56,15 @@ Seedlings before statues. A crooked rake lies across a catch pan. One of its tee
 
 The nearer pale grip feeds a sloping channel. Turn it back and the water stops. Draw on the lower handle instead and the street drains. The counterweight takes a moment to lift the bars. A second draw at that same handle sends brine into the beds. This is damage, not the price of admission. It leaves no extra way through. Breaking off a turn before you release the barrel changes nothing. Completed changes remain in the field file. Back on land Noémie asks what to put in the record.
 
-**Beyond the tally, still to build.** The holders of the water shares do not agree about why that place was left vacant. They need a witness, not a rescuer. Give the player a chance to see someone else taking a turn, find out where the missing share went and decide whether to put a name to the action. The elevation should reveal its scale by the number of people who still need those steps.
+## The measuring street · spoilers
+
+There are two ways in. The longer one costs the garden nothing. Beyond the pans a measurer works a spoon over four mouths. A carrier stops at the other press between loads. Either of them might be the first person you meet. Or you can watch, go home and come back.
+
+Senn expected two visitors. The one who did the printing is missing, he says. That's you. Neri remembers Ada carrying her negatives in a wet boot. She will tell you where your sister went, but ask while she's at the bench. The note about the cracked filter is what she leaves behind.
+
+The fourth fall is promised to the menders. Look under the lip. Senn has been turning it into the ward's pool because the wash is still coming up red. He'll put that in the book if you put your name beside his. Or you can keep quiet. Neither answer is required to leave. The water has to arrive before the next load changes. Giving the menders their turn means Neri can bind two filters; it also means Senn has offered the ward his own water.
+
+Back on shore, what you tell Noémie and what she asks you to do depend on the visit. She keeps the answer you actually sent. The measuring street is the limit of this build. The night freight, the people who receive it and the fate of the print are the next story, not a solved mystery.
 
 ## Working method
 

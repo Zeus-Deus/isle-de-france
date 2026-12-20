@@ -1,4 +1,6 @@
 #include "ShoreWorkshop.h"
+#include "WorkerImport.h"
+#include "Engine/SkeletalMesh.h"
 #include "AssetCompilingManager.h"
 #include "AssetRegistry/AssetRegistryModule.h"
 #include "Engine/StaticMesh.h"
@@ -152,7 +154,8 @@ UStaticMesh* UShoreWorkshop::BuildMesh(const FString& Name, const FString& File,
         Name.StartsWith(TEXT("SM_Chelonia")) || Name.StartsWith(TEXT("SM_Garden")) || Name.StartsWith(TEXT("SM_Shoal")) ||
         Name==TEXT("SM_RecoveredCamera") || Name==TEXT("SM_EdgeGrip") || Name==TEXT("SM_BrakeHand") ||
         Name==TEXT("SM_ScullHand") || Name==TEXT("SM_CrankHand") || Name.StartsWith(TEXT("SM_LooseFin")) ||
-        Name==TEXT("SM_ReturnPickup") || Name==TEXT("SM_Returns") || Name==TEXT("SM_Ornata") || Name.StartsWith(TEXT("SM_DryGarden"));
+        Name==TEXT("SM_ReturnPickup") || Name==TEXT("SM_Returns") || Name==TEXT("SM_Ornata") ||
+        Name==TEXT("SM_MeasureStreet") || Name.StartsWith(TEXT("SM_DryGarden"));
     if(Equipment && !Nanite && !Collision && NT>=32000)
     {
         auto& Distant=Mesh->AddSourceModel();
@@ -209,7 +212,11 @@ FString UShoreWorkshop::InspectSource(UObject* Asset)
     if (!IsValid(Asset) || !Asset->GetPathName().StartsWith(TEXT("/Game/LeMorne/"))) return TEXT("{}");
     auto Data=MakeShared<FJsonObject>();
     Data->SetStringField(TEXT("name"),Asset->GetName());
-    if (UStaticMesh* Mesh=Cast<UStaticMesh>(Asset))
+    if (USkeletalMesh* Figure=Cast<USkeletalMesh>(Asset))
+    {
+        if (!InspectWorker(*Figure,*Data))return TEXT("{}");
+    }
+    else if (UStaticMesh* Mesh=Cast<UStaticMesh>(Asset))
     {
         if (Mesh->GetNumSourceModels()==0) return TEXT("{}");
         const auto* Initial=Mesh->GetMeshDescription(0);
@@ -275,6 +282,7 @@ FString UShoreWorkshop::InspectSource(UObject* Asset)
         Data->SetNumberField(TEXT("expressions"),M->GetExpressions().Num());
         Data->SetBoolField(TEXT("mask"),M->BlendMode==BLEND_Masked);
         Data->SetBoolField(TEXT("double"),M->TwoSided);
+        if(M->GetUsageByFlag(MATUSAGE_SkeletalMesh))Data->SetBoolField(TEXT("skeletal"),true);
         Data->SetBoolField(TEXT("sun_domain"),M->MaterialDomain==MD_LightFunction);
         Data->SetBoolField(TEXT("wet_domain"),M->MaterialDomain==MD_PostProcess && M->BlendableLocation==BL_SceneColorBeforeDOF);
         Data->SetBoolField(TEXT("pre_exposed"),M->MaterialDomain==MD_PostProcess && M->bDisablePreExposureScale);

@@ -34,6 +34,8 @@ The expedition adds synthesized woodland, wing, launch, diving and tide-court so
 
 The optional browser playtest uses the stock Unreal adapter from [PlayRelay 0.5.0](https://github.com/Zeus-Deus/playrelay/tree/v0.5.0). The broker and a separate Unreal installation are required for streaming.
 
+Senn and Neri are fictional adults. The fitting recipe uses graphical data from the MakeHuman team's MPFB project: the base mesh, vertex groups, shapes, game rig and weights. See [the pinned asset grant, section C](https://raw.githubusercontent.com/makehumancommunity/mpfb2/232321450cb8f1090efb30dd70465c6749dc94d6/LICENSE.md) and its [CC0 1.0 terms](https://raw.githubusercontent.com/makehumancommunity/mpfb2/232321450cb8f1090efb30dd70465c6749dc94d6/LICENSE.ASSETS.md). `Tools/expedition/worker_sources.json` records the individual inputs. The project adapts the proportions, skin, hands and joints, fits the working clothes and authors the paint and motion. It does not ship the MPFB add-on, photographs of models or third-party clothing packs. The measuring street, its allocation rules, letters, printed rolls and sounds are fiction.
+
 ## Engine
 
 Le Morne uses Unreal® Engine. Unreal® is a trademark or registered trademark of Epic Games, Inc. in the United States of America and elsewhere. Unreal® Engine, Copyright 1998 – 2026, Epic Games, Inc. All rights reserved. Engine code and binaries are subject to Epic's licence, not the terms of any individual art asset above. The public project requires a separate Unreal Engine installation. This repository does not distribute the engine or a packaged game.

@@ -46,6 +46,24 @@ For **the cleaning station**, `Tools/expedition/cleaner.py NEW_OUT` emits `SM_Cl
 
 For **Dry Garden**, `Tools/expedition/drygarden.py NEW_OUT` creates the ten meshes (including the opened `SM_Returns`) and `M_DryGarden`. It needs the existing coast textures and `M_Spillway` in the disposable project. The full prepare path also builds the adjoining pressure works. Check `check_dry_garden_assets.py`, `check_garden_graph.py`, `check_return_arch.py`, `check_branch_mesh.py` and `check_shutter_well.py` on the merged library. Use only `--stage assets` for this change and restart the editor. Compare the reopened source report to `NEW_OUT` with `check_field_shapes.py` and `check_field_lods.py`. Transfer the complete group only. Do not regenerate the map or overwrite the field data.
 
+For **the measuring street**, keep the coast from `--stage prepare` separate from the fitted equipment. The steps below use the same Python environment as the coast, the field kit's fonts and four measured plates, and empty output directories outside the project. Omit the acquisition step if the exact pinned graphical inputs are already in `INPUT/scaffold`. The [credits](CREDITS.md) distinguish those files from add-on code.
+
+```sh
+Tools/.venv/bin/python -B Tools/expedition/tailor.py --acquire "$INPUT"
+Tools/.venv/bin/python -B Tools/tests/check_worker_sources.py "$INPUT"
+Tools/.venv/bin/python -B Tools/expedition/tailor.py "$INPUT" "$FITTED"
+Tools/.venv/bin/python -B Tools/expedition/intake.py "$JOINED" "$ART/compiled" "$FONTS" "$PLATES" "$FITTED"
+Tools/.venv/bin/python -B Tools/tests/check_intake_plan.py "$JOINED"
+Tools/.venv/bin/python -B Tools/tests/check_run_slips.py "$JOINED"
+Tools/.venv/bin/python -B Tools/tests/check_press_type.py "$JOINED" "$JOINED"
+Tools/.venv/bin/python -B Tools/tests/check_stand_plan.py
+Tools/.venv/bin/python -B Tools/tests/check_stand_cull.py
+```
+
+`JOINED` carries the original `placement.json`. Don't replace the coast with a partial assembly or rebuild the map for a street change. In the disposable editor use `Tools/editor/author.py "$JOINED" --port "$MCP_PORT" --stage assets --only` followed by the exact changed asset names, in one invocation. Select a figure by its mesh name, not the skeleton. Each new `SK_` mesh creates its matching `Rig_` in the same pass. To refit an existing figure, start from a disposable copy **without either member** of that pair. The importer refuses a half-installed or in-place replacement. Reopen in a separate process and run `--stage verify` on the **whole** joined library. Check `check_native_payload.py`, `check_worker_readback.py` and `check_instance_seating.py` against that directory. Check the printed stock after changing `Ledger.h` or `Dispatch.h`. For a shift study use the developer-only `-MorneTraceShift` option with an unused save directory and follow `check_shift_trace.py` and `check_shift_feet.py`. A pose readback cannot show whether someone looks at you naturally.
+
+**Full landscape rebuild only** (not an equipment or street update):
+
 ```sh
 # In the disposable copy only. Set MCP_PORT to the actual local port.
 Tools/.venv/bin/python -B Tools/rebuild.py --cache "$ART" --stage author --port "$MCP_PORT" --replace-generated-map

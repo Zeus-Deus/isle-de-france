@@ -12,10 +12,12 @@
 #include "Garden.h"
 #include "DryGarden.h"
 #include "Visitors.h"
+#include "Knock.h"
 
 class ABeachWalker;
 class FSpur;
 class FJsonObject;
+struct FIntakeWorks;
 class UMaterialInstanceDynamic;
 class UStaticMeshComponent;
 class USpotLightComponent;
@@ -32,7 +34,7 @@ public:
     void Reset();
     void Suspend();
     void Cancel();
-    static constexpr int32 SettleAt=285;
+    static constexpr int32 SettleAt=309;
     void Prewarm(int32 At);
     bool On() const {return Crew.On();}
     bool Swimming() const {return Swimmer.Active;}
@@ -123,6 +125,17 @@ private:
     bool UseGarden();
     void GardenVisibility(bool Show);
     void SetWorks(bool Show);
+    TSharedPtr<FIntakeWorks> Works;
+    Lemuria::FKnock Knock;
+    bool PrepareIntake();
+    void ResetIntake();
+    void WarmIntake(int32 At);
+    void IntakePose(double Dt);
+    FString UseIntake();
+    bool DeskReach(int32 Id) const;
+    double DeskGap() const;
+    void DeskArm(FVector& Shoulder,FVector& Wrist,FQuat& Hand,FVector& Hinge) const;
+    void DescribeIntake(FJsonObject& Out) const;
     UStaticMeshComponent *Scull[2]={};
     UStaticMeshComponent *Blade[2]={};
     UStaticMeshComponent *Boot[2]={},*Loose[2]={};

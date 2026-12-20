@@ -7,7 +7,7 @@ build the adjoining pressure works as well so all references close.
 from pathlib import Path
 import sys
 from assets import Assets, block
-import cistern, invert, seedhouse, spillway
+import cistern, invert, measure, seedhouse, spillway
 
 
 def build(lib):
@@ -18,6 +18,7 @@ def build(lib):
         Flow='S:0',Salt='S:0'))
     seedhouse.build(lib)
     invert.toggle(lib,'SM_DryGardenHandle')
+    measure.build(lib)
 
 
 if __name__=='__main__':

@@ -33,9 +33,11 @@ namespace
     }
     FString SaveData(const Lemuria::FExpeditionState& Story)
     {
-        FString Head=FString::Printf(TEXT("LeMorne/%d:%d:%d:%d:%u"),Story.Margin.Bits()?4:3,
+        const uint32 City=Story.CityBits();
+        FString Head=FString::Printf(TEXT("LeMorne/%d:%d:%d:%d:%u"),City?5:Story.Margin.Bits()?4:3,
             Story.Observations,Story.TideCourtReached?1:0,int(Story.GardenState()),Story.Conversations);
-        if(Story.Margin.Bits())Head+=FString::Printf(TEXT(":%u"),Story.Margin.Bits());
+        if(City || Story.Margin.Bits())Head+=FString::Printf(TEXT(":%u"),Story.Margin.Bits());
+        if(City)Head+=FString::Printf(TEXT(":%u"),City);
         return Head+FString::Printf(TEXT(":%08x"),FCrc::StrCrc32(*Head));
     }
     bool ParseHex32(const FString& Text,uint32& Value)
@@ -58,12 +60,13 @@ namespace
         TArray<FString> Parts;Data.ParseIntoArray(Parts,TEXT(":"),false);
         const bool Old=Parts.Num()==5 && Parts[0]==TEXT("LeMorne/2");
         const bool Margin=Parts.Num()==7 && Parts[0]==TEXT("LeMorne/4");
-        if(!Old && !Margin && (Parts.Num()!=6 || Parts[0]!=TEXT("LeMorne/3")))return false;
+        const bool City=Parts.Num()==8 && Parts[0]==TEXT("LeMorne/5");
+        if(!Old && !Margin && !City && (Parts.Num()!=6 || Parts[0]!=TEXT("LeMorne/3")))return false;
         uint32 Check=0;
         if(!ParseHex32(Parts.Last(),Check) || Check!=FCrc::StrCrc32(*Data.LeftChop(9)))return false;
         // Bounded decimal tokens only; accepting a numeric prefix would destroy
         // unrecognised data at the next exposure. Validate before mutating play.
-        uint32 Values[5]={};
+        uint32 Values[6]={};
         for(int I=1;I<Parts.Num()-1;++I)
         {
             if(Parts[I].IsEmpty() || Parts[I].Len()>5)return false;
@@ -79,6 +82,7 @@ namespace
         Lemuria::FExpeditionState Story;
         if(!Story.RestoreConversations(Values[3]) || (Margin && !Values[4]) || !Story.Margin.Restore(Values[4]))return false;
         Story.RestoreSaved(int(Values[0]),Values[1]!=0,Lemuria::EDryGardenState(Values[2]));
+        if(City && !Story.RestoreCity(Values[5]))return false;
         Result=Story;
         return true;
     }

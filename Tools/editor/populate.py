@@ -1,5 +1,5 @@
 """Translate stand data into static level instances via Epic's Python toolset."""
-import json
+import json,struct
 from assemble import HEADER
 
 INSTANCES='''
@@ -23,8 +23,49 @@ count
 '''
 
 
-def plant(e):
-    plan=json.loads((e.art/'placement.json').read_text())
+def read_plan(e):
+    """Reject an unusable field before connecting or replacing any actors."""
+    path=e.art/'placement.json'
+    try:plan=json.loads(path.read_bytes())
+    except (OSError,ValueError) as err:
+        raise ValueError(f'Cannot read {path}; use --stage assets for packages only') from err
+    if (not isinstance(plan,dict) or not isinstance(plan.get('stands'),list) or
+            not plan['stands'] or not isinstance(plan.get('solids'),list)):
+        raise ValueError('Incomplete placement.json: expected stands and solids')
+    meshes={item['name'] for item in e.m.get('meshes',[])}
+    def known(name):
+        return isinstance(name,str) and name.startswith('SM_') and name.isidentifier() and name in meshes
+    def valid_cull(value):
+        if type(value) not in (int,float) or not 0<=value<2**31:return False
+        # Plant takes a float: rounding can reach 2**31 before the int32 cast.
+        distance,=struct.unpack('<f',struct.pack('<f',value))
+        return distance<2**31
+    solids=plan['solids']
+    if not all(map(known,solids)) or len(set(solids))!=len(solids):
+        raise ValueError('Unknown or duplicate solid in placement.json')
+    groups=set()
+    for i,row in enumerate(plan['stands']):
+        if (not isinstance(row,dict) or not known(row.get('mesh')) or
+                not isinstance(row.get('folder'),str) or not row['folder'].strip() or
+                not valid_cull(row.get('cull')) or
+                any(type(row.get(k)) is not bool for k in ('shadow','trace','collision')) or
+                not isinstance(row.get('poses'),list) or not row['poses']):
+            raise ValueError(f'Invalid stand {i} in placement.json')
+        poses=row['poses']
+        for p in poses:
+            if (not isinstance(p,list) or len(p)!=9 or
+                    not all(type(v) in (int,float) and abs(v)<=3.4e38 for v in p) or min(p[6:])<=0):
+                raise ValueError(f'Invalid pose in placement.json stand {i}')
+        # The reopened seating check must be able to identify each batch.
+        for j in range(0,len(poses),800):
+            key=(row['mesh'],min(800,len(poses)-j),round(poses[j][0]),round(poses[j][1]))
+            if key in groups:raise ValueError(f'Ambiguous placement.json group: {key}')
+            groups.add(key)
+    return plan
+
+
+def plant(e,plan=None):
+    if plan is None:plan=read_plan(e)
     for key in ['ShoreStand','Transform','Rotator.quaternion','HierarchicalInstancedStaticMeshComponent.get_instance_count']:e.lookup(key)
     totals={}
     for item in plan['stands']:
@@ -108,6 +149,7 @@ assert not planned
 
 def reopen(e):
     from assemble import MAP
+    read_plan(e)
     for k in ['LevelEditorSubsystem.load_level','EditorActorSubsystem.get_all_level_actors','EditorAssetLibrary.list_assets','HierarchicalInstancedStaticMeshComponent.get_instance_count']: e.lookup(k)
     if not json.loads(e.py(HEADER+'[W.get_path_name()]'))[0].startswith(MAP+'.'):
         assert e.py(HEADER+f'L.load_level({MAP!r})')=='true'
@@ -138,8 +180,8 @@ air=[layer.get_editor_property(name) for name in ('fog_density','fog_height_fall
     e.lookup('ShoreWorkshop.inspect_source')
     scan={'engine':json.loads(e.py('[unreal.SystemLibrary.get_engine_version()]'))[0],
           'world':result['map']}
-    for kind in ('textures','materials','meshes'):
-        names=[item['name'] for item in e.m[kind]]
+    for kind in ('textures','materials','meshes','figures'):
+        names=[item['name'] for item in e.m.get(kind,[])]
         data={}
         for i in range(0,len(names),12):
             chunk=names[i:i+12]

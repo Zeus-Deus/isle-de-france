@@ -32,7 +32,7 @@ struct FRefuge
     // The branch folds back beneath the gallery. X alone cannot tell the
     // dry side of a planter from its flooded side. Build only the current
     // walk, reacquiring the appropriate cross aisle on every interruption.
-    FMark Turns[6]={};
+    FMark Turns[10]={};
     int TurnCount=0;
     const FMark& Mark() const {return Target>Last?Turns[Target-Last-1]:Route[Target];}
     static constexpr double Degrees=57.29577951308232;
@@ -61,18 +61,34 @@ struct FRefuge
         {
             Turns[TurnCount++]={A,B,1.94,Yaw,Pitch,Stop};
         };
-        const bool Away=X>99.22 && Y<=4.58;
+        const bool Away=X>99.22 && G::Beyond(X,Y);
         const double Cross=Plan.LowWater && Y>-4.16?G::WetCross:G::DryCross;
+        const bool InRoom=Plan.InStreet(X,Y) && X>101.82;
         if(Back)
         {
             if(Away)
             {
+                if(InRoom && X>=103.69)
+                {
+                    Add(G::Walk,Y);Add(G::Walk,Cross);
+                }
                 if(X>=101.)Add(G::Gallery,Cross);
                 Add(G::Axis,Cross);
             }
             // Come back to the middle before trying to round either cheek.
             if(Y<2.28)Add(G::Axis,1.84);
             Add(G::Axis,G::DoorY);
+        }
+        else if(InRoom || (Plan.Street && X>=101. && std::abs(Y-Cross)<.4))
+        {
+            if(std::hypot(X-G::Walk,Y-G::Register)<.34)return false;
+            if(X<103.69)
+            {
+                if(X<=101.82)Add(G::Gallery,Cross);
+                Add(G::Walk,Cross);
+            }
+            else Add(G::Walk,Y);
+            Add(G::Walk,G::Register,23.,-27.,true);
         }
         else if(Away)
         {

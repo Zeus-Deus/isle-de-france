@@ -110,6 +110,14 @@ bool FSkiff::PrepareCourt()
     Bounce(89.14,-1.7,4.06,7550,951,59,Clay,true);
     Bounce(97.67,6.23,2.9,2870,880,94,Air,true);
     UE_LOG(LogTemp,Display,TEXT("LEMURIA return mounted %d surfaces, %d reveals"),Stone.Num(),Returns.Num());
+    // Both openings are cut into the preceding room. A failed mount must
+    // leave a real surface behind the arch, independent of the missing kit.
+    // Use the stop already required by the two submerged locks.
+    const auto ShutPort=[&Mount](double X,double Y,double Yaw)
+    {
+        const FTransform Closed(FRotator(0.,FWeir::Heading+Yaw,0.),AtWeir(X,Y,0.));
+        return Mount(TEXT("SM_Sluice"),Closed)!=nullptr;
+    };
     if(PrepareGarden())
     {
         // Cool spill from the upper race; a smaller, warmer return from
@@ -117,7 +125,19 @@ bool FSkiff::PrepareCourt()
         Bounce(98.39,1.38,4.61,6350,802,77,Air,true);
         Bounce(97.73,-5.27,3.38,3130,635,55,Clay,true);
         Bounce(101.61,-2.14,3.08,1830,468,49,Air,true);
+        Shelf.Branch.Street=PrepareIntake();
+        if(Shelf.Branch.Street)
+        {
+            // Light returned from the still under the ridge, then long
+            // intervals of shade. Keep the near page out of the hot spot.
+            Bounce(104.14,-5.61,4.17,6130,686,71,Air,true);
+            Bounce(106.31,-2.11,4.08,2490,593,52,Clay,true);
+            Bounce(104.96,2.44,4.39,3310,642,88,Air,true);
+            Bounce(106.44,7.96,3.24,1570,526,51,Clay,true);
+        }
+        else if(!ShutPort(102.59,-6.32,0.) || !ShutPort(102.59,-2.,0.))return false;
     }
+    else if(!ShutPort(98.25,3.54,-90.))return false;
     return true;
 }
 
