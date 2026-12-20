@@ -127,8 +127,9 @@ public:
         const double Pair=Count==2?1.:0.;
         // Reserve under the hood, advance to the stop, check both edges.
         // At delivery the freight runs completely into the second hood
-        // before the manifest clears. Both hoods open away from the walk.
-        double Feed=Bind?Ease(U,.025,.435):Out?1.-Ease(U,.64,.975):1.;
+        // before the manifest clears. Hold on the carriage for a full slow
+        // player tick even with the shorter, single-filter stroke.
+        double Feed=Bind?Ease(U,.025,.435):Out?1.-Ease(U,.64,.95):1.;
         double Up=Lift?Ease(U,0.,1.):Walk?1.:Out?1.-Ease(U,.045,.36):0.;
         double Reach=Bind?Ease(U,0.,.51):Out?1.-Ease(U,.612,.987):(Lift || Walk?1.:0.);
         const double Phase=Seconds*1.72;

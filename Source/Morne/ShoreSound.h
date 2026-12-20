@@ -2,6 +2,7 @@
 #include "CoreMinimal.h"
 #include "Rill.h"
 #include "IntakeAudio.h"
+#include "BrakeAudio.h"
 
 class UAudioComponent;
 class USoundWaveProcedural;
@@ -16,6 +17,7 @@ public:
     void Refuge(float Fall, float Pipes, float Inside, float Air, float Bias);
     Lemuria::FRill Rill;
     Lemuria::FIntakeAudio Intake;
+    Lemuria::FBrakeAudio BrakeSound;
     void Skiff(int32 Slot);
     void Seal(int32 Slot);
     void BeginResponse();

@@ -34,7 +34,7 @@ public:
     void Reset();
     void Suspend();
     void Cancel();
-    static constexpr int32 SettleAt=309;
+    static constexpr int32 SettleAt=325;
     void Prewarm(int32 At);
     bool On() const {return Crew.On();}
     bool Swimming() const {return Swimmer.Active;}

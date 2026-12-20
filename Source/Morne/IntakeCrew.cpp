@@ -119,6 +119,7 @@ void FIntakeCrew::Release()
 
 void FIntakeCrew::Hide()
 {
+    OnBrake=false;
     for(auto& Worker:People)
     {
         for(auto* Part:Worker.Tools)if(Part)Part->SetHiddenInGame(true);
@@ -129,7 +130,7 @@ void FIntakeCrew::Hide()
 }
 
 void FIntakeCrew::Draw(const Lemuria::FFilterRun& Run,const FTransform& Frame,const FVector& Visitor,
-                       bool Nearby,const Lemuria::FKnock::FEvent& Event,double Dt)
+                       bool Nearby,const Lemuria::FKnock::FEvent& Event,double Dt,const Lemuria::FBrakeRig* Brake)
 {
     const auto& Water=Run.Ledger.Meter;
     for(int32 Id=0;Id<2;++Id)
@@ -159,6 +160,9 @@ void FIntakeCrew::Draw(const Lemuria::FFilterRun& Run,const FTransform& Frame,co
             Worker.Stand->SetWorldTransform(Frame);
             Worker.Stand->SetHiddenInGame(false);
         }
+        // After the wrists have released, the same pieces follow the fork.
+        // Do this after gaze fitting: the carrier has already turned away.
+        if(Id)OnBrake=Brake && Brake->Take(P);
         for(int32 J=0;J<3;++J)if(auto* Tool=Worker.Tools[J])
         {
             const auto& Piece=P.Prop[J];
@@ -209,8 +213,11 @@ void FIntakeCrew::RecordFit(const Lemuria::FFilterRun& Run,const FTransform& Fra
         const auto& Bones=Figure.GetComponentSpaceTransforms();
         if(!Figure.bHiddenInGame && Bones.Num()==FWorkerPose::Count)
             for(int32 I=0;I<FWorkerPose::Count;++I)Store(I,Bones[I]*Figure.GetComponentTransform());
-        for(int32 J=0;J<3;++J)
-            if(auto* Part=Worker.Tools[J];Part && !Part->bHiddenInGame)Store(FWorkerPose::Count+J,Part->GetComponentTransform());
+        // FIT1 records the tools in each worker's custody. The carrier's
+        // released sling is read back with its carriage, not in her hands.
+        if(&Worker!=&People[1] || !OnBrake)
+            for(int32 J=0;J<3;++J)
+                if(auto* Part=Worker.Tools[J];Part && !Part->bHiddenInGame)Store(FWorkerPose::Count+J,Part->GetComponentTransform());
         Fit->Serialize(Poses,sizeof(Poses));
     }
     LastSample=Run.Clock();++Samples;
@@ -231,7 +238,7 @@ FVector FIntakeCrew::Eyes(int32 Id) const
 
 FVector FIntakeCrew::Position(int32 Id) const {return AtBone(*People[Id].Figure,4);}
 
-int32 FIntakeCrew::Freight() const
+int32 FIntakeCrew::Discs() const
 {
     const auto& Carrier=People[1];
     return int32(!Carrier.Tools[1]->bHiddenInGame)+int32(!Carrier.Tools[2]->bHiddenInGame);

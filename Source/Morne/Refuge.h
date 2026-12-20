@@ -32,7 +32,7 @@ struct FRefuge
     // The branch folds back beneath the gallery. X alone cannot tell the
     // dry side of a planter from its flooded side. Build only the current
     // walk, reacquiring the appropriate cross aisle on every interruption.
-    FMark Turns[10]={};
+    FMark Turns[12]={};
     int TurnCount=0;
     const FMark& Mark() const {return Target>Last?Turns[Target-Last-1]:Route[Target];}
     static constexpr double Degrees=57.29577951308232;
@@ -52,7 +52,65 @@ struct FRefuge
     }
     static double Surface(double X,double Y,double Time)
     {
+        // The pool stops at its liner. The only water under the intake
+        // is the sump below the stair, not a second open sea surface.
+        if(FFreightStair::Separated(X))return FWeir::Level+FFreightStair::Lower-.42;
         return FWeir::Level+.009*std::sin(X*2.2+Time*1.38)+.005*std::sin(3.71*Y-.87*Time)+.003*std::cos(5.3*X-3.1*Y+2.18*Time);
+    }
+    bool FreightLine(double X,double Y,double Eye,bool Back,const FGardenPlan& Plan)
+    {
+        using F=FFreightStair;
+        using G=FGardenPlan;
+        const auto Add=[&](double A,double B,double Z=1.94,bool Stop=false)
+        {
+            Turns[TurnCount++]={A,B,Z,79.,-8.,Stop};
+        };
+        // A body at the same X,Y can be under the desk or beside it. Only
+        // the exposed run can change levels. Acquire its centreline first.
+        const bool Run=X>=108.86;
+        const bool Low=!Run && Eye<-.85;
+        constexpr double Down=F::Height+F::Lower;
+        // At a blind end, come off the wall as we turn onto the line.
+        const double Landing=std::clamp(Y,F::Toe,F::Top);
+        const double Aisle=std::clamp(Y,F::SouthEnd+.26,F::NorthEnd-.26);
+        if(Back)
+        {
+            if(Low)
+            {
+                if(X<=105.58){Add(F::Walk,Aisle,Down);Add(F::Walk,F::Toe,Down);}
+                else Add(X,F::Toe,Down);
+                Add(F::Axis,F::Toe,Down);
+            }
+            if(Run)Add(F::Axis,Landing,F::WalkEye(F::Axis,Landing,Eye));
+            if(Low || Run)Add(F::Axis,F::Top);
+            else Add(X,F::Top);
+            const double Cross=Plan.LowWater?G::WetCross:G::DryCross;
+            Add(G::Walk,F::Top);Add(G::Walk,Cross);Add(G::Gallery,Cross);
+            Add(G::Axis,Cross);Add(G::Axis,1.84);Add(G::Axis,G::DoorY);
+        }
+        else
+        {
+            if(Low)
+            {
+                if(std::hypot(X-F::Walk,Y-F::Toe)<.34)return false;
+                if(X<=105.58)Add(F::Walk,Aisle,Down);
+                else Add(X,F::Toe,Down);
+            }
+            else
+            {
+                if(Run)Add(F::Axis,Landing,F::WalkEye(F::Axis,Landing,Eye));
+                else
+                {
+                    if(X>107.53)Add(X,F::Top);
+                    else {Add(G::Walk,G::TowpathY(Y));Add(G::Walk,F::Top);}
+                    Add(F::Axis,F::Top);
+                }
+                Add(F::Axis,F::Toe,Down);
+            }
+            Add(F::Walk,F::Toe,Down,true);
+        }
+        Target=Last+1;
+        return true;
     }
     bool GardenLine(double X,double Y,bool Back,const FGardenPlan& Plan)
     {
@@ -70,7 +128,7 @@ struct FRefuge
             {
                 if(InRoom && X>=103.69)
                 {
-                    Add(G::Walk,Y);Add(G::Walk,Cross);
+                    Add(G::Walk,G::TowpathY(Y));Add(G::Walk,Cross);
                 }
                 if(X>=101.)Add(G::Gallery,Cross);
                 Add(G::Axis,Cross);
@@ -87,7 +145,7 @@ struct FRefuge
                 if(X<=101.82)Add(G::Gallery,Cross);
                 Add(G::Walk,Cross);
             }
-            else Add(G::Walk,Y);
+            else Add(G::Walk,G::TowpathY(Y));
             Add(G::Walk,G::Register,23.,-27.,true);
         }
         else if(Away)
@@ -118,6 +176,9 @@ struct FRefuge
         // Every restart acquires the nearest reachable section. A turn
         // beside a jamb must come out of the recess before going through.
         Reverse=Back;Home=false;Rest=0.;TurnCount=0;
+        if(Inside && Plan.Available && Plan.Street && Plan.Freight && P.X>=103.58 &&
+           (P.X>107.53 || S.Z-FWeir::Level<1. || (!Back && P.X>=103.69 && P.Y>FGardenPlan::Register-.34)))
+            return FreightLine(P.X,P.Y,S.Z-FWeir::Level,Back,Plan);
         if(Inside && (FGardenPlan::Beyond(P.X,P.Y) || (!Back && (P.X>99.47 || (AtReturn && P.X>97.5)))))
             return Plan.Available && GardenLine(P.X,P.Y,Back,Plan);
         if(!Inside && P.X< -14. && (Back || std::abs(S.Z-FWeir::Level-Route[0].Z)>.52 || P.X< -16.9))Target=0;
@@ -160,6 +221,7 @@ struct FRefuge
     {
         if(!Inside)return std::max(0.,S.Surface-S.Z);
         const auto P=FWeir::Local(S.X,S.Y);
+        if(FFreightStair::Separated(P.X))return std::max(0.,Surface(P.X,P.Y,0.)-S.Z);
         return std::max(0.,(P.X<11.?0.:P.X>21.?1.:Gate.Head)*FWeir::Level-S.Z);
     }
     FSight Step(FSwimmer& S,const FOverhang& Map,const FPilotChart& Chart,const FFetch& Wave,const FLaunchHull& Hull,
@@ -204,6 +266,8 @@ struct FRefuge
             if(Reverse && Target==18 && A.X<76.8)WantZ=-1.45;
             if(Target==19 && Reverse)WantZ=.154;
             if(A.X>79. && A.X<86.86)WantZ=FOverhang::WalkEye(A.X,A.Y);
+            if(FFreightStair::Flight(A.X))
+                WantZ=FFreightStair::WalkEye(A.X,A.Y+std::clamp(DY,-1.6,1.6),S.Z-FWeir::Level);
             const double DZ=WantZ-(S.Z-FWeir::Level);
             const double Sign=Reverse?-1.:1.;
             const double Facing=Span>.16?std::atan2(DY,DX)*Degrees:(Reverse?180.:0.);
@@ -270,7 +334,7 @@ struct FRefuge
             const double WetTop=Pool?Surface(A.X,A.Y,T):FWeir::Level*Gate.Head;
             const double Z=S.Z-FWeir::Level;
             const double Weight=FSwimmer::Ease(80.85,83.35,A.X);
-            const double Lift=Pool && A.X>78.55?std::max(.15,FOverhang::WalkEye(A.X,A.Y)):WetTop-FWeir::Level+.154;
+            const double Lift=Pool && A.X>78.55?FOverhang::WalkEye(A.X,A.Y,Z):WetTop-FWeir::Level+.154;
             double Vertical=0.;
             if(Following())Vertical=std::clamp((WantZ-Z)*3.3,-1.06,.87);
             else if(Sink>.05)Vertical=-1.08;
@@ -286,7 +350,12 @@ struct FRefuge
                 Vertical=std::max(Vertical,-.29-.79*Kick);
             }
             const double Speed=(1.19-.24*Weight)*std::sqrt(std::max(.31,1.-Vertical*Vertical*.42));
-            const double Pace=Speed*(1.+.041*std::sin(S.Stroke*2.)*Load)/std::max(1.,Force);
+            // The tanks can travel lengthwise. Crossing the narrow stone
+            // on a diagonal uses shorter strides to get both feet across.
+            const double Across=FFreightStair::Flight(A.X) && A.Y> -1.32 && A.Y<8.34?
+                std::abs(East*FWeir::Cos+North*FWeir::Sin)/std::max(1.,Force):0.;
+            const double Pace=Speed*(1.-.44*FSwimmer::Ease(.04,.61,Across))*
+                (1.+.041*std::sin(S.Stroke*2.)*Load)/std::max(1.,Force);
             S.U=FSwimmer::Advance(S.U,East*Pace,5.3+Weight*2.3,H);
             S.V=FSwimmer::Advance(S.V,North*Pace,5.3+Weight*2.3,H);
             S.Rise=FSwimmer::Advance(S.Rise,Vertical,9.,H);
@@ -297,8 +366,15 @@ struct FRefuge
             auto Try=[&](double X,double Y,double Level)
             {
                 if(!Map.Free(X,Y,Level,true,Gate))return false;
-                S.Distance+=std::hypot(X-A.X,Y-A.Y);Steps+=Weight*std::hypot(X-A.X,Y-A.Y);
-                A={X,Y};S.Z=FWeir::Level+Level;return true;
+                // The next stroke and guide read the stored world position.
+                // Rounding at a cheek can put that point on the wrong side.
+                const auto P=X==A.X && Y==A.Y?FWeir::FPoint{S.X,S.Y}:FWeir::World(X,Y);
+                const auto Q=FWeir::Local(P.X,P.Y);
+                const double Height=FWeir::Level+Level;
+                if(!Map.Free(Q.X,Q.Y,Height-FWeir::Level,true,Gate))return false;
+                const double Travel=std::hypot(Q.X-A.X,Q.Y-A.Y);
+                S.Distance+=Travel;Steps+=Weight*Travel;
+                A=Q;S.X=P.X;S.Y=P.Y;S.Z=Height;return true;
             };
             double Next=Z+S.Rise*H;
             if(Pool)Next=std::min(Next,std::max(Z,Lift));
@@ -307,9 +383,8 @@ struct FRefuge
             {
                 Try(A.X+AX,A.Y,S.Z-FWeir::Level);Try(A.X,A.Y+AY,S.Z-FWeir::Level);
             }
-            const auto P=FWeir::World(A.X,A.Y);S.X=P.X;S.Y=P.Y;
             S.Surface=A.X<10.?Wave(S.X,S.Y,T):A.X>=72.55?Surface(A.X,A.Y,T):FWeir::Level*(A.X>21.?1.:Gate.Head);
-            S.Ground=FWeir::Level+FOverhang::Floor(A.X,A.Y);S.Clear=S.Z-S.Ground;
+            S.Ground=FWeir::Level+FOverhang::Floor(A.X,A.Y,S.Z-FWeir::Level);S.Clear=S.Z-S.Ground;
             if(S.Surface-S.Z>.024)S.Wet=true;
             if(S.Surface-S.Z<-.038)S.Wet=false;
             if(S.Wet)S.Reserve=std::max(0.,S.Reserve-H*(1.+.18*S.Effort)*(1.+Pressure(S)*.071)/1380.);

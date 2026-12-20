@@ -8,14 +8,15 @@ from the same fonts and four measured plates used on the beach.
 from pathlib import Path
 import sys,json
 from assets import Assets
-import kit,grip,tripod,paper,workers,run_slips,dipper,sling
+import kit,grip,tripod,paper,workers,run_slips,dipper,sling,hoist
 
 
 def assemble(out,coast,fonts,plates,fitted):
     groups=json.loads((coast/'manifest.json').read_text())
     names={item['name'] for group in groups.values() for item in group}
     required={'SM_MeasureStreet','SM_Charge','SM_Clockwork','M_MeterWater',
-              'SM_DryGardenBody','SM_Cleaner','SM_Ornata','M_Spillway','T_Patch','T_StrideNormal'}
+              'SM_DryGardenBody','SM_Cleaner','SM_Ornata','M_Spillway','T_Patch','T_StrideNormal',
+              'SM_Undercroft','SM_FreightStair'}
     if required-names:raise ValueError('Prepare the updated coast first: '+str(sorted(required-names)))
     if names&{'M_SurveyMetal','SM_Carbon','SK_Neri','SK_Senn','T_Dispatches'}:
         raise ValueError('Use the landscape before fitting the field kit and figures')
@@ -25,7 +26,7 @@ def assemble(out,coast,fonts,plates,fitted):
     kit.packet(lib,fonts,plates);grip.grip(lib);kit.label_gear(lib)
     run_slips.build(lib,paper.Paper(fonts))
     workers.build(lib,fitted)
-    dipper.build(lib);sling.build(lib)
+    dipper.build(lib);sling.build(lib);hoist.build(lib)
     lib.commit()
 
 

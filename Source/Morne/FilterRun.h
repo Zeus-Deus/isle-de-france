@@ -1,4 +1,5 @@
 #pragma once
+#include "BrakeRun.h"
 #include "CarrierStep.h"
 #include "DryGarden.h"
 #include "Ledger.h"
@@ -15,6 +16,7 @@ class FFilterRun
 public:
     enum class EWork : std::uint8_t { Sort, Bind, Lift, Carry, Unload, Release, Return };
     FLedger Ledger;
+    FBrakeRun Brake;
     EWork Work() const {return Job;}
     bool Present() const {return Job==EWork::Sort;}
     int Stock() const {return Rack;}
@@ -68,8 +70,9 @@ private:
     {
         while(Seconds>0.)
         {
-            if(Present() && !Rack){Travel+=Seconds;break;}
+            if(Present() && !Rack){Brake.Tick(Seconds);Travel+=Seconds;break;}
             const double Left=std::max(0.,Span-Travel);
+            Brake.Tick(std::min(Seconds,Left));
             if(Seconds+1.e-9<Left){Travel+=Seconds;break;}
             Seconds-=Left;
             switch(Job)
@@ -88,6 +91,9 @@ private:
             case EWork::Lift:Start(EWork::Carry,FCarrierStep::Journey);break;
             case EWork::Carry:Start(EWork::Unload,Basket==2?2.86:2.24);break;
             case EWork::Unload:
+                // Never credit a second load to a busy carriage. Keep the
+                // same stack at the stop and try again after a short hold.
+                if(!Brake.Send(Basket)){Span+=.25;break;}
                 Freight+=Basket;Basket=0;Start(EWork::Release,1.08);break;
             case EWork::Release:Start(EWork::Return,FCarrierStep::Journey);break;
             case EWork::Return:Start(EWork::Sort,7.90);break;

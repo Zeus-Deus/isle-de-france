@@ -8,7 +8,7 @@ from math import pi,cos,sin
 import numpy as np
 from cistern import Yard,stone,courses,pavement,tint,spindle,tube,spall
 from cistern import ROCK,STONE,CUT,CLAY,SLIP,OXIDE,BRASS
-import measure_flow
+import measure_flow, undercroft
 
 
 # Shared vertical datum; all dimensions in metres. A register is read in
@@ -39,7 +39,11 @@ def vault(g):
     # Solid cap and shell. A hairline gap between dressed voussoirs may
     # reveal wet rock, never sky. The side frames grow out of the heel.
     stone(g,102.91,108.45,-11.68,11.56,6.12,6.603,tint(ROCK,.63),.021,detail=0)
-    stone(g,108.148,108.448,-11.65,11.54,-.54,6.31,tint(ROCK,.67),.016,detail=0)
+    # Leave the last bay open all the way through the bed behind the facing.
+    back=tint(ROCK,.67)
+    stone(g,108.148,108.448,-11.65,7.99,-.54,6.31,back,.016,detail=0)
+    stone(g,108.148,108.448,10.05,11.54,-.54,6.31,back,.016,detail=0)
+    stone(g,108.148,108.448,7.95,10.09,2.77,6.31,back,.016,detail=0)
     for y,Y in ((-11.68,-7.76),(3.25,11.56)):
         stone(g,102.93,103.144,y,Y,.071,6.34,tint(ROCK,.76),.023,detail=0)
     stone(g,102.929,103.119,-8.07,3.54,2.77,6.44,ROCK,.024,detail=0)
@@ -49,8 +53,12 @@ def vault(g):
     for x,X in ((103.017,103.341),(107.949,108.356)):
         courses(g,[x,X,-11.515,11.283],[2.99,3.492,3.69],1.92,axis=1,mat=tint(CUT,.72),r=.037)
     for x,X,y,Y in [(103.008,103.224,-11.47,-7.71),(103.019,103.208,3.29,11.25),
-                    (107.863,108.331,-11.55,11.39)]:
+                    (107.863,108.331,-11.55,7.94),(107.863,108.331,10.10,11.39)]:
         courses(g,[x,X,y,Y],[.216,.952,1.53,2.01,2.984],2.116,mat=ROCK,r=.047,detail=2)
+    for y in (7.94,10.10):
+        for i,(z,Z) in enumerate(zip((.291,.78,1.48,1.87),(.78,1.48,1.87,2.63))):
+            stone(g,107.812,108.486,y-.143,y+.143,z,Z,CUT if i!=2 else GLAZE,.024,detail=3)
+    stone(g,107.782,108.509,7.624,10.408,2.623,2.992,STONE,.025,detail=3)
     for y,Y in ((-11.54,-11.181),(11.039,11.48)):
         courses(g,[103.09,108.25,y,Y],[.16,1.06,2.71,3.41,4.55,6.22],1.41,axis=0,mat=STONE)
     # Offset ribs: room for the tall return, then the narrow relief slot,
@@ -85,6 +93,7 @@ def street(lib):
     # not with a second layer of walking surfaces on the same plane.
     stone(g,102.35,108.38,-11.64,11.49,-.632,.306,tint(ROCK,.52),.009,level=True,detail=0)
     pavement(g,102.412,108.27,-11.47,11.41,21)
+    undercroft.mortise(g)
     for y,r in ((-6.32,.71),(-2.,.84)):
         for side in (-1,1):
             x=102.615;v=y+side*r
@@ -121,6 +130,7 @@ def intake(lib):
     for y,Y in ((-7.958,-6.531),(-4.301,-1.82),(-1.04,3.11),(3.91,7.231)):
         courses(g,[105.55,106.373,y,Y],[.209,.64,.943],1.11,mat=ROCK,r=.024)
         courses(g,[105.518,106.418,y,Y],[.928,1.058],.916,mat=CUT,r=.018)
+    undercroft.mortise(g)
     for y in (-1.43,3.51):
         # Two narrow draw throats along the carrier lane.
         for z in (.541,.883):
@@ -173,3 +183,4 @@ def intake(lib):
 def build(lib):
     street(lib);intake(lib)
     measure_flow.build(lib,MOUTHS,BASIN)
+    undercroft.build(lib)

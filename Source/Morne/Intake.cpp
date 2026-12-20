@@ -3,6 +3,7 @@
 #include "BeachRecorder.h"
 #include "Fieldwork.h"
 #include "IntakeCrew.h"
+#include "FreightWorks.h"
 #include "ShoreSound.h"
 #include "Spur.h"
 #include "Components/SpotLightComponent.h"
@@ -51,6 +52,7 @@ struct FIntakeWorks
     UStaticMeshComponent *Upper=nullptr,*Straight=nullptr,*Turned=nullptr,*Pools[4]={},*Sheets[2]={};
     UMaterialInstanceDynamic *Ripples[4]={},*Pond=nullptr,*Pages[2]={};
     FIntakeCrew Workers;
+    FFreightWorks Freight;
     bool Shown=false,Visited=false,AtScale=false;
     double LastContact=-1.;
     int32 Read=-1;
@@ -60,7 +62,7 @@ struct FIntakeWorks
         if(Show==Shown)return;
         Shown=Show;
         for(auto* Part:Fixtures)Part->SetHiddenInGame(!Show);
-        if(!Show)Workers.Hide();
+        if(!Show){Workers.Hide();Freight.Hide();}
     }
     void Set(const Lemuria::FShares& Water,const FTap& Hand,double Lift)
     {
@@ -148,7 +150,14 @@ bool FSkiff::PrepareIntake()
             if(!Page->GetScalarParameterValue(Key,Initial))return Abandon();
         Set->Pages[I]=Page;
     }
-    if(!Set->Workers.Mount(W,[this](const TCHAR* Name){return T.Piece(Name);}))return Abandon();
+    const auto Piece=[this](const TCHAR* Name){return T.Piece(Name);};
+    if(!Set->Workers.Mount(W,Piece))return Abandon();
+    Shelf.Branch.Freight=Set->Freight.Mount(Piece,Placed());
+    if(!Shelf.Branch.Freight)
+    {
+        if(!Set->Freight.Seal(Piece,Placed()))return Abandon();
+        UE_LOG(LogTemp,Warning,TEXT("LEMURIA freight bay sealed; the measuring street remains available"));
+    }
     Works=Set;
     return true;
 }
@@ -156,7 +165,7 @@ bool FSkiff::PrepareIntake()
 void FSkiff::ResetIntake()
 {
     Knock={};
-    if(W.Sound)W.Sound->Intake={};
+    if(W.Sound){W.Sound->Intake={};W.Sound->BrakeSound={};}
     if(!Works)return;
     Works->Display(false);Works->Read=-1;Works->Visited=Works->AtScale=false;Works->LastContact=-1.;
     auto& L=W.Field->StoryState().Shift.Ledger;
@@ -168,17 +177,21 @@ void FSkiff::WarmIntake(int32 At)
     // Draw the real surfaces and vertex factories. Never move a visitor,
     // award a witness or let this demonstration advance the actual clock.
     SetWorks(true);GardenVisibility(true);HideGrips();Fins(false);DiveOff();
-    struct FPosition {double X,Y,Yaw,Pitch;};
+    struct FPosition {double X,Y,Yaw,Pitch,Z=1.94;};
     constexpr FPosition Views[]={{101.45,-6.32,2.,-5.},{104.58,-5.6,8.,-32.},{105.,-4.,0.,-37.},
-                                 {104.58,-1.62,0.,-15.},{104.38,4.,48.,-9.},{104.75,-1.3,-67.,-13.}};
-    const auto& View=Views[FMath::Clamp(At/4,0,5)];
-    W.Eye=Location(View.X,View.Y,1.94);W.View=FRotator(View.Pitch,FWeir::Heading+View.Yaw,0.);
+                                 {104.58,-1.62,0.,-15.},{104.38,4.,48.,-9.},{104.75,-1.3,-67.,-13.},
+                                 {104.81,5.51,30.,17.},{109.29,8.52,-90.,-24.},
+                                 {109.29,-2.22,179.,-7.,-1.90},{104.97,6.09,-5.,-22.,-1.90}};
+    const auto& View=Views[FMath::Clamp(At/4,0,Shelf.Branch.Freight?int32(UE_ARRAY_COUNT(Views))-1:5)];
+    W.Eye=Location(View.X,View.Y,View.Z);W.View=FRotator(View.Pitch,FWeir::Heading+View.Yaw,0.);
     WaterLens(true);
     Lemuria::FFilterRun Study;
-    Study.Tick(At<4?5.:At<12?44.:At<16?31.:49.,Lemuria::EDryGardenState::Closed,true);
+    Study.Tick(At<4?5.:At<12?44.:At<16?31.:At<24?49.:At<36?57.:63.86,Lemuria::EDryGardenState::Closed,true);
     FTap Preview;Preview.Roll[0].Set(3);Preview.Roll[1].Set(9);
     Works->Display(true);Works->Set(Study.Ledger.Meter,Preview,At<20?0.:2.49);
-    Works->Workers.Draw(Study,Placed(),W.Eye,false,{},0.);
+    const auto Hoist=Lemuria::FBrakeRig::Pose(Study.Brake);
+    Works->Freight.Draw(Hoist,Placed());
+    Works->Workers.Draw(Study,Placed(),W.Eye,false,{},0.,Shelf.Branch.Freight?&Hoist:nullptr);
 }
 
 bool FSkiff::DeskReach(int32 Id) const
@@ -237,7 +250,8 @@ void FSkiff::IntakePose(double Dt)
     const bool Preview=W.Rehearsal || (W.Recorder && !W.Recorder->Capturing());
     const auto P=FWeir::Local(Swimmer.X,Swimmer.Y);
     const bool Show=!Preview && GardenShown;
-    const bool Visit=Show && Court.Standing() && P.X>=103.69 && MaskLift==1. && !Swimmer.Wet;
+    const bool Visit=Show && Court.Standing() && P.X>=103.69 && Shelf.Branch.InStreet(P.X,P.Y) &&
+                     Swimmer.Z>FWeir::Level+1.12 && MaskLift==1. && !Swimmer.Wet;
     auto& Run=W.Field->StoryState().Shift;
     const auto& Water=Run.Ledger.Meter;
     const auto Before=Water.Completed();
@@ -290,20 +304,34 @@ void FSkiff::IntakePose(double Dt)
     {
         // A departure can skip the distance falloff (e.g. a reset near
         // the arch). Kill the excitation, let the existing short tails ring.
-        if(W.Sound)W.Sound->Intake.Aim(16.f,0.f,0.f,false);
+        if(W.Sound){W.Sound->Intake.Aim(16.f,0.f,0.f,false);W.Sound->BrakeSound.Leave();}
         return;
     }
     Works->Set(Water,Knock,DryGardenLogic.Lift());
-    Works->Workers.Draw(Run,Placed(),W.Eye,Visit,Event,Dt);
+    const auto Hoist=Lemuria::FBrakeRig::Pose(Run.Brake);
+    Works->Freight.Draw(Hoist,Placed());
+    Works->Workers.Draw(Run,Placed(),W.Eye,Visit,Event,Dt,Shelf.Branch.Freight?&Hoist:nullptr);
     if(W.Sound)
     {
         const auto Right=W.View.Quaternion().GetAxisY();
         const auto Fall=Location(105.595,Mouth[int(Water.Destination())],.96)-W.Eye;
         const float Side=float(FVector::DotProduct(Right,Fall.GetSafeNormal()));
         // Give the sound a longer, occluded way round the garden threshold.
-        const float Path=float(Fall.Size()*.01+FBoard::Ease(0.,4.,103.69-P.X)*5.);
+        const float Path=float(Fall.Size()*.01+FBoard::Ease(0.,4.,103.69-P.X)*5.+
+                               FBoard::Ease(0.,2.85,FWeir::Level+1.94-Swimmer.Z)*13.);
         W.Sound->Intake.Aim(Path,Side,float(Water.Flux()),Water.Diverting());
         if(Before!=Water.Completed())W.Sound->Intake.Land(Water.Diverting());
+        if(Shelf.Branch.Freight)
+        {
+            // Sound reaches the other floor up the open rope chase. A
+            // walker in the return stair hears it around the stone pier.
+            const auto Pulley=Location(Hoist.Tray.X,Hoist.Tray.Y,Hoist.Tray.Z)-W.Eye;
+            const double Upper=FBoard::Ease(-1.32,.42,Swimmer.Z-FWeir::Level);
+            const double HighLoad=FBoard::Ease(-1.32,.42,Hoist.Tray.Z);
+            const double Bend=4.2*FMath::Abs(Upper-HighLoad)+5.7*FBoard::Ease(107.41,109.04,P.X);
+            W.Sound->BrakeSound.Track(Run.Brake,Dt,float(Pulley.Size()*.01+Bend),
+                float(FVector::DotProduct(Right,Pulley.GetSafeNormal())));
+        }
         for(int32 I=0;I<2;++I)if(Event.Print[I])
         {
             const auto Offset=Works->Sheets[I]->GetComponentLocation()-W.Eye;
@@ -319,6 +347,26 @@ void FSkiff::DescribeIntake(FJsonObject& Out) const
     if(Place.X<=96.)return;
     Out.SetBoolField(TEXT("intake_available"),Shelf.Branch.Street);
     Out.SetBoolField(TEXT("intake"),Works && Works->Visited);
+    if(Works && Place.X>=103.58)
+    {
+        Out.SetBoolField(TEXT("freight_available"),Shelf.Branch.Freight);
+        if(Shelf.Branch.Freight)
+        {
+            using FStair=Lemuria::FFreightStair;
+            const bool Low=FStair::Below(Place.X,Swimmer.Z-FWeir::Level);
+            const bool Flight=FStair::Flight(Place.X);
+            Out.SetStringField(TEXT("freight_level"),Flight?TEXT("flight"):Low?TEXT("laundry"):TEXT("hall"));
+            if(Low || Flight)
+                Out.SetStringField(TEXT("objective"),Low?TEXT("The clean filters come down beside the warm shutter."):
+                    TEXT("The steps turn under the measuring street."));
+            if(Low && !Inspecting && LiftGauge<.07)
+                Works->Freight.Describe(Out,Works->Workers,Placed(),W.Eye,[this](FVector Point)
+                {
+                    return W.InFrame(Point) && !W.GetWorld()->LineTraceTestByChannel(W.Eye,Point,ECC_Visibility,
+                        FCollisionQueryParams(SCENE_QUERY_STAT(FreightBay),true,&W));
+                });
+        }
+    }
     if(!Works || !Works->Visited)return;
     const auto& Run=W.Field->StoryState().Shift;
     const auto& L=Run.Ledger;

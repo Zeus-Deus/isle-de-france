@@ -64,7 +64,15 @@ Senn expected two visitors. The one who did the printing is missing, he says. Th
 
 The fourth fall is promised to the menders. Look under the lip. Senn has been turning it into the ward's pool because the wash is still coming up red. He'll put that in the book if you put your name beside his. Or you can keep quiet. Neither answer is required to leave. The water has to arrive before the next load changes. Giving the menders their turn means Neri can bind two filters; it also means Senn has offered the ward his own water.
 
-Back on shore, what you tell Noémie and what she asks you to do depend on the visit. She keeps the answer you actually sent. The measuring street is the limit of this build. The night freight, the people who receive it and the fate of the print are the next story, not a solved mystery.
+Back on shore, what you tell Noémie and what she asks you to do depend on the visit. She keeps the answer you actually sent.
+
+## The night freight · spoilers
+
+Follow the carrier past the two presses. Where she turns to go back there is another way down. The stair doubles under the street. Stop on the turn and look up. The walking surface above you is the underside of the floor where you stood to read Senn's hand.
+
+At the warm end of the lower room, look through the opening beside the rising rings. Count the pale edges on the tray. When the brake is dry there is only one. When the menders have had their water, there can be two. The shutter closes on the load and opens for an empty fork. Nobody waits for you to come and watch. You can get here without asking a question or putting your name to anything.
+
+That shutter is as far as the freight can be followed for now. Who takes the wet clay off the fork, whether Ada really rode with it and what happened to the print are still open questions.
 
 ## Working method
 

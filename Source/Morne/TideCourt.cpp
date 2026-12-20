@@ -134,6 +134,17 @@ bool FSkiff::PrepareCourt()
             Bounce(106.31,-2.11,4.08,2490,593,52,Clay,true);
             Bounce(104.96,2.44,4.39,3310,642,88,Air,true);
             Bounce(106.44,7.96,3.24,1570,526,51,Clay,true);
+            if(Shelf.Branch.Freight)
+            {
+                // Cool light from the turn, then reflected heat under the
+                // drying hoods. Keep the slab between the two light paths.
+                Bounce(109.16,7.86,2.52,935,457,36,Air,true);
+                Bounce(109.71,2.34,.08,1040,423,25,Clay,true);
+                Bounce(107.19,-2.41,-1.49,1170,496,41,Air,true);
+                Bounce(104.17,-6.34,-1.66,722,415,28,Clay,true);
+                Bounce(104.89,2.25,-1.52,780,427,33,Air,true);
+                Bounce(105.41,6.78,-1.53,921,433,24,Clay,true);
+            }
         }
         else if(!ShutPort(102.59,-6.32,0.) || !ShutPort(102.59,-2.,0.))return false;
     }
@@ -314,7 +325,8 @@ void FSkiff::CourtStep(double Dt)
     if(!OnStair){QuayGait=Lemuria::FQuay();OnStair=true;}
     const double U=FWeir::Cos*S.U+FWeir::Sin*S.V;
     const double V=FWeir::Cos*S.V-FWeir::Sin*S.U;
-    const int32 Landing=QuayGait.Tick(100.*A.X,100.*A.Y,TrimYaw-FWeir::Heading,100.*U,100.*V,Dt);
+    const int32 Landing=QuayGait.Tick(100.*A.X,100.*A.Y,TrimYaw-FWeir::Heading,100.*U,100.*V,Dt,
+                                      100.*(S.Z-FWeir::Level));
     if(Landing>=0 && Court.Standing())
     {
         ++W.Steps;
@@ -332,7 +344,7 @@ void FSkiff::QuayFoot(int32 Id,FVector& Ankle,FQuat& Shoe,double& TreadLift,bool
     Ankle=FMath::Lerp(Ankle,At,Court.Support);
     Shoe=FQuat::Slerp(Shoe,Q,Court.Support);
     Planted=Court.Support>=1. && !Foot.Moving;
-    TreadLift=Court.Support*FMath::Max(0.,Foot.Z-Lemuria::FQuay::Floor(Foot.X,Foot.Y));
+    TreadLift=Court.Support*FMath::Max(0.,Foot.Z-QuayGait.Ground(Foot.X,Foot.Y));
 }
 
 bool FSkiff::CanWind() const
@@ -469,7 +481,7 @@ void FSkiff::CourtPose(double Dt)
         PP.AutoExposureMinBrightness=float(12.4-3.32*Approach-6.85*Shade);
         PP.AutoExposureMaxBrightness=float(13.7-2.21*Approach-3.75*Shade);
     }
-    const bool Clear=Court.Inside && !Court.Resealing && A.X>73.1 && !Swimmer.Wet && P.Z>FWeir::Level+.072;
+    const bool Clear=Court.Inside && !Court.Resealing && A.X>73.1 && !Swimmer.Wet && P.Z>Swimmer.Surface+.072;
     const double Before=MaskLift;
     if(!W.StreamMix || W.Remote.Awake)MaskLift=FMath::Clamp(MaskLift+(Clear?.72:-1.28)*Dt,0.,1.);
     if(W.Sound && Before==0. && MaskLift>0.)W.Sound->Seal(0);

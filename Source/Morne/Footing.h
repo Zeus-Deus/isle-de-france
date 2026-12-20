@@ -65,6 +65,14 @@ struct FFooting
     }
     int Walk(double X,double Y,double Yaw,double Vx,double Vy,double Dt,bool Deck=true)
     {
+        return WalkOn(X,Y,Yaw,Vx,Vy,Dt,Deck,
+            [](double& A,double& B,const FToe&,double Rx,double Ry,double Shift){A+=Rx*Shift;B+=Ry*Shift;});
+    }
+    // Choose a reachable landing before comparing the two possible steps.
+    // The target stays fixed throughout the swing, including a mid-step stop.
+    template<class Surface>
+    int WalkOn(double X,double Y,double Yaw,double Vx,double Vy,double Dt,bool Deck,Surface Plant)
+    {
         if(Swing<0)
         {
             double Score=0.;
@@ -82,12 +90,19 @@ struct FFooting
                 // The next landing has its own side of the supporting shoe.
                 const double Clearance=(Tx-Stand.X)*Rx+(Ty-Stand.Y)*Ry;
                 const double Adjust=std::max(0.,17.-Clearance);
-                const double Ax=Tx+Adjust*Rx,Ay=Ty+Adjust*Ry;
+                double Ax=Tx,Ay=Ty;
+                Plant(Ax,Ay,Stand,Rx,Ry,Adjust);
+                // A lateral correction in place mustn't steal a full stride
+                // from the trailing foot. Keep deliberate pivots possible.
+                if(!Deck && std::abs(Twist)<42. &&
+                   ((Ax==Boot.X && std::abs(Vx)>35. && std::abs(Vy)<20.) ||
+                    (Ay==Boot.Y && std::abs(Vy)>35. && std::abs(Vx)<20.)))continue;
                 const double Travel=std::hypot(Ax-Boot.X,Ay-Boot.Y);
                 const double Urgency=Gap+.084*std::abs(Twist)+(I!=Last?6.:0.)-Adjust*.83;
-                if(Urgency<=Score || (Travel<2. && std::abs(Twist)<12.))continue;
+                if(Urgency<=Score || (Travel<(Deck?2.:9.5) && std::abs(Twist)<(Deck?12.:28.)))continue;
                 Score=Urgency;Swing=I;
-                const double Duration=Deck?std::clamp(Travel/195.,.178,.32):std::clamp(Travel/240.,.17,.294);
+                const double Transfer=Travel<18.?.082:Travel<30.?.102:.155;
+                const double Duration=Deck?std::clamp(Travel/195.,.178,.32):std::clamp(Travel/324.,Transfer,.224);
                 Step={Boot.X,Boot.Y,Ax,Ay,Boot.Yaw,Twist,0.,Duration};
             }
             if(Swing<0)return -1;

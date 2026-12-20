@@ -62,6 +62,18 @@ Tools/.venv/bin/python -B Tools/tests/check_stand_cull.py
 
 `JOINED` carries the original `placement.json`. Don't replace the coast with a partial assembly or rebuild the map for a street change. In the disposable editor use `Tools/editor/author.py "$JOINED" --port "$MCP_PORT" --stage assets --only` followed by the exact changed asset names, in one invocation. Select a figure by its mesh name, not the skeleton. Each new `SK_` mesh creates its matching `Rig_` in the same pass. To refit an existing figure, start from a disposable copy **without either member** of that pair. The importer refuses a half-installed or in-place replacement. Reopen in a separate process and run `--stage verify` on the **whole** joined library. Check `check_native_payload.py`, `check_worker_readback.py` and `check_instance_seating.py` against that directory. Check the printed stock after changing `Ledger.h` or `Dispatch.h`. For a shift study use the developer-only `-MorneTraceShift` option with an unused save directory and follow `check_shift_trace.py` and `check_shift_feet.py`. A pose readback cannot show whether someone looks at you naturally.
 
+For **the night freight**, the coast preparation includes the two stair turns, the opened street and the lower room. `intake.py` adds the brake and its fittings. In `Tools/tests/` run `check_freight_library.py`, `check_freight_shell.py`, `check_freight_seal.py` and `check_brake_bore.py` on `JOINED`. The ordinary street, its headworks and the sling dock changed too: replacing only the moving parts leaves a wall across the stair. For an update from the measuring street, use the asset-only procedure above with this group:
+
+```text
+SM_MeasureStreet SM_Headworks SM_SlingDock SM_FreightStair SM_Undercroft
+SM_FreightFrame SM_FreightTray SM_FreightRings SM_FreightWheel SM_FreightShoe
+SM_FreightLine SM_FreightFork SM_FreightHatch
+```
+
+Reopen against the whole library. Retain the old map and the complete placement plan. Check the full and distant models of the new stonework and use `check_freight_mcp.py` in private games at the return bars with both earned receipts. In a separate disposable copy omit `SM_FreightHatch` and check `--missing`: the upper room should still work, but both openings must be sealed. Verify the return to the launch and the stored book independently. Use the actual player camera to judge sight lines and the sound at both ends of the rope.
+
+Run `check_freight_rejoin.cc` and `check_dial_layer.cc` with the four field files `Tongue.cave`, `Slip.hgt`, `Cap.hgt`, `Rocks.hgt` in that order. In play, step against the inside of the flight and request a return without steering away. Repeat against the west wall below. Look up towards the return dial from there, then face it from the gallery: only the exposed side should answer.
+
 **Full landscape rebuild only** (not an equipment or street update):
 
 ```sh

@@ -155,7 +155,8 @@ UStaticMesh* UShoreWorkshop::BuildMesh(const FString& Name, const FString& File,
         Name==TEXT("SM_RecoveredCamera") || Name==TEXT("SM_EdgeGrip") || Name==TEXT("SM_BrakeHand") ||
         Name==TEXT("SM_ScullHand") || Name==TEXT("SM_CrankHand") || Name.StartsWith(TEXT("SM_LooseFin")) ||
         Name==TEXT("SM_ReturnPickup") || Name==TEXT("SM_Returns") || Name==TEXT("SM_Ornata") ||
-        Name==TEXT("SM_MeasureStreet") || Name.StartsWith(TEXT("SM_DryGarden"));
+        Name==TEXT("SM_MeasureStreet") || Name.StartsWith(TEXT("SM_DryGarden")) ||
+        Name==TEXT("SM_Undercroft") || Name.StartsWith(TEXT("SM_Freight"));
     if(Equipment && !Nanite && !Collision && NT>=32000)
     {
         auto& Distant=Mesh->AddSourceModel();

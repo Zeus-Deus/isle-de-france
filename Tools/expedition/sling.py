@@ -98,13 +98,24 @@ def docks(lib):
             g.box((x, y+dy, z), (w, d, h), r, color, N=2)
         # Raking knees at the stone edge carry two polished runners out
         # over the old lip. Both transfer mouths face the staff passage.
-        piece(106.199, 0, 1.0765, .374, .51, .037, WOOD)
-        piece(106.163, 0, 1.295, .308, .49, .038, WOOD)
-        piece(106.454, 0, 1.294, .318, .233, .04, WOOD)
+        well = y > 0.
+        if not well:
+            piece(106.199, 0, 1.0765, .374, .51, .037, WOOD)
+            piece(106.163, 0, 1.295, .308, .49, .038, WOOD)
+        piece(106.468 if well else 106.454, 0, 1.294, .29 if well else .318, .233, .04, WOOD)
         for s in (-1, 1):
-            piece(106.185, s*.201, 1.182, .312, .043, .193, trim)
-            piece(106.310, s*.071, 1.319, .598, .039, .014, BRASS, .003)
-            g.shaft((106.33, y+s*.18, 1.098), (106.561, y+s*.093, 1.284), .018, PATINA, n=12)
+            if well:
+                # The last pair of runners stays on the descending tray.
+                # Carry the hood on the jambs outside the posts instead.
+                piece(106.465, s*.071, 1.319, .288, .039, .014, BRASS, .003)
+                piece(106.205, s*.263, 1.069, .462, .049, .029, WOOD)
+                piece(106.173, s*.252, 1.189, .301, .027, .245, trim)
+                piece(106.393, s*.167, 1.178, .038, .197, .202, PATINA)
+                g.shaft((106.392, y+s*.184, 1.098), (106.561, y+s*.093, 1.284), .017, PATINA, n=12)
+            else:
+                piece(106.185, s*.201, 1.182, .312, .043, .193, trim)
+                piece(106.310, s*.071, 1.319, .598, .039, .014, BRASS, .003)
+                g.shaft((106.33, y+s*.18, 1.098), (106.561, y+s*.093, 1.284), .018, PATINA, n=12)
             piece(106.164, s*.236, 1.407, .298, .022, .193, trim)
             piece(106.305, s*.238, 1.407, .021, .03, .203, BRASS)
             for i in range(3):

@@ -13,9 +13,13 @@ struct FContactDial
     double Quiet=0.;
     bool Settle(double Dt,double X,double Y,double Dot,bool Dry,bool Still)
     {
-        const double Distance=std::hypot(101.237129409-X,6.278723439-Y);
+        const double DX=X-101.237129409,DY=Y-6.278723439;
+        const double Distance=std::hypot(DX,DY);
+        // Project the bezel normal onto the survey plan. The lower walk
+        // comes within earshot behind the grate, never in front of it.
+        const bool Front=-.908890790*DX-.312956196*DY>0.;
         if(Distance>5. || !Dry)Heard=false;
-        if(!Dry || !Still || Heard || Distance>2.3 || Dot<.82 || !(Dt>0.))
+        if(!Dry || !Still || !Front || Heard || Distance>2.3 || Dot<.82 || !(Dt>0.))
         {
             Quiet=0.;return false;
         }

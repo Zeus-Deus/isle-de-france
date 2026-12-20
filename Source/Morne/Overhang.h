@@ -2,6 +2,7 @@
 #include "Weir.h"
 #include "Sluice.h"
 #include "GardenPlan.h"
+#include "FreightStair.h"
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
@@ -42,15 +43,17 @@ struct FOverhang
             (A>B?(A-B)*Value(I+1,J):(B-A)*Value(I,J+1));
     }
     static bool Aperture(double Y,double Z){return std::abs(Y)<2.33 && Z> -2.31 && Z<4.64;}
-    static double Floor(double X,double Y)
+    static double Floor(double X,double Y,double Eye=1.94)
     {
+        if(FFreightStair::Separated(X))return FFreightStair::Floor(X,Y,Eye);
         if(X<9.5)return -2.665;
         if(X<79.)return -3.20;
         if(Y< -3.60 || Y>-.60)return .32;
         return -3.20+.16*std::clamp(std::floor((X-79.)/.36)+1.,0.,22.);
     }
-    static double WalkEye(double X,double Y)
+    static double WalkEye(double X,double Y,double Eye=1.94)
     {
+        if(FFreightStair::Separated(X))return FFreightStair::WalkEye(X,Y,Eye);
         // Take weight a few stairs before air. The treads are discrete,
         // but the head describes a continuous path between planted soles.
         if(Y< -3.60 || Y>-.60)return 1.94;
@@ -78,7 +81,10 @@ struct FOverhang
         {
             // Only the transverse opening leads off the quay. Never advance
             // through the return bars or outside the measured cover.
-            return Branch.Contains(X,Y) && Z>=1.12 && Z<=2.11 && Sample(X,Y,true)>Z+.8;
+            if(!(Sample(X,Y,true)>Z+.8))return false;
+            if(Branch.Available && Branch.Street && Branch.Freight && FFreightStair::Free(X,Y,Z))
+                return Sample(X,Y,false)<Floor(X,Y,Z)-.52;
+            return Branch.Contains(X,Y) && Z>=1.12 && Z<=2.11;
         }
         if(A>9. || Z<Floor(X,Y)+.54)return false;
         // The rough canopy drops before the first jamb. Include the head

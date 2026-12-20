@@ -211,7 +211,8 @@ The branch is beside the grate, not through it. The walk, handles and water stat
 ### Phase D · first inhabited Lemuria district
 
 - In the measuring street, Senn times a diversion and Neri binds the filters she can actually send. The water changes the work, not the other way round. The pressure rolls, eye contact and tools still need judgement in motion from the player's height.
-- Next, let the player walk under a floor they recognise. Track the same loaded frame between floors. The return weight should rise beside it. Give the receiver work and an account of Ada at odds with Neri's. A visit downstairs must make sense without ever speaking to either worker above.
+- The night freight now takes the same loaded frame below the measuring street. A dry stair leads to the other end of the rope. Neither desk controls access. Judge both landings and the passage of the load at normal walking speed in the rendered game.
+- Give the receiver work and an account of Ada at odds with Neri's. Let the player compare that account to the washing on the line. The person who made the print should have a reason to question how it was held. Leave room to disagree or go back upstairs.
 - Give a dry shift a longer way to move its stock. A player who volunteers should have to set something else down. Support a change of mind, a walk back with both hands occupied, a returned load and a resident doing the work without help. No story lock on a favour.
 - Carry the effects of water, heat and repair into the domestic street. Make a change legible at the beds, in the public record and at the far end of the supply. A district is not finished when its machines work.
 
