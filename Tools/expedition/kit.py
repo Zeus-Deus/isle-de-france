@@ -9,13 +9,18 @@ import tripod,grip,paper
 
 root=Path(__file__).parent
 
-def packet(lib,fonts,photos):
-    artist=paper.Paper(fonts)
+def letters(lib,artist,photos):
     pages=Image.new('RGB',(4096,4096));plates=[Image.open(photos/(str(i)+'.jpg')) for i in range(4)]
     for i in range(4):
         leaf=artist.spread(i,plates).resize((2048,2048),Image.Resampling.BICUBIC)
         pages.paste(leaf,(2048*(i%2),2048*(i//2)))
     pages.save(lib.d/'T_FieldLetters.png',compress_level=2);lib.texture('T_FieldLetters')
+
+def packet(lib,fonts,photos):
+    import dispatch
+    artist=paper.Paper(fonts)
+    letters(lib,artist,photos)
+    dispatch.build(lib,artist)
     lib.material('M_Emulsion',block('Ragbook / surface and changing leaves',(root/'shaders/print.hlsl').read_text(),'Albedo Nrm Rough Spec Metal Cavity',TUV='UV',Finish='UV1',Tone='Vertex',Weave='Alpha',Grain='T_Patch',Cloth='T_StrideWeave',ClothN='T_StrideNormal',Letters='T_FieldLetters',Folio='S:0',Previous='S:0',Turning='S:0',Backlight='S:1'))
     book=Kit()
     cover=('3f524b',.79,.02,.99);lip=('7e4f33',.62,0.,.61);rag=('ddceb2',.81,0.,.3)

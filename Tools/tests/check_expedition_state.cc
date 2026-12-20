@@ -32,7 +32,7 @@ int main()
 
     s.SetGardenState(Lemuria::EDryGardenState::Trickle);
     assert(s.Chapter()==Lemuria::EChapter::DryGarden);
-    assert(s.Companion()==Lemuria::ECompanionPresence::Nearby);
+    assert(s.Companion()==Lemuria::ECompanionPresence::Echo);
     assert(std::strstr(s.Objective(),"waterline")!=nullptr);
     s.RestoreSaved(2,true,Lemuria::EDryGardenState::Drained);
     assert(s.GardenState()==Lemuria::EDryGardenState::Drained);

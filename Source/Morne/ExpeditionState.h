@@ -2,6 +2,7 @@
 #include <algorithm>
 #include <cstdint>
 #include "DryGarden.h"
+#include "Dispatch.h"
 
 namespace Lemuria
 {
@@ -30,11 +31,13 @@ struct FExpeditionState
     int Observations=0;
     bool TideCourtReached=false;
     FDryGarden Garden;
+    uint32_t Conversations=0;
 
     void RestoreObservations(int Count)
     {
         Observations=std::clamp(Count,0,2);
         TideCourtReached=false;
+        Conversations=0;
         Garden.Restore(EDryGardenState::Closed);
     }
 
@@ -54,6 +57,39 @@ struct FExpeditionState
     void SetGardenState(EDryGardenState State) { Garden.Restore(State); }
     EDryGardenState GardenState() const { return Garden.State(); }
 
+    bool RestoreConversations(uint32_t Bits)
+    {
+        if(Bits>>(ReplySlots*2))return false;
+        for(int I=0;I<ReplySlots;++I)
+            if(Answer(Bits,I)==3)return false;
+        Conversations=Bits;
+        return true;
+    }
+    int ChannelIndex() const
+    {
+        if(GardenState()==EDryGardenState::Salted)return 9;
+        if(GardenState()==EDryGardenState::Drained)return 8;
+        if(GardenState()==EDryGardenState::Trickle)return 7;
+        if(TideCourtReached)return 6;
+        const int Opening=Answer(Conversations,0);
+        if(Observations>=2)return Opening==1 && Answer(Conversations,1)==2?4:5;
+        if(Observations==1)return Opening==1?1:Opening==2?2:3;
+        return 0;
+    }
+    const FDispatch& Channel() const {return Dispatches[ChannelIndex()];}
+    int Sent() const {return Answer(Conversations,Channel().Slot);}
+    const char* Message() const
+    {
+        const auto& Call=Channel();
+        return Sent()==1?Call.AnswerA:Sent()==2?Call.AnswerB:Call.Incoming;
+    }
+    bool Reply(int Choice)
+    {
+        if(Sent() || (Choice!=1 && Choice!=2))return false;
+        Conversations|=uint32_t(Choice)<<(2*Channel().Slot);
+        return true;
+    }
+
     EChapter Chapter() const
     {
         if(GardenState()!=EDryGardenState::Closed)return EChapter::DryGarden;
@@ -65,8 +101,8 @@ struct FExpeditionState
 
     ECompanionPresence Companion() const
     {
-        if(GardenState()!=EDryGardenState::Closed)return ECompanionPresence::Nearby;
         if(TideCourtReached)return ECompanionPresence::Echo;
+        if(Conversations)return ECompanionPresence::Remote;
         return ECompanionPresence::Packet;
     }
 
@@ -102,13 +138,14 @@ struct FExpeditionState
         if(TideCourtReached)return "Listen at the far return.";
         if(Observations>=2)return "Find camera 26 on the survey launch.";
         if(Observations==1)return "Follow orange webbing inland to the high station.";
-        return "Read the field packet and repeat Ada's waterline photograph.";
+        return "Read the field packet. Repeat your sister Ada's photograph at the orange tripod by the water.";
     }
 
     const char* CompanionCue() const
     {
-        if(GardenState()!=EDryGardenState::Closed)return "Noemie hears the water change before she trusts the route.";
+        if(GardenState()!=EDryGardenState::Closed)return "The field set can reach Noemie again on shore.";
         if(TideCourtReached)return "The receiver answers with a pattern, not a voice.";
+        if(Conversations)return Sent()?Message():"There is a new message on the field set.";
         if(Observations>=2)return "Noemie wants the second bearing checked before the case is opened.";
         if(Observations==1)return "Noemie left the inland route marked, but not explained.";
         return "Noemie asks for the two exposures before the archive closes.";

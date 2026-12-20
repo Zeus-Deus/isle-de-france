@@ -14,7 +14,8 @@ for name,sha in lock['files'].items():assert hashlib.sha256((root/name).read_byt
 manifest=read_extensions(project)
 assert len(manifest)==1 and manifest[0]['id']=='fieldwork'
 contract={x['name']:x for x in manifest[0]['actions']}
-assert set(contract)==set('walk face crouch guide approach interact follow use read dive rise gauge lamp light return'.split())
+assert manifest[0]['version']==3 and contract.get('signal',{}).get('choices')==['open','first','second','close']
+assert set(contract)==set('walk face crouch guide approach interact follow use read signal dive rise gauge lamp light return'.split())
 assert set(contract['follow']['choices'])==set('inland shore boat case wheel bottle rail pass reef'.split())
 assert contract['approach']['target_kind']=='entity' and contract['approach']['completion']=='completed'
 assert contract['interact']['target_kind']=='entity' and contract['face']['target_kind']=='choice'

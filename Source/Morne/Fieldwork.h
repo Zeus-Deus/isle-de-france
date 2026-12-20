@@ -19,6 +19,7 @@ public:
     void Reset();
     void StopSteering();
     void Read();
+    FString Signal(const FString& Request);
     FString Use();
     FString Approach(const FString& Target);
     bool CanUseCamera(const FString& Target) const;
@@ -56,6 +57,13 @@ private:
     UStaticMeshComponent *Paper=nullptr,*Hands[2]={},*Rubber=nullptr;
     UStaticMeshComponent *Leaf=nullptr,*Wire=nullptr,*Stop=nullptr;
     UMaterialInstanceDynamic* Ink=nullptr;
+    UStaticMeshComponent* FieldSet=nullptr;
+    UMaterialInstanceDynamic* Display=nullptr;
+    bool Listening=false;
+    float Unfold=0,Transit=0;
+    int32 Slip=-1;
+    bool SignalReady() const;
+    void SetPose(float Dt);
     UStaticMeshComponent* Piece(const TCHAR* Name,bool Visible);
     bool AddStation(FVector Anchor,FRotator Heading);
     bool Visible(int32 Id,bool Reach) const;

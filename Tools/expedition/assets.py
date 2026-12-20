@@ -30,5 +30,5 @@ class Assets(Library):
                 assert i['name'] not in target
                 target[i['name']]=i
                 if 'file'in i:
-                    source=(other/i['file']).resolve();target=(self.d/i['file']).resolve()
-                    if source!=target:shutil.copyfile(source,target)
+                    source=(other/i['file']).resolve();dest=(self.d/i['file']).resolve()
+                    if source!=dest:shutil.copyfile(source,dest)

@@ -66,13 +66,15 @@ class Paper:
         self.line(1116,84,['PRIVATE      /    N. L.','CONTROL  A   /    SHORE','TRANSECT     /    WEST','CONTROL  B   /    SPUR'][i],41,'bold')
         if i==0:
             self.print(photo[0],76,202,795,508,3.8,'06  /  ADA     •     WEST SHORE')
-            self.line(208,894,'MISSING AT SEA',55,'bold',RUST)
-            self.line(245,979,'Ada   /   my sister',80,'hand',BLUE)
-            self.line(261,1098,'Last roll, three months ago.',54,'pencil',INK,fit=697)
-            rows=['I found the negatives.', 'Your red pencil, remember?', 'You crossed out the clear', 'one too.', '', 'Repeat both pictures', 'before I seal the file.', 'Start at the orange tripod', 'by the water.']
-            for j,text in enumerate(rows):self.line(1110+(j%3)*4,210+87*j,text,73,'hand',BLUE,fit=812 if j<5 else 742)
-            self.scratch([(1215,544),(1337,541),(1441,536)],BLUE)
-            self.line(1704,1046,'Noémie',82,'hand',BLUE,'rt')
+            self.line(148,888,'ADA   /   MISSING AT SEA',51,'bold',RUST,fit=792)
+            self.line(153,987,'Three months. Still no word.',62,'pencil',INK,fit=785)
+            self.line(153,1096,'LAB COPY     /     REJECT: FLARE',43,'bold',RUST,fit=778)
+            # Keep the weathering stream stable across the other three spreads.
+            d.line([(602,1154),(701,1145),(849,1147),(877,1148)],fill=RUST,width=6)
+            rows=['You developed the last roll', 'your sister ever sent us.', 'Look at your red pencil.', 'You crossed out the clear one too.', '', 'Before I seal the archive,', 'recreate her two photographs.', 'Start at the orange tripod', 'by the water.']
+            for j,text in enumerate(rows):self.line(1105+(j%3)*4,205+86*j,text,70,'hand',BLUE,fit=825 if j<5 else 756)
+            self.scratch([(1437,534),(1587,529),(1747,532)],BLUE)
+            self.line(1690,1010,'Noémie',82,'hand',BLUE,'rt')
         elif i==1:
             self.print(photo[1],80,200,807,490,-3,'A  /  REF 17      28 mm')
             self.line(223,920,'A    WATERLINE',58,'bold')
@@ -95,7 +97,7 @@ class Paper:
         for j in range(14):
             y=98+j*81;d.ellipse((1015,y,1032,y+22),fill='#765334');d.line((1023,y+1,1024,y+38),fill='#b38d58',width=7)
         self.rule(1110,1150,1953,SOFT,2)
-        self.line(1110,1174,['N. L.  /  REPEAT REQUEST','A  /  LOW WATER','ROUTE  /  NOT TO SCALE','NEXT  /  SURVEY LAUNCH'][i],41,'bold',SOFT,fit=787)
+        self.line(1110,1174,['J FIELD SET   E TURN PAGE   N FOLD','A  /  LOW WATER','ROUTE  /  NOT TO SCALE','NEXT  /  SURVEY LAUNCH'][i],41,'bold',INK if i==0 else SOFT,fit=787)
         return self.weather(self.page)
     def route(self):
         path=[(1398,973),(1519,866),(1432,777),(1387,682),(1524,603),(1447,495),(1527,420),(1463,336)]

@@ -1,0 +1,20 @@
+// A reflective electrophoretic laminate. No backlit UI in the world pass.
+float face=step(1.9,Finish.y);
+float indexSlip=clamp(floor(Slip+.5),0.,63.);
+float2 tile=float2(fmod(indexSlip,8.),floor(indexSlip/8.));
+float2 st=(tile+clamp(TUV,.004,.996))*.125;
+float3 letters=Texture2DSampleBias(Telegram,TelegramSampler,st,-.64).rgb;
+float2 freq=TUV*float2(2.4,3.04);
+float4 grain=Texture2DSample(Grain,GrainSampler,freq);
+float4 salt=Texture2DSample(Grain,GrainSampler,TUV*.683+.31);
+float2 rim=min(TUV,1.-TUV);
+float bezel=1.-smoothstep(.0,.022,min(rim.x,rim.y));
+float scratch=smoothstep(.71,.81,grain.r*.7+salt.g*.3);
+float3 shell=Tone*(.89+.19*grain.g+.11*salt.g)+scratch*Finish.x*.15;
+float3 plate=letters*(1.-.32*bezel)*(.962+grain.b*.045);
+Metal=Finish.x;
+Rough=lerp(clamp(Weave+.065*(grain.b-.5),.18,.88),.42+.049*salt.b,face);
+Spec=lerp(.38,.24,face);
+Cavity=1.-.18*bezel*face;
+Nrm=normalize(float3((grain.rg-.5)*lerp(.108,.009,face),1));
+return lerp(shell,plate,face);

@@ -33,8 +33,8 @@ namespace
     }
     FString SaveData(const Lemuria::FExpeditionState& Story)
     {
-        const FString Head=FString::Printf(TEXT("LeMorne/2:%d:%d:%d"),Story.Observations,
-            Story.TideCourtReached?1:0,int(Story.GardenState()));
+        const FString Head=FString::Printf(TEXT("LeMorne/3:%d:%d:%d:%u"),Story.Observations,
+            Story.TideCourtReached?1:0,int(Story.GardenState()),Story.Conversations);
         return Head+FString::Printf(TEXT(":%08x"),FCrc::StrCrc32(*Head));
     }
     bool ParseHex32(const FString& Text,uint32& Value)
@@ -52,16 +52,31 @@ namespace
         }
         return true;
     }
-    bool ParseSaveData(const FString& Data,int32& Observations,bool& Reached,Lemuria::EDryGardenState& Garden)
+    bool ParseSaveData(const FString& Data,Lemuria::FExpeditionState& Result)
     {
         TArray<FString> Parts;Data.ParseIntoArray(Parts,TEXT(":"),false);
-        if(Parts.Num()!=5 || Parts[0]!=TEXT("LeMorne/2"))return false;
-        const FString Head=FString::Printf(TEXT("%s:%s:%s:%s"),*Parts[0],*Parts[1],*Parts[2],*Parts[3]);
-        uint32 Check=0;int32 RawGarden=-1,RawReached=0;
-        if(!LexTryParseString(Observations,*Parts[1]) || !LexTryParseString(RawReached,*Parts[2]) ||
-           !LexTryParseString(RawGarden,*Parts[3]) || !ParseHex32(Parts[4],Check))return false;
-        if(Check!=FCrc::StrCrc32(*Head) || RawReached<0 || RawReached>1 || RawGarden<0 || RawGarden>3)return false;
-        Reached=RawReached!=0;Garden=Lemuria::EDryGardenState(RawGarden);return true;
+        const bool Old=Parts.Num()==5 && Parts[0]==TEXT("LeMorne/2");
+        if(!Old && (Parts.Num()!=6 || Parts[0]!=TEXT("LeMorne/3")))return false;
+        uint32 Check=0;
+        if(!ParseHex32(Parts.Last(),Check) || Check!=FCrc::StrCrc32(*Data.LeftChop(9)))return false;
+        // Bounded decimal tokens only; accepting a numeric prefix would destroy
+        // unrecognised data at the next exposure. Validate before mutating play.
+        uint32 Values[4]={};
+        for(int I=1;I<Parts.Num()-1;++I)
+        {
+            if(Parts[I].IsEmpty() || Parts[I].Len()>5)return false;
+            for(const TCHAR Ch:Parts[I])
+            {
+                if(Ch<'0' || Ch>'9')return false;
+                Values[I-1]=Values[I-1]*10+uint32(Ch-'0');
+            }
+        }
+        if(Values[0]>2 || Values[1]>1 || Values[2]>3 || (!Values[1] && Values[2]))return false;
+        if(Values[3] && ((!Values[1] && (Values[3]>>6)) || (Values[0]<2 && Lemuria::Answer(Values[3],2)) ||
+            (Values[0]<1 && Lemuria::Answer(Values[3],1))))return false;
+        if(!Result.RestoreConversations(Values[3]))return false;
+        Result.RestoreSaved(int(Values[0]),Values[1]!=0,Lemuria::EDryGardenState(Values[2]));
+        return true;
     }
 }
 
@@ -126,6 +141,20 @@ bool FFieldwork::Prepare()
     // packed. A hidden mesh gets a low-detail estimate from the streamer.
     if(auto* Letters=LoadObject<UTexture2D>(nullptr,TEXT("/Game/LeMorne/Textures/T_FieldLetters.T_FieldLetters")))
         Letters->SetForceMipLevelsToBeResident(3600.f);
+    // A missing extension must not take the original camera route with it.
+    FieldSet=Piece(TEXT("SM_FieldSet"),false);
+    if(FieldSet)
+    {
+        auto* Cards=LoadObject<UTexture2D>(nullptr,TEXT("/Game/LeMorne/Textures/T_Dispatches.T_Dispatches"));
+        auto* Panel=FieldSet->CreateDynamicMaterialInstance(0);
+        float Initial=0;
+        if(Cards && Panel && Panel->GetScalarParameterValue(TEXT("Slip"),Initial))
+        {
+            Display=Panel;
+            Cards->SetForceMipLevelsToBeResident(3600.f);
+        }
+        else FieldSet=nullptr;
+    }
     Leaf->SetMaterial(0,Ink);
     Leaf->SetVisibleInRayTracing(false);
     Hands[0]->SetWorldScale3D(FVector(1,-1,1));
@@ -180,11 +209,11 @@ void FFieldwork::OpenFile()
                 Story.RestoreObservations(I);
                 UE_LOG(LogTemp,Display,TEXT("LEMURIA restored %d observations"),I);return;
             }
-        int32 Observations=0;bool Reached=false;Lemuria::EDryGardenState Garden=Lemuria::EDryGardenState::Closed;
-        if(ParseSaveData(Data,Observations,Reached,Garden) && Notes.Restore(Observations))
+        Lemuria::FExpeditionState Saved;
+        if(ParseSaveData(Data,Saved) && Notes.Restore(Saved.Observations))
         {
-            Story.RestoreSaved(Observations,Reached,Garden);
-            UE_LOG(LogTemp,Display,TEXT("LEMURIA restored story v2 observations=%d garden=%d"),Observations,int(Garden));return;
+            Story=Saved;
+            UE_LOG(LogTemp,Display,TEXT("LEMURIA restored story observations=%d garden=%d"),Story.Observations,int(Story.GardenState()));return;
         }
     }
     // Never destroy an unrecognised or newer save.
@@ -208,6 +237,8 @@ void FFieldwork::Reset()
 {
     Story.RestoreSaved(Notes.Count(),Story.TideCourtReached,Story.GardenState());
     Notes.Restore(Notes.Count());Seeking=Focus=false;Current=-1;Raise=Lean=Turn=Advance=Zoom=0;
+    Listening=false;Unfold=Transit=0;Slip=-1;
+    if(FieldSet)FieldSet->SetHiddenInGame(true);
     if(W.Spur)W.Spur->Reset();
     for(auto* C:{Rubber,Wire,Stop,Paper,Leaf,Hands[0],Hands[1]})C->SetHiddenInGame(true);
     W.Lens->SetFieldOfView(88.f);Spread(Notes.Spread(),false);
@@ -255,8 +286,43 @@ void FFieldwork::Read()
     if(W.Launch && !W.Launch->Readable())return;
     if(Advance>0.f || (W.Spur && W.Spur->Scrambling()) || (W.Sail && W.Sail->Active()))return;
     W.Touring=false;StopSteering();Notes.Read();
+    Listening=false;Transit=0;
     Turn=0;Spread(Notes.Spread(),false);
     if(W.Sound)W.Sound->Handle(1);
+}
+bool FFieldwork::SignalReady() const
+{
+    return Display && Notes.Open && Raise>=.97f && Turn<=0 && Advance<=0 && Transit<=0 &&
+        (Listening?Unfold>=1.f:Unfold<=0.f);
+}
+FString FFieldwork::Signal(const FString& Request)
+{
+    if(!Display)return TEXT("set_unavailable");
+    if(!Notes.Open)return TEXT("book_closed");
+    if(!SignalReady())return TEXT("busy");
+    if(Request==TEXT("open"))
+    {
+        if(Listening)return TEXT("already_open");
+        Listening=true;
+    }
+    else
+    {
+        if(!Listening)return TEXT("set_closed");
+        if(Request==TEXT("close"))Listening=false;
+        else
+        {
+            const int Choice=Request==TEXT("first")?1:Request==TEXT("second")?2:0;
+            if(!Choice)return TEXT("invalid_target");
+            if(!Story.Reply(Choice))return TEXT("already_sent");
+            // Commit the outgoing words on the key press. Folding in the
+            // quiet that follows cannot retract a message already sent.
+            StoreFile();Transit=.93f;
+            if(W.Sound)W.Sound->Handle(3);
+            return {};
+        }
+    }
+    if(W.Sound)W.Sound->Handle(4);
+    return {};
 }
 FString FFieldwork::Use()
 {
@@ -264,6 +330,8 @@ FString FFieldwork::Use()
     if(Advance>0 || Turn>0 || (Notes.Open && Raise<.82f))return TEXT("busy");
     if(Notes.Open)
     {
+        if(Listening)return Signal(Story.Sent()?TEXT("close"):TEXT("first"));
+        if(Unfold>0)return TEXT("busy");
         Notes.Next();Turn=TurnTime;Spread(Notes.Spread(),true);
         if(W.Sound)W.Sound->Handle(1);
         return {};
@@ -341,8 +409,21 @@ void FFieldwork::Describe(FJsonObject& Out) const
     Out.SetStringField(TEXT("station"),Notes.AtCamera()?NameAt(Notes.Station()):TEXT(""));
     Out.SetStringField(TEXT("objective"),Story.Objective());
     Out.SetStringField(TEXT("chapter"),UTF8_TO_TCHAR(Story.ChapterName()));
-    Out.SetStringField(TEXT("companion"),UTF8_TO_TCHAR(Story.CompanionName()));
-    Out.SetStringField(TEXT("companion_cue"),UTF8_TO_TCHAR(Story.CompanionCue()));
+    const bool Receiving=Listening && SignalReady();
+    Out.SetStringField(TEXT("companion"),Listening?TEXT("noemie_remote"):UTF8_TO_TCHAR(Story.CompanionName()));
+    Out.SetStringField(TEXT("companion_cue"),Transit>0?TEXT("Sending"):UTF8_TO_TCHAR(Story.CompanionCue()));
+    Out.SetBoolField(TEXT("signal_available"),Display!=nullptr);
+    Out.SetBoolField(TEXT("signal_ready"),SignalReady());
+    Out.SetStringField(TEXT("dispatch"),Receiving?UTF8_TO_TCHAR(Story.Channel().Id):TEXT(""));
+    if(Receiving)
+    {
+        Out.SetStringField(TEXT("message"),UTF8_TO_TCHAR(Story.Message()));
+        TArray<TSharedPtr<FJsonValue>> Replies;
+        if(!Story.Sent())
+            for(const char* Line:{Story.Channel().First,Story.Channel().Second})
+                Replies.Add(MakeShared<FJsonValueString>(UTF8_TO_TCHAR(Line)));
+        Out.SetArrayField(TEXT("replies"),Replies);
+    }
     TArray<TSharedPtr<FJsonValue>> Entities;
     for(int I=0;I<Stations.Num();++I)
     {
@@ -367,10 +448,11 @@ void FFieldwork::Controls(float Dt,APlayerController& PC)
 {
     const auto Key=[&](FKey K){return PC.WasInputKeyJustPressed(K);};
     if(Key(EKeys::N)||Key(EKeys::Tab)||Key(EKeys::Gamepad_Special_Right)||W.Remote.Tap(FSurveyInput::Notes))Read();
-    if(Key(EKeys::E)||Key(EKeys::LeftMouseButton)||Key(EKeys::Gamepad_FaceButton_Bottom)||W.Remote.Tap(FSurveyInput::Use))Use();
-    if(Key(EKeys::J)||W.Remote.Tap(FSurveyInput::Resume))
+    else if(Key(EKeys::E)||Key(EKeys::LeftMouseButton)||Key(EKeys::Gamepad_FaceButton_Bottom)||W.Remote.Tap(FSurveyInput::Use))Use();
+    else if(Key(EKeys::J)||W.Remote.Tap(FSurveyInput::Resume)||(Notes.Open && Key(EKeys::Gamepad_FaceButton_Left)))
     {
-        if(W.Sail && W.Sail->Active())W.Sail->Guide();
+        if(Notes.Open)Signal(!Listening?TEXT("open"):Story.Sent()?TEXT("close"):TEXT("second"));
+        else if(W.Sail && W.Sail->Active())W.Sail->Guide();
         else if(!Route().IsEmpty())StopSteering();
         else Follow(PC.IsInputKeyDown(EKeys::LeftShift)||W.Remote.Is(FSurveyInput::Brisk)?TEXT("shore"):TEXT("inland"));
     }
@@ -415,8 +497,8 @@ bool FFieldwork::Travel(float Dt,FVector& Walk)
 
 void FFieldwork::Prewarm(int32 Index)
 {
-    if(Index==6){Notes.Open=true;Raise=1;}
-    if(Index==8){Turn=TurnTime*.6f;Spread(Notes.Spread(),true);}
+    if(Index==6){Notes.Open=true;Raise=1;if(Display){Listening=true;Unfold=1;}}
+    if(Index==8){Listening=false;Unfold=0;Turn=TurnTime*.6f;Spread(Notes.Spread(),true);}
     if(Index==13){Notes.Open=false;Current=0;Lean=1.;}
     if(Index==20)Reset();
 }
@@ -452,6 +534,23 @@ void FFieldwork::Viewfinder(float Dt,float Set,float& FOV)
     if(Lean==0 && !Notes.AtCamera())Current=-1;
 }
 
+void FFieldwork::SetPose(float Dt)
+{
+    if(!Display)return;
+    if(Transit>0)
+    {
+        Transit=FMath::Max(0.f,Transit-Dt);
+        if(Transit==0 && W.Sound)W.Sound->Handle(3);
+    }
+    Unfold=FMath::FInterpConstantTo(Unfold,Listening?1.f:0.f,Dt,Listening?2.45f:3.3f);
+    FieldSet->SetHiddenInGame(Unfold<=0.f || Raise<=.006f);
+    if(Unfold>0 && Transit<=0)
+    {
+        const int32 Card=Story.ChannelIndex()*3+Story.Sent();
+        if(Card!=Slip){Slip=Card;Display->SetScalarParameterValue(TEXT("Slip"),float(Slip));}
+    }
+}
+
 void FFieldwork::Pose(float Dt)
 {
     Gap=Lemuria::Opening(W.Clock);
@@ -466,9 +565,11 @@ void FFieldwork::Pose(float Dt)
     Lean=FMath::FInterpConstantTo(Lean,Notes.AtCamera() || Advance>.96f?1.f:0.f,Dt,1.48f);
     if(W.Water)W.Water->SetScalarParameterValue(TEXT("Analyser"),Current==1?Ease(Lean):0.f);
     Raise=FMath::FInterpConstantTo(Raise,Notes.Open?1.f:0.f,Dt,Notes.Open?1.64f:2.08f);
-    const float Set=Ease(Lean),Readiness=Ease(Raise);
+    SetPose(Dt);
+    const float Set=Ease(Lean),Readiness=Ease(Raise),Panel=Ease(Unfold)*Readiness;
     float FOV=FMath::Lerp(88.f,47.f,Zoom);
     FOV=FMath::Lerp(FOV,65.f-3.5f*Zoom,Readiness);
+    FOV=FMath::Lerp(FOV,56.f-4.f*Zoom,Panel);
     const float Turned=1.-Turn/TurnTime;
     const float Flick=FMath::Sin(Turn*PI/TurnTime);
     const float Bob=FMath::Sin(W.Clock*1.41f);
@@ -485,9 +586,18 @@ void FFieldwork::Pose(float Dt)
     const float Away=1.f-Readiness;
     const float Reach=36.4f+3.1f*Away+1.6f*Flick-1.6f*Zoom;
     const FQuat Tilt=FRotator(-6.5f-44.f*Away-10.f*Flick+.283f*Bob,-3.2f+23.f*Away+9.f*Flick,1.4f+21.f*Away-8.f*Flick+.29f*FMath::Cos(W.Clock*1.2)).Quaternion();
-    const FVector Page(Ease(Raise)*Reach+Away*25.,-.36f+Away*14.f+.21f*Bob,.28f+Bob*.136f-36.f*Away-1.8f*Flick);
+    const FVector ReadBias(.64,1.32,-.69);
+    const FVector Page=FVector(Readiness*Reach+Away*25.-2.4*Panel,-.36f+Away*14.f+.21f*Bob-7.15*Panel,.28f+Bob*.136f-36.f*Away-1.8f*Flick)+ReadBias*Panel;
     const FQuat C=W.View.Quaternion();const FQuat Q=C*Tilt;const FVector At=W.Eye+C.RotateVector(Page);
     Paper->SetWorldLocationAndRotation(At,Q);
+    if(Unfold>0 && FieldSet)
+    {
+        // The narrow barrel of the reader is secured to the centre binding.
+        const FVector Cradle(-.12,-1.32,0.);
+        const FVector Hinge(-1.1,1.,0.);
+        const FQuat Swing(FVector::UpVector,1.51*(1.-Ease(Unfold)));
+        FieldSet->SetWorldLocationAndRotation(At+Q.RotateVector(Cradle+Hinge-Swing.RotateVector(Hinge)),Q*Swing);
+    }
     if(Turn>0)
     {
         const auto Swing=FQuat(FVector::UpVector,PI*Ease((Turned-.12f)/.76f));

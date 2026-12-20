@@ -95,7 +95,7 @@ public:
                 FParse::Param(FCommandLine::Get(),TEXT("RenderOffscreen")))
                 Tail=MakeShared<FSurveyFrameTail,ESPMode::ThreadSafe>();
         }
-        PlayRelay::FMechanic Controls{TEXT("fieldwork"),2,{
+        PlayRelay::FMechanic Controls{TEXT("fieldwork"),3,{
             {TEXT("walk"),TEXT("Walk for up to 2.5 seconds. Cancel to stop."),true,TEXT("choice"),
                 {TEXT("forward"),TEXT("back"),TEXT("left"),TEXT("right")},TEXT("completed")},
             // Precision bearings are a direct act, not arbitrary entity IDs.
@@ -110,6 +110,8 @@ public:
                 {TEXT("inland"),TEXT("shore"),TEXT("boat"),TEXT("case"),TEXT("wheel"),TEXT("bottle"),TEXT("rail"),TEXT("pass"),TEXT("reef")},TEXT("completed")},
             {TEXT("use"),TEXT("Turn a page, operate a camera, clip to a line or fit the wing. Move forward to climb or launch. Steer with left/right and follow shore to resume flight assistance. Also operate the case, gear, rails, helm or a pull you face within reach."),false},
             {TEXT("read"),TEXT("Open or fold the packet, leave a camera, or approach the bottle on deck."),false},
+            {TEXT("signal"),TEXT("With the book open, unfold the field set. Answer Noemie's current message or close without sending. Wait for signal_ready."),true,TEXT("choice"),
+                {TEXT("open"),TEXT("first"),TEXT("second"),TEXT("close")}},
             {TEXT("dive"),TEXT("When swimming, kick down for two seconds. Without a cylinder you float back up."),false,TEXT("none"),{},TEXT("stroke_ended")},
             {TEXT("rise"),TEXT("When swimming, kick towards the surface for up to four seconds."),false,TEXT("none"),{},TEXT("stroke_ended")},
             {TEXT("gauge"),TEXT("With the kit in the water, lift the depth and air dial for two seconds."),false,TEXT("none"),{},TEXT("stroke_ended")},
@@ -175,6 +177,12 @@ public:
         {
             if(W.Launch && (W.Launch->Swimming() || W.Launch->Running()))return FEvent::Refuse(TEXT("under_load"));
             W.Field->Read();return {TEXT("applied"),Name,{},{}};
+        }
+        if(W.Field && Name==TEXT("signal"))
+        {
+            const FString Reason=W.Field->Signal(Target);
+            if(!Reason.IsEmpty())return FEvent::Refuse(Reason);
+            return {TEXT("applied"),Target,{},{}};
         }
         if(W.Field && (Name==TEXT("use") || Name==TEXT("interact")))
         {

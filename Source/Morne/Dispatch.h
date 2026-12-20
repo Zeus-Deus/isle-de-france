@@ -1,0 +1,37 @@
+#pragma once
+#include <cstdint>
+
+namespace Lemuria
+{
+// One set of lines for the e-paper renderer, the player and the semantic port.
+// A slot records a conversation, not the variant the player happened to see.
+// Keep slots stable in saved files. Earlier answers select later variants.
+struct FDispatch
+{
+    const char* Id;
+    int Slot;
+    const char *Incoming,*First,*Second,*AnswerA,*AnswerB;
+};
+
+inline constexpr FDispatch Dispatches[]={
+    {"proof",0,"I found your red pencil in Ada's coat. She'd sharpened both ends. Can we talk about that print?","I marked it as flare.","Just the settings.","I know. Your sister paid for a second print. She kept it in her shoe so you wouldn't find it.","28 mm. Orange tripod by the water. Centre the reef between the short wires and let your hands settle."},
+    {"counterfoil",1,"You said you marked it. Turn the slip over. The second set of initials is mine.","You agreed with me?","Did she call you?","I agreed with the easier answer. Try the high camera. Look for the patch the foam goes straight over.","Yes. All she wanted was the tide book. I told her to wait till morning. I still have it out on my desk."},
+    {"waterline",1,"One frame in. Ada used to leave the lens cap on and swear at the light meter. Every single time.","I miss that.","Where's the climb?","Me too. I still put the cap in my pocket when I see a camera. I found three in the wash.","Turn your back to the sea. Walk through the orange ties. At the rock, face the loop before you clip on."},
+    {"late",1,"You got the low shot before you called. Good. I was going to ask you not to come.","Why?","I'll do the ridge.","I gave Ada the spare key. I thought she was going for a jacket. The launch was already gone by then.","Look inland for the orange ties. Keep the low photograph. I want to put the two horizons side by side."},
+    {"negative",2,"I pulled the log. She signed a second camera out to ME. If I send you the entry, whose name goes on it?","Both of ours.","Leave yours off.","Both, then. Case 26. There's a notch in the dial. She always lined it up with the gap in the breaking water.","No. My name was on the rejection. It stays on the correction. Look for case 26 on the launch."},
+    {"bearing",2,"The sun moved. The cut stayed put. The archive wants a position with your print. What do I send?","The whole frame.","Crop out the bearing.","I'll send a full contact print. Her next roll is in case 26 on the launch. Check the dial inside.","I'll print it by hand. No edge marks. There's a second camera on the boat. Case 26. Keep that one off the sheet."},
+    {"return",3,"You're back in range. For six minutes I could hear a pump through the spare line. Then it stopped.","I found a receiver.","Listen again.","Was it clamped to the pipe? I made Ada a bracket from our rain gauge. One corner filed down.","I am. Nothing. When I took the headphones off I was still counting. Could you hear it too?"},
+    {"branch",4,"Your last trace has a second line under the first. It tails off, then comes back. What changed?","I opened a feed.","I need more time.","Please check where it ends. Ada once watered my entire kitchen from a tap two rooms away.","Take it. I've turned the sign on the door round. As far as the office knows I'm out to lunch."},
+    {"street",5,"I've got your pressure strip. The return is almost flat now. Is there anybody at the other end?","Someone works here.","I can't be sure.","Then the next question is theirs to answer. I can hold the photographs till you ask them.","Neither can I. Watch for the difference between something that broke and something that got mended."},
+    {"salt",6,"Whoever left that tool will come back for it. What do I put in the record about the salt?","Put my name on it.","Wait for me.","I will. And I'll put mine under it. A photograph of the damage isn't a repair. Find out what they need.","I can wait. The water won't. Find out what they were growing before you try to fix anything."}
+};
+
+inline constexpr int CallCount=sizeof(Dispatches)/sizeof(FDispatch);
+inline constexpr int ReplySlots=7;
+static_assert(CallCount*3<=64,"Field set atlas is full");
+
+inline int Answer(uint32_t Memory,int Slot)
+{
+    return Slot>=0 && Slot<ReplySlots ? int((Memory>>(2*Slot))&3u) : 0;
+}
+}

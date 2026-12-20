@@ -9,6 +9,8 @@ assert '<kbd>N</kbd>' in html and 'field book' in html and 'Tap' in html
 assert 'id="gestures"' in html
 phone=html.split('id="gestures"')[1].split('</dl>')[0]
 for cue in ('drag','stick','hold','rope','page','crouch','closer'):assert cue in phone.lower(),cue
+for helptext in (phone,html.split('id="keys"')[1].split('</dl>')[0]):
+    assert 'Noémie' in helptext and 'E / J' in helptext and 'field set' in helptext
 assert 'mouse' not in phone.lower() and 'shift' not in phone.lower()
 assert 'inert' in (root/'field.js').read_text()
 assert 'background:#0c1714;' in css,'underlying text bleeds through the control sheet'
