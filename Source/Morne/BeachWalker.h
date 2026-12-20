@@ -61,6 +61,8 @@ private:
     void PrepareStream();
     void MonitorStream();
     bool StreamArmed=false;
+    // PrepareStream can arm the next tick during this last off-clock pose.
+    bool Rehearsal=false;
     TSharedPtr<ISurveyRelay> FieldRelay;
     FSurveyInput Remote;
     bool StreamMix=false;

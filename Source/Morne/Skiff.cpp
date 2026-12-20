@@ -554,6 +554,7 @@ void FSkiff::Pose(float Dt)
     if(SeaCheck>0)
     {
         InPreview=true;
+        if(SeaCheck>=158){WarmCleaner();return;}
         if(SeaCheck>97){WarmCourt(SeaCheck-98);return;}
         if(SeaCheck>73)
         {
@@ -707,6 +708,7 @@ void FSkiff::Describe(FJsonObject& Out) const
     Out.SetNumberField(TEXT("reserve"),Swimmer.Reserve);Out.SetNumberField(TEXT("swum"),Swimmer.Distance);
     Out.SetNumberField(TEXT("eye_z"),W.Eye.Z);Out.SetNumberField(TEXT("wet_mix"),WaterAudio);
     DescribeCourt(Out);
+    DescribeReef(Out);
     if(!Near())return;
     Out.SetNumberField(TEXT("boat_x"),H.X);Out.SetNumberField(TEXT("boat_y"),H.Y);
     Out.SetNumberField(TEXT("boat_yaw"),FMath::UnwindDegrees(FMath::RadiansToDegrees(H.Yaw)));

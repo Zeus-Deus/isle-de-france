@@ -3,6 +3,8 @@
 #include <algorithm>
 #include <array>
 
+#define LEMURIA_REEF_SIGHT 1
+
 namespace Lemuria
 {
 // RF01: the artist's facet-aligned placements. Keep the same table for both
@@ -42,6 +44,28 @@ public:
     }
     int Count() const {return Loaded?Total:0;}
     const FRow& operator[](int I) const {return Rows[I];}
+    // Non-colliding coral cannot stop a physics trace. Only expose a
+    // nearby fish if the entire eye ray also clears the planted envelopes.
+    bool ClearView(const FPilotChart& Survey,double X,double Y,double Z,double A,double B,double H) const
+    {
+        const double U=A-X,V=B-Y,W=H-Z,Length2=U*U+V*V+W*W;
+        if(!Loaded || !(Length2>.0009 && Length2<=3.75*3.75))return false;
+        for(int I=0;I<=32;++I)
+        {
+            const double T=I/32.;
+            if(!(Z+T*W+Survey.Depth(X+T*U,Y+T*V)>.03))return false;
+        }
+        for(const auto& R:Rows)
+        {
+            const double DX=R.X-X,DY=R.Y-Y,DZ=R.Z-Z;
+            if(std::abs(DX)>4.55 || std::abs(DY)>4.55)continue;
+            const double T=std::clamp((DX*U+DY*V+DZ*W)/Length2,0.,1.);
+            const double I=DX-T*U,J=DY-T*V,K=DZ-T*W;
+            const double Bound=Radius[R.Kind]*R.Scale;
+            if(I*I+J*J+K*K<=Bound*Bound)return false;
+        }
+        return true;
+    }
     double Depth(const FPilotChart& Survey,double X,double Y) const
     {
         const double Bed=Survey.Depth(X,Y);
@@ -56,9 +80,6 @@ public:
             const auto& R=Rows[I];
             const double DX=X-R.X,DY=Y-R.Y,D2=DX*DX+DY*DY;
             if(D2>16.)continue;
-            // Enclosing radii of the six *decoded* source meshes, padded
-            // outward. A world-space rotation cannot enlarge these spheres.
-            constexpr double Radius[]={.493,.388,.611,.414,.407,.264};
             const double Bound=Radius[R.Kind]*R.Scale;
             // Rejoin the actual local bottom before leaving the last cell,
             // including the steep shelf where a fixed falloff makes a step.
@@ -70,6 +91,9 @@ public:
         return Limit;
     }
 private:
+    // Enclosing radii of the six decoded source meshes, padded outward.
+    // A world-space rotation cannot enlarge these spheres.
+    static constexpr double Radius[]={.493,.388,.611,.414,.407,.264};
     static constexpr int Width=28;
     static int Cell(double X,double Y){return int((X+485.)*.25)+Width*int((Y+653.)*.25);}
     std::array<FRow,Total> Rows{};

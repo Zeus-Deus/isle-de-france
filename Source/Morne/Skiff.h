@@ -32,7 +32,7 @@ public:
     void Reset();
     void Suspend();
     void Cancel();
-    static constexpr int32 SettleAt=281;
+    static constexpr int32 SettleAt=285;
     void Prewarm(int32 At);
     bool On() const {return Crew.On();}
     bool Swimming() const {return Swimmer.Active;}
@@ -162,8 +162,12 @@ private:
     Lemuria::FGarden Garden;
     Lemuria::FVisitors Visitors;
     UStaticMeshComponent *Animals[Lemuria::FVisitors::Turtle+1]={},*Paddles[2]={};
+    UStaticMeshComponent* Cleaner=nullptr;
+    UMaterialInstanceDynamic* Stripe=nullptr;
     bool AtReef=false;
     bool PrepareReef();
+    void WarmCleaner();
+    void DescribeReef(FJsonObject& Out) const;
     void ReefPose(double Dt);
     FDriver Crew;
     Lemuria::FWheelwash Wash;

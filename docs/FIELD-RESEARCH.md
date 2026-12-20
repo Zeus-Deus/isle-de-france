@@ -17,6 +17,17 @@ The split-level photography guide discusses balancing exposure above and below t
 
 Cressi's PD2 combines pressure and depth instruments with luminescent scales.[9] The game uses a separate design: two pointers on one physical face. Check their separation against a finger and the wrist turn under the lamp. Never use a screen-space numeral to rescue a wrist that cannot turn into view. These are comparison references, not footage, optical measurements or diving advice.
 
+## At the small reef
+
+FishBase lists the bluestreak cleaner wrasse (*Labroides dimidiatus*) for Mauritius.[10]
+Philippe Chassot's Mauritius record names *Variola louti* as the other fish, not one of our grazers.[11]
+The species account describes the rear of the body moving up and down in greeting.[12]
+In an interaction study in New Caledonia, the advertising dance and inspection were distinct behaviours.[13]
+The identification guide describes the larger fish stiffening in response.[14]
+In a Moorea study two of the most frequent clients were surgeonfish, *Ctenochaetus striatus* and *Zebrasoma scopas*.[15]
+
+In the game, watch for the pause in an otherwise busy feeding circuit. The striped visitor holds its head up, the much smaller fish works close to the shoulder and the two part. The pairing here, the crown, its depth and the length of the visit are inventions. This is not a record of the exact behaviour at Le Morne, a count of the local population or a simulation of parasite removal. The reference photographs are not game textures.
+
 ## Sources
 
 [1] https://h-net.org/reviews/showrev.php?id=10707 — H-Net · Review of Sumathi Ramaswamy, The Lost Land of Lemuria
@@ -28,3 +39,9 @@ Cressi's PD2 combines pressure and depth instruments with luminescent scales.[9]
 [7] https://www.nature.com/articles/ngeo1736 — Torsvik et al. · A Precambrian microcontinent in the Indian Ocean
 [8] https://uwphotographyguide.com/split-level-photography — Underwater Photography Guide · Mastering the Art of Split Level Photography
 [9] https://store.cressi.com/products/pcn0007 — PD2 Analog Instrument metric
+[10] https://www.fishbase.se/identification/RegionSpeciesList.php?resultPage=13&c_code=480 — Fish list in Mauritius
+[11] https://philou.i234.me/picture/labroides-dimidiatus-cleaning-variola-louti-mauritius-A0C7E403-8DCE-49D4-8886-C70DAE7DCBA5 — Philippe Chassot Photography
+[12] https://fishbase.se/summary/speciessummary.php?id=5459 — Labroides dimidiatus, Bluestreak cleaner wrasse : aquarium
+[13] https://pmc.ncbi.nlm.nih.gov/articles/PMC11479757 — Neural mechanisms of mutualistic fish cleaning behaviour: a study in the wild - PMC
+[14] https://www.whatsthatfish.com/species/bluestreak-cleaner-wrasse — Bluestreak Cleaner Wrasse (Labroides dimidiatus) | WhatsThatFish
+[15] https://link.springer.com/article/10.1007/s00227-026-04891-w — Cleaning mutualisms: potential effects on fish community structure and herbivory rates

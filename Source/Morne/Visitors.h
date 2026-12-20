@@ -1,7 +1,10 @@
 #pragma once
 #include "PilotChart.h"
+#include "CleaningStation.h"
 #include <array>
 #include <cmath>
+
+#define LEMURIA_OPTIONAL_CLEANER 1
 
 namespace Lemuria
 {
@@ -19,8 +22,13 @@ struct FVisitors
     // Indices stay bound to the same animal for the lifetime of the shoal.
     static constexpr int School=30, Grazers=8, Turtle=School+Grazers;
     std::array<FSighting,Turtle+1> Swarm{};
+    TCleaningStation<FPoint,FSighting> Station;
+
+    // Keep the original shoal if the resident mesh or its material is absent.
+    void WithoutCleaner(){Staffed=false;Station={};}
 
 private:
+    bool Staffed=true;
     static constexpr double Degrees=57.29577951308232, Tau=6.283185307179586;
     struct FTrack { FPoint P,V,Goal; };
     FPoint LastDiver{},LastBoat{},Swim{},Wake{};
@@ -92,7 +100,10 @@ private:
         const double D=V.Sq();
         return D>Speed*Speed ? V*(Speed/std::sqrt(D)) : V;
     }
-    static double Radius(int I) { return I==Turtle ? .93 : I<School ? .17 : .12; }
+    // The single resident uses the northern territory, not a Swarm slot.
+    static constexpr int Resident=Turtle+1;
+    static double Radius(int I) { return I==Resident ? .05 : I==Turtle ? .93 : I<School ? .17 : .12; }
+    static double DiverRadius(int I) { return Radius(I)+(I==Turtle ? .91 : .69); }
     struct FReach { FPoint Low,High; };
 
     // Surveyed clear water relative to the anchorage. The full turning
@@ -121,7 +132,7 @@ private:
         if (B.X*B.X+B.Y*B.Y<Keel*Keel) P.Z=Clip(P.Z,L.Z,Boat.Z-1.22-Radius(I));
         if (!Wet) return;
         const FPoint D=P-Diver;
-        const double R=Radius(I)+(I==Turtle ? .91 : .69);
+        const double R=DiverRadius(I);
         if (D.Sq()>=R*R) return;
         const double Range=std::sqrt(R*R-D.Z*D.Z);
         const double Rho=std::sqrt(D.X*D.X+D.Y*D.Y);
@@ -238,13 +249,16 @@ private:
             const FPoint Motion=(W-FPoint{S.X,S.Y,S.Z})*(1./Dt);
             const bool Shell=I==Turtle;
             const double Speed=std::sqrt(Motion.X*Motion.X+Motion.Y*Motion.Y);
-            const double Turn=Speed>.035 ? std::remainder(Course(Motion)-S.Yaw,360.) : 0.;
+            const double Offer=I==Station.Client ? Station.Present() : 0.;
+            const double Move=Speed>.035 ? std::remainder(Course(Motion)-S.Yaw,360.) : 0.;
+            const double Turn=Move*(1.-Offer)+Offer*std::remainder(180.-S.Yaw,360.);
             const double Rate=Shell ? 73. : 305.;
             const double Twist=Clip(Turn*(Shell ? 5. : 12.),-Rate,Rate);
             S.Yaw+=Twist*Dt;
             const double Lift=Shell ? 12. : 24.;
             double Pitch=Clip(Degrees*std::atan2(Motion.Z,Speed+.08),-Lift,Lift);
             if (I>=School && !Shell) Pitch-=Clip((.24-Speed)*110.,0.,23.);
+            Pitch=Pitch*(1.-Offer)+Offer*(19.+1.8*std::sin(Time*2.7));
             S.Pitch+=(Pitch-S.Pitch)*Dt*(Shell ? 3. : 8.);
             const double Lean=Clip(Twist*(Shell ? .36 : .125),-19.,19.);
             S.Roll+=(Lean-S.Roll)*Dt*(Shell ? 3. : 7.);
@@ -253,10 +267,183 @@ private:
         S.Stroke=I==Turtle ? Beat : 0.;
     }
 
+    // A client leaving the station must not get herded into a corner of
+    // the crown. Cross the swimmer's course early if the near side runs
+    // out of water. Do not rely on pushing the fish across an edge later.
+    FPoint Slipstream(FPoint P,FPoint Diver,FPoint Free) const
+    {
+        const double Speed=std::hypot(Swim.X,Swim.Y);
+        const FPoint D=P-Diver;
+        if (Speed<.4 || D.Sq()>10. || std::abs(D.Z)>.93) return Free;
+        const FPoint Side{-Swim.Y/Speed,Swim.X/Speed,0.};
+        const double Ahead=D.X*Side.Y-D.Y*Side.X;
+        const double Offset=D.X*Side.X+D.Y*Side.Y;
+        if (Ahead<0. || Ahead>2.25 || std::abs(Offset)>1.18) return Free;
+        const FReach Box=Territory(School+6);
+        const auto Room=[&](double Sign)
+        {
+            const FPoint Q=P+Side*(Sign*1.04-Offset);
+            return std::min({Q.X-Box.Low.X,Box.High.X-Q.X,Q.Y-Box.Low.Y,Box.High.Y-Q.Y});
+        };
+        double Sign=Offset>0. ? 1. : -1.;
+        if (Room(Sign)<.08 && Room(-Sign)>Room(Sign)+.12 && Ahead>1.) Sign=-Sign;
+        const double Blend=Clip((2.25-Ahead)*2.,0.,1.)*Clip((1.18-std::abs(Offset))*4.,0.,1.);
+        const FPoint Escape=Side*((Sign*1.08-Offset)*3.2);
+        return Free*(1.-Blend)+Escape*Blend;
+    }
+
+    // A turn can put the swimmer across the escape selected by Slipstream.
+    // Cut back around the diver before the circle meets a territory edge
+    // and leaves disconnected arcs. Steer the desired velocity, so the
+    // wrasse's return to its berth cannot cancel the turn.
+    FPoint RoundDiver(int I,FPoint P,FPoint V,FPoint Diver,FPoint Wish) const
+    {
+        // Let the pair finish backing out of contact before splitting.
+        if ((I==Station.Client || I==Resident) && Station.HoldingPair()) return Wish;
+        const FPoint D=P-Diver;
+        const double Range=DiverRadius(I);
+        const double Distance=std::sqrt(D.Sq());
+        const double Closing=Clip((D.X*Swim.X+D.Y*Swim.Y+D.Z*Swim.Z)/std::max(.01,Distance),0.,1.4);
+        // Do not orbit a stationary observer. Recover the ordinary browse
+        // as the swimmer slows below the slipstream turn speed.
+        const double Motion=Clip(std::sqrt(Swim.Sq())/.4,0.,1.);
+        const double Pressure=Motion*Clip((Range+.42+.45*Closing-Distance)/.36,0.,1.);
+        if (Pressure<=0.) return Wish;
+
+        // Use the tangent angle to the padded exclusion sphere. Bias the
+        // choice of side towards the centre and behind the swimmer's kick.
+        const auto Box=Territory(I);
+        const FPoint In=(Box.Low+Box.High)*.5-P;
+        const double Across=std::hypot(D.X,D.Y);
+        if (Across<1.e-6) return Wish;
+        const FPoint Normal{D.X/Across,D.Y/Across,0.};
+        const FPoint Side{-Normal.Y,Normal.X,0.};
+        const double Out=-(Normal.X*In.X+Normal.Y*In.Y);
+        const double Blend=Pressure*Clip((Out+.12)/.65,0.,1.);
+        FPoint Lead=In+V*.16-Swim*.48;
+
+        // A swimmer following the turn can otherwise close the wall
+        // before we have crossed the leading edge of the exclusion arc.
+        const double Room=std::min({P.X-Box.Low.X,Box.High.X-P.X,P.Y-Box.Low.Y,Box.High.Y-P.Y});
+        double Burst=1.94+Clip(Range-Room,0.,.4);
+        if (I!=Resident)
+        {
+            // Keep their order along the tangent when shoulder to shoulder.
+            // Opposing turns can otherwise pin both browsers between the
+            // swimmer and a wall, unable to round either side in time.
+            const FPoint Apart=P-Tracks[I==School+6 ? School+7 : School+6].P;
+            const double Gap=std::sqrt(Apart.Sq());
+            Burst+=Clip(Gap-.4,0.,.4);
+            Lead=Lead+Apart*Clip((.72-Gap)*7.,0.,3.);
+        }
+        const double Sign=Side.X*Lead.X+Side.Y*Lead.Y>0. ? 1. : -1.;
+        const double Sine=Clip((Range+.04)/Distance,0.,1.);
+        const FPoint Escape=Side*(Sign*Sine)-Normal*std::sqrt(1.-Sine*Sine);
+        FPoint CourseAway=Wish*(1.-Blend)+Escape*(Burst*Blend);
+        // Browsers dive back to the crown under pressure; the smaller
+        // wrasse breaks high so a grazer cannot pin it against the swimmer.
+        const double Height=I==Resident ? Box.High.Z-.05 : Box.Low.Z+.05;
+        CourseAway.Z+=Pressure*(Clip((Height-P.Z)*5.,-.65,.65)-CourseAway.Z);
+
+        // Under a descending swimmer the horizontal section of the sphere
+        // opens very fast. Make room laterally while still clear in depth.
+        const double Below=Pressure*Clip((.72-Across)/.25,0.,1.);
+        if (Below<=0.) return CourseAway;
+        const double Radial=Clip((Room-.2)/Range,0.,1.);
+        const FPoint Away=Normal*Radial+Side*(Sign*std::sqrt(1.-Radial*Radial));
+        return CourseAway*(1.-Below)+Away*(Burst*Below);
+    }
+
+    // Reserve room for the next kick even above or below the fish. Near
+    // the poles of a sphere its horizontal section expands arbitrarily
+    // fast. Continue the surface along its 45-degree tangent instead:
+    // one metre of descent now costs at most one metre of sideways travel.
+    // Use the available depth as well as that lateral route. The soft
+    // margin yields to the reach of this stroke; Clear remains the hard
+    // backstop for an eye first appearing inside an occupied patch.
+    void MakeRoom(int I,FPoint Old,FPoint& Q,FPoint Diver,double Dt) const
+    {
+        constexpr double RootTwo=1.4142135623730951;
+        const double R=DiverRadius(I)+.055;
+        const double Reach=(I==Resident ? 2.46 : 2.87)*Dt;
+        const double Nearby=RootTwo*R+.20;
+        if ((Old-Diver).Sq()>Nearby*Nearby) return;
+        const FReach Box=Territory(I);
+        for (int Pass=0;Pass<6;++Pass)
+        {
+            const FPoint D=Q-Diver;
+            const double Width=std::sqrt(D.X*D.X+D.Y*D.Y);
+            FPoint N{D.X,D.Y,Clip(D.Z,-Width,Width)};
+            if (Width<1.e-7) N={Q.X<(Box.Low.X+Box.High.X)*.5 ? 1. : -1.,0.,D.Z<0. ? -1. : 1.};
+            N=N*(1./std::sqrt(N.Sq()));
+            const double Push=R-(N.X*D.X+N.Y*D.Y+N.Z*D.Z);
+            bool Moved=Push>1.e-6;
+            if (Moved) Q=Q+N*Push;
+
+            const auto Leave=[&](FPoint Other,double Gap)
+            {
+                const FPoint A=Q-Other;
+                if (A.Sq()>=Gap*Gap || A.Sq()<1.e-12) return;
+                Q=Other+A*(Gap/std::sqrt(A.Sq()));
+                Moved=true;
+            };
+            // Do not squeeze a neighbour against the advancing eye. Work
+            // only with the two browsers and resident of this crown;
+            // keep a little slack over the final separation distances.
+            if (I==Resident)
+            {
+                for (int J=School+6;J<Turtle;++J) Leave(Tracks[J].P,.205);
+            }
+            else
+            {
+                Leave(Tracks[I==School+6 ? School+7 : School+6].P,.30);
+                if (Staffed) Leave(Station.Location(),.205);
+            }
+            if (!Moved) break;
+            Q.X=Clip(Q.X,Box.Low.X,Box.High.X);
+            Q.Y=Clip(Q.Y,Box.Low.Y,Box.High.Y);
+            Q.Z=Clip(Q.Z,Box.Low.Z,Box.High.Z);
+            Q=Old+Limited(Q-Old,Reach);
+        }
+    }
+
+    void Tend(double Dt,FPoint Diver,FPoint Boat,bool Wet)
+    {
+        const FPoint P=Station.Location(),V=Station.Drift();
+        FPoint Avoid=Wet ? Dodge(P-Diver,V-Swim,1.42,6.)+Slide(Resident,P,Diver,Swim) : FPoint{};
+        for (int I=0;I<=Turtle;++I)
+        {
+            const FPoint D=P-Tracks[I].P;
+            if (D.Sq()<2.) Avoid=Avoid+Dodge(D,V-Tracks[I].V,Radius(I)+.23,1.84);
+        }
+        if (Wet) Avoid=Slipstream(P,Diver,Avoid);
+        const auto Escape=[&](FPoint Wish){return Wet ? RoundDiver(Resident,P,V,Diver,Wish) : Wish;};
+        Station.Swim(Dt,Time,Swarm,Avoid,Escape,[&](FPoint& Q,int Partner)
+        {
+            if (Wet && Ready && !Station.HoldingPair()) MakeRoom(Resident,P,Q,Diver,Dt);
+            Clear(Q,Resident,Diver,Wet,Boat);
+            for (int Pass=0;Pass<6;++Pass)
+            {
+                bool Moved=false;
+                for (int I=Turtle;I>=0;--I) if (I!=Partner)
+                {
+                    const FPoint Delta=Q-Tracks[I].P;
+                    const double Gap=Radius(Resident)+Radius(I)+.008;
+                    if (Delta.Sq()>=Gap*Gap) continue;
+                    Q=Tracks[I].P+(Delta.Sq()<1.e-12 ? FPoint{Gap,0.,0.} : Delta*(Gap/std::sqrt(Delta.Sq())));
+                    Clear(Q,Resident,Diver,Wet,Boat);
+                    Moved=true;
+                }
+                if (!Moved) break;
+            }
+        });
+    }
+
     void Advance(const FPilotChart& Survey,double Dt,FPoint Diver,FPoint Boat,bool Wet)
     {
         Time+=Dt;
         Paddle(Dt);
+        if (Ready && Staffed) Station.Decide(Dt,Time,Tracks,School+6,Diver,Swim,Wet,Boat,Wake);
         FPoint Centre{},Flow{};
         for (int I=0;I<School;++I)
         {
@@ -311,18 +498,31 @@ private:
                         V=V+Delta*(3.25*(Gap-std::sqrt(Next.Sq()))/std::sqrt(.01+Delta.Sq()));
                 }
             }
+            if (Wet && I>=School+6 && !Shell) V=Slipstream(T.P,Diver,V);
+            if (I==Station.Client) V=Station.Steer(T.P,V);
+            else if (I>=School+6 && !Shell && Station.Client>=0)
+            {
+                // Leave the active pair a way out. Otherwise a second
+                // browser can cross the wrasse's line of withdrawal.
+                V=V+Dodge(T.P-Station.Berth,T.V,.76,3.8);
+            }
             const double Rise=Shell ? .19 : Fish ? .46 : .34;
             V.Z=Clip(V.Z,-Rise,Rise);
             Want[I]=Limited(V,Shell ? 1.18 : Fish ? 2.18 : 1.41);
+            if (Wet && I>=School+6 && !Shell) Want[I]=RoundDiver(I,T.P,T.V,Diver,Want[I]);
         }
         if (Ready) for (int I=0;I<=Turtle;++I)
         {
             auto& T=Tracks[I];
             T.V=T.V+(Want[I]-T.V)*(Dt*(I==Turtle ? 4. : 9.));
+            const FPoint Old=T.P;
             T.P=T.P+T.V*Dt;
+            if (Wet && I>=School+6 && I<Turtle && !(I==Station.Client && Station.HoldingPair()))
+                MakeRoom(I,Old,T.P,Diver,Dt);
         }
         Separate(Diver,Wet,Boat);
         for (int I=0;I<=Turtle;++I) Pose(I,Dt);
+        if (Staffed) Tend(Dt,Diver,Boat,Wet);
         Ready=true;
     }
 

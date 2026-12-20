@@ -45,6 +45,8 @@ For native play instead, close the station and use `MORNE_EDITOR_GAME=1 ./play.s
 
 ## Optional route notes · spoilers
 
+**Before taking either photograph:** walk to the launch, board, take the wheel and use **N** for the little reef. Stop the motor, fit the cylinder at the rack and go over the rail. From the swimming stop, turn back towards the launch. The two striped grazers work the crown partway back. Stay a body length or two away and let the smaller blue fish come up to one of them. Look away and come back; it doesn't wait for the camera. Nothing here spends a photograph or requires the case.
+
 1. After the shore photograph, close the book and follow the orange webbing inland. At each rope look toward the anchor, use **E**, climb with **W** or descend with **S**. Rest by releasing the controls. At the high station hold the shot until the moving foam separates from the gap. If the shutter won't take, wait for the gap and try again.
 2. Turn toward the bag by the windsock, use **E** and wait for the wing. Release the keys, hold **W** to run, then let go once clear. **J** resumes assistance after steering. On the beach, find the two rails of the launch, face them and use **E**. Walk up the deck or use **J**. Inspect and repack case 26 before taking the wheel.
 3. For the separate shallow reef, **N** at the wheel steers to the cleaning station. For the second bearing, take **both** photos and examine the case dial. **J** at the wheel takes the launch to the cut; at rest press **J** again. At the next stop use **E** to leave the helm, **N** to approach the rack, **E** to fit the kit, **J** to approach the ladder and **E** to enter the water.

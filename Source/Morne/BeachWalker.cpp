@@ -615,7 +615,7 @@ void ABeachWalker::Tick(float Seconds)
         ++SkyUpdates;
     }
     Clock=Recorder ? GetWorld()->GetTimeSeconds() : Clock+Dt;
-    const bool Rehearsal=StreamMix && !StreamArmed;
+    Rehearsal=StreamMix && !StreamArmed;
     if(Rehearsal)PrepareStream();
     else if(StreamMix)MonitorStream();
     const bool Scripted=Recorder && Recorder->Camera(Dt,*PC);

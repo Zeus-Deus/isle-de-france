@@ -30,6 +30,7 @@ def prepare(root):
     for key in ('geology','contact','tracks','shirt','sole','windrow','litter','field','deposition','datum','comber','flume','backtrace','wetlace','wetrim','wet_toe','lodgement','tidegrid','capillary','rafts','crumble','library'):run('coast/'+key,compiled)
     run('expedition/drygarden',compiled,compiled)
     run('expedition/warmrail',compiled,compiled)
+    run('expedition/cleaner',compiled,compiled)
     run('coast/foley',root/'refs')
 
 
@@ -39,6 +40,8 @@ def validate(root):
     run('tests/check_dry_garden_assets',root/'compiled')
     run('tests/check_ornata_assets',root/'compiled')
     run('tests/check_warm_rail_assets',root/'compiled')
+    run('tests/check_cleaner_assets',root/'compiled')
+    run('tests/check_cleaner_player')
     run('tests/check_garden_graph',root/'compiled')
     run('tests/check_return_arch',root/'compiled')
     run('tests/check_branch_mesh',root/'compiled')
