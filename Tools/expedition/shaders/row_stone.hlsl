@@ -48,6 +48,7 @@ float crossRoute=min(abs(plan.x-34.63),abs(plan.x-46.19));
 float threshold=min(abs(plan.x-79.48),abs(plan.x-97.74));
 traffic=min(traffic,min(crossRoute,threshold+max(0.,plan.y+11.85)));
 float wear=(1.-smoothstep(.19,.81,traffic+.17*(ash.g-.5)))*saturate(face.z)*saturate(2.-3.*p.z);
+float glazed=saturate(clay+slip);
 // Water finds the bed joints. It leaves iron or lime there and carries a
 // little down the block below, so a stain has a source and a direction.
 // These are the courses wall() lays, in hall metres.
@@ -64,6 +65,40 @@ float reach=.045+.50*smoothstep(.42,.72,thread.r)*smoothstep(.5,.8,spring.g+.25*
 float trail=smoothstep(.36,.62,.62*thread.g+.38*hair.r)*exp(-pow(below/reach,1.4));
 float ferric=saturate(wet*(trail*.92+.55*exp(-below/.016))*(.72+.56*pore.b))*upright;
 float crust=saturate(smoothstep(.61,.76,spring.b)*(1.-wet)*exp(-below/(.012+.10*smoothstep(.35,.8,thread.b)))*(.35+.6*hair.g+.4*pore.g))*step(p.z,2.705)*upright;
+// Damp climbs out of the ground, further in some places than others, and
+// leaves its salts where it dries. The market's island counters stay drier.
+float above=p.z-.32;
+float island=step(-11.3,plan.y)*step(plan.y,-10.6)*step(26.7,plan.x)*step(plan.x,57.6);
+float4 soak=Texture2DSample(Flecks,FlecksSampler,float2(run*.143+.37,.058*p.z+.61));
+float4 tide=Texture2DSample(Flecks,FlecksSampler,float2(run,p.z)*.55+float2(.23,.47));
+float climb=(.24+.40*smoothstep(.34,.68,soak.r)+.10*(spring.g-.5))*(1.-.7*island);
+// It gets further along a bed joint than through the block over it.
+float seam=exp(-min(abs(p.z-.63),abs(p.z-1.065))/.03);
+float edge=above+.20*(tide.r-.5)+.17*(tide.g-.5)+.10*(pore.g-.5)-.07*seam;
+float damp=(1.-smoothstep(climb-.30,climb+.06,edge))*(.72+.28*exp(-above/.16))*upright*(1.-.8*glazed);
+// The flags drink from the same ground. Follow the hall's two faces, then
+// the narrower street's.
+float inside=step(26.7,plan.x)*step(plan.x,57.6);
+float near=min(plan.y-lerp(-12.934,-15.46,inside),lerp(-10.79,-9.489,inside)-plan.y);
+float skirt=(1.-smoothstep(.02,.16+.34*soak.b+.20*(tide.r-.5),near+.12*(tide.g-.5)))*saturate(face.z)*step(p.z,.36);
+damp=max(damp,.85*skirt);
+float salt=exp(-pow(abs(edge-climb-.04)/.075,2.))*smoothstep(.47,.60,.45*pore.b+.35*pore.g+.20*soak.g)*smoothstep(.42,.60,soak.g)*upright*(1.-glazed);
+float grime=max(exp(-max(0.,above)/(.022+.035*ash.g))*upright,.8*exp(-max(0.,near)/.03)*saturate(face.z)*step(p.z,.36));
+// Point and chisel. One hand per course; the slow patches wear it away. The
+// strokes come from a texture so they fade with distance and never shimmer.
+float hand=frac(bed*7.31+.17)*2.-1.;
+float2 blow=normalize(float2(.45+.35*hand,hand<0.?-1.:1.));
+float2 onwall=float2(run,p.z)+.012*(ash.rg-.5);
+float2 swing=float2(dot(onwall,blow)*.085,dot(onwall,float2(-blow.y,blow.x))*.92)+bed*float2(.31,.77);
+float cutA=Texture2DSample(Flecks,FlecksSampler,swing).b;
+float cutB=Texture2DSample(Flecks,FlecksSampler,swing+float2(0.,.0032)).b;
+float2 tool=float2(cutA-.5,clamp((cutA-cutB)*3.4,-.5,.5));
+float dressed=upright*(1.-glazed)*struck*(1.-.55*damp)*smoothstep(.20,.46,ash.b+.25*(patchy.r-.5));
+float3 course=abs(normal2.y)>abs(normal2.x)?float3(-.92718385,-.37460659,0.):float3(.37460659,-.92718385,0.);
+float3 across=course*-blow.y+float3(0.,0.,blow.x);
+slope+=1.15*dressed*tool.y*float2(dot(across,Parameters.TangentToWorld[0]),dot(across,Parameters.TangentToWorld[1]));
+// The same cut face again, close to, for somebody standing at the wall.
+float close=dot(Texture2DSample(Lava,LavaSampler,float2(run,p.z)*4.3+bed).rgb,float3(.33,.34,.33))/.0345;
 float rub=(1.-smoothstep(.04,.22,abs(p.z-1.168+.026*(pore.r-.5))))*clay;
 float cracks=smoothstep(.58,.79,.43*mark.b+.57*pore.b);
 float chipped=saturate(.89*cracks+.25*ash.r-.081);
@@ -72,14 +107,19 @@ float age=.80+.38*ash.b+.17*(pore.g-.5);
 float3 clayFace=Source.rgb*age;
 float3 pigment=lerp(clayFace,clayFace*clamp(.65+rock.rgb*2.9,.61,1.6),.61*basalt+.23*lime);
 pigment*=lerp(float3(1.,1.,1.),float3(.88,.63,.39),ferric*(1.-.81*slip));
-pigment=lerp(pigment,float3(.43,.40,.33),crust*.46*(1.-slip));
+pigment=lerp(pigment,float3(.43,.40,.33),crust*.30*smoothstep(.45,.58,.6*pore.g+.4*tide.b)*(1.-slip));
 pigment=lerp(pigment,float3(.358,.222,.134),.31*clay*chipped);
+pigment*=lerp(1.,clamp(.55+.45*close,.62,1.42),.55*upright*(1.-glazed));
+pigment*=1.+.22*dressed*tool.x;
+pigment*=lerp(float3(1.,1.,1.),float3(.50,.51,.47),damp*.80);
+pigment=lerp(pigment,float3(.46,.44,.39),salt*.24);
+pigment*=1.-.48*grime;
 float flour=(1.-smoothstep(1.4,3.9,length(plan-float2(97.73,-14.45))))*saturate(face.z);
 float dust=smoothstep(.44,.77,.56*ash.r+.44*pore.g)*flour;
 pigment=lerp(pigment,float3(.60,.54,.39),dust*.21);
 float smoothness=1.-.67*glaze-.28*wear;
 Nrm=normalize(float3((slope*struck*(.92-.58*lime-.74*clay)+.17*grain+.11*(pore.rg-.5))*smoothness,1.));
-Rough=clamp(.75+.19*(rock.a-.52)+.088*(pore.b-.5)-.49*glaze-.188*wear-.083*rub+.071*dust,.147,.96);
+Rough=clamp(.75+.19*(rock.a-.52)+.088*(pore.b-.5)-.49*glaze-.188*wear-.083*rub+.071*dust-.21*damp+.06*salt,.147,.96);
 Spec=clamp(.27+.13*glaze+.04*wear,.24,.46);
 Cavity=clamp(.93-.16*cracks-.063*max(-face.z,0.)+.075*(pore.g-.5),.55,1.);
 return clamp(pigment*(1.-.085*wear-.18*cracks),.004,.76);

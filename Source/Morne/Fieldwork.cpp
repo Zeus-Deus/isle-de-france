@@ -1,4 +1,5 @@
 #include "Fieldwork.h"
+#include "FirstLead.h"
 #include "BeachWalker.h"
 #include "Spur.h"
 #include "Downwind.h"
@@ -292,7 +293,7 @@ void FFieldwork::Spread(int32 Id,bool Moving)
 }
 void FFieldwork::StopSteering()
 {
-    Seeking=false;
+    Seeking=Leading=false;
     if(W.Spur)W.Spur->Cancel();
     if(W.Launch)W.Launch->Cancel();
 }
@@ -438,6 +439,21 @@ FString FFieldwork::Approach(const FString& Target)
     if(!Visible(Id,false))return TEXT("unknown_target");
     StopSteering();ToStation=Id;Seeking=true;TimeLeft=15.;W.Touring=false;return {};
 }
+bool FFieldwork::LeadToCamera(bool Returning)
+{
+    using FLead=Lemuria::FFirstLead;
+    if(Stations.IsEmpty() || AtRest() || Advance>0.f || (W.Sail && W.Sail->Active()) ||
+       (W.Launch && (W.Launch->On() || W.Launch->Swimming() || W.Launch->Near())))return false;
+    const auto Way=FLead::Choose(Notes.Count(),Returning,FVector::Dist2D(W.GetActorLocation(),Stations[0].StandHere()));
+    if(Way==FLead::EWay::Trail)return false;
+    if(Way==FLead::EWay::Back)
+    {
+        if(!Follow(TEXT("shore")).IsEmpty())return false;
+        Leading=true;return true;
+    }
+    StopSteering();ToStation=0;Seeking=true;TimeLeft=15.;W.Touring=false;
+    return true;
+}
 FString FFieldwork::Follow(const FString& Target)
 {
     if(W.Sail && W.Sail->Active())
@@ -521,7 +537,11 @@ void FFieldwork::Controls(float Dt,APlayerController& PC)
         if(Notes.Open)Signal(!Listening?TEXT("open"):Story.Sent(Aside)?TEXT("close"):TEXT("second"));
         else if(W.Sail && W.Sail->Active())W.Sail->Guide();
         else if(!Route().IsEmpty())StopSteering();
-        else Follow(PC.IsInputKeyDown(EKeys::LeftShift)||W.Remote.Is(FSurveyInput::Brisk)?TEXT("shore"):TEXT("inland"));
+        else
+        {
+            const bool Returning=PC.IsInputKeyDown(EKeys::LeftShift)||W.Remote.Is(FSurveyInput::Brisk);
+            if(!LeadToCamera(Returning))Follow(Returning?TEXT("shore"):TEXT("inland"));
+        }
     }
     Focus=PC.IsInputKeyDown(EKeys::Q)||PC.IsInputKeyDown(EKeys::RightMouseButton)||W.Remote.Is(FSurveyInput::Focus);
     const bool Diving=W.Launch && W.Launch->HasTools();
@@ -557,7 +577,17 @@ bool FFieldwork::Travel(float Dt,FVector& Walk)
             Walk=Delta.GetSafeNormal2D()*FMath::Clamp(Delta.Size2D()/52.,.26,1.);
         }
     }
-    else if(W.Spur && !Notes.Open && W.Spur->Walk(Dt,Walk))return true;
+    else if(W.Spur && !Notes.Open)
+    {
+        const bool Free=Walk.SizeSquared()<=.06;
+        if(W.Spur->Walk(Dt,Walk))return true;
+        if(Leading)
+        {
+            const double Left=FVector::Dist2D(W.GetActorLocation(),Stations[0].StandHere());
+            Seeking=Free && Lemuria::FFirstLead::Finish(Leading,!W.Spur->Goal().IsEmpty(),Left);
+            Leading=false;ToStation=0;TimeLeft=15.;
+        }
+    }
     if(Notes.Open && Offered && !Listening)
     {
         Leaving=Walk.SizeSquared()>.06?Leaving+Dt:0.f;

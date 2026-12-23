@@ -16,7 +16,7 @@ float3 through=exp(-path*float3(.10,.62,2.10));
 float line1=exp(-pow((up-.625)/.022,2.));
 float3 amber=through*(20.+30.*up+46.*near*(.35+.65*up))+float3(30.,15.,3.5)*line1;
 // Opal scatters: it is lit all through, most by the flames, least at the foot.
-float3 opal=lerp(float3(.96,.95,.90),float3(.90,.97,1.),up)*(17.+24.*up+52.*near*(.30+.70*up))*(.90+.10*face);
+float3 opal=lerp(float3(.80,.92,1.),float3(.97,.99,1.),up)*(23.+17.*up+34.*near*(.25+.75*up))*(.66+.34*face);
 float3 body=lerp(opal,amber,oil);
 // Polished outside. It shows the dim hall and the next lamp either way along.
 float3 back=reflect(-eye,n);
@@ -26,7 +26,7 @@ float glint=pow(max(along,other),900.);
 float sheen=.05*pow(max(along,other),40.);
 float fres=.04+.96*pow(1.-face,5.);
 // The hall in an amber wall comes back amber.
-Glow=body*(1.-.6*fres)+lerp(float3(9.,8.,6.5),float3(9.,4.,.9),oil)*fres+float3(1.,.93,.80)*120.*glint
+Glow=body*(1.-.6*fres)+lerp(float3(9.,8.,6.5),float3(9.,4.,.9),oil)*fres+float3(1.,.93,.80)*lerp(38.,120.,oil)*glint
     +lerp(float3(1.,.95,.86),float3(1.,.42,.07),oil)*120.*sheen;
 Rough=.22;
 Spec=.30;

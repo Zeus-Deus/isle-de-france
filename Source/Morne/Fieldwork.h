@@ -76,6 +76,8 @@ private:
     int32 Printed=0;
     double LastTurn=0,LastPitch=0;
     bool Seeking=false,Focus=false,AllowSave=false;
+    bool Leading=false;
+    bool LeadToCamera(bool Returning);
     // A new print is held up once. Walking on for a moment lowers it again;
     // a book the player opened stays until they put it away.
     bool NewPrint=false,Offered=false;

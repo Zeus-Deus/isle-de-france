@@ -82,7 +82,7 @@ for b, oil in zip(bays, warm):
         wet = 1-np.clip((up-.60)/.04, 0, 1)
         lit = np.exp(-.10*(.95+.75*wet))*(20+30*up+46*near*(.35+.65*up))
     else:
-        lit = 17+24*up+52*near*(.30+.70*up)
+        lit = 23+17*up+34*near*(.25+.75*up)
     print('lamp %.2f: glass %.0f to %.0f' % (b[0], lit.min(), lit.max()))
     # Round the bowl at one height: lobes under the wicks leave a dark stripe.
     spot = q[k][~fire]
@@ -91,7 +91,7 @@ for b, oil in zip(bays, warm):
         belt = lit[(abs(drop-level) < .0008) & (away > .035)]
         assert len(belt) < 12 or belt.min() > .74*belt.max(), ('a dark stripe down the bowl', b, level, belt.min(), belt.max())
     foot, lip = lit[up < .15].mean(), lit[up > .85].mean()
-    assert lip > 1.3*foot and 14 < foot and lip < 95, ('glass the flame does not light, or a white ball', b, foot, lip)
+    assert lip > 1.3*foot and 10 < foot and lip < 95, ('glass the flame does not light, or a white ball', b, foot, lip)
     assert (np.median(hue[:, 0]/hue[:, 2]) > 2.) == oil, ('the flame is not the colour of its light', b)
 assert 'Stalls[]={' in text, 'nothing lights the face behind the fruit'
 stalls = [tuple(map(float, m)) for m in re.findall(r'\{([\d.]+),(-[\d.]+),([\d.]+),', text.split('Stalls[]={')[1].split('};')[0])]

@@ -269,9 +269,27 @@ def weigh(a):
             # Down the whole arm, or the cap still stands out like a pad.
             use = w[:, names['upperarm_'+side]]/total*(s == 2)
             p -= off*((.27*fade(along, .20, .08)+.17*fade(along, .27, .17)*fade(along, -.06, .03))*use)[:, None]
+            # A sleeve narrows to the elbow. This one widened, and with the
+            # rolled cuff it read as a balloon on either side of the joint.
+            W = a.J['hand_'+side]
+            fore = unit(W-E)
+            low = np.maximum(0, (p-E)@fore)
+            near = p-S-np.clip((p-S)@axis, 0, np.linalg.norm(E-S))[:, None]*axis
+            over = p-E-low[:, None]*fore
+            past = fade(along, np.linalg.norm(E-S)-.045, np.linalg.norm(E-S)+.045)
+            spoke = near*(1-past)[:, None]+over*past[:, None]
+            arm = w[:, [names['upperarm_'+side], names['lowerarm_'+side]]].sum(1)/total*(s == 2)
+            p -= spoke*(.21*fade(along, .10, .22)*fade(low, .30, .16)*arm)[:, None]
             # The yoke stood proud of the shoulder. Let it lie down.
             near = g(np.linalg.norm(p-S-.03*axis, axis=1), 0, .075)*(s == 2)
             p[:, 2] -= .017*near*fade(p[:, 2], S[2]+.005, S[2]+.050)
+            # From the neck the line only falls. The cap used to climb again
+            # over the joint and sat there like a ball.
+            side_y = np.sign(S[1])*p[:, 1]*STATURE
+            press = np.interp(side_y, [.120, .135, .150, .165, .180, .195, .210, .225, .240],
+                              [1., .88, .82, .75, .70, .72, .81, .92, 1.])
+            rise = np.maximum(0, p[:, 2]-S[2]+.021)
+            p[:, 2] -= rise*(1-press)*(s == 2)*fade(p[:, 0], -.17, -.13)
         # Her neck fills the collar behind as well as in front.
         back = (s == 2)*fade(p[:, 2], 1.375, 1.41)*fade(p[:, 2], 1.47, 1.455)*fade(p[:, 0], -.035, -.075)*(abs(p[:, 1]) < .10)
         p[:, 0] += .024*back
@@ -375,7 +393,7 @@ def atlas(a, out):
     dark = fade(r, 6.0, 5.6)[..., None]
     tex[area] *= 1-dark*(1-np.array([.60, .56, .60]))
     white = (1-dark)*fade(r, 14, 9)[..., None]
-    tex[area] += (np.array([232, 226, 214])-tex[area])*.45*white
+    tex[area] += (np.array([232, 226, 214])-tex[area])*.78*white
     left, top, w, _ = TILES['wax']
     tex[top-16:top+w+16, left-16:left+w+16] = printed(rng, w+32)
     meta = PngImagePlugin.PngInfo()

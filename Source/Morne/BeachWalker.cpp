@@ -1,4 +1,5 @@
 #include "BeachWalker.h"
+#include "FirstLead.h"
 #include "BeachRecorder.h"
 #include "Fieldwork.h"
 #include "Spur.h"
@@ -605,7 +606,7 @@ void ABeachWalker::Tick(float Seconds)
         UpdateSound();
         return;
     }
-    const float Dt=FMath::Min(Seconds,.07f);
+    const float Dt=Lemuria::FFrameTime::Of(Seconds);
     // The automatic cubemap on a cold launch may precede the sky material.
     // Refresh only the fixed fallback, once, after the first visible draws.
     // Live sky is filtered in time slices by the renderer instead.
