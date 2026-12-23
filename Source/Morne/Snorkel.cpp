@@ -39,8 +39,8 @@ void FSkiff::StandShadow()
 
 void FSkiff::Fins(bool Show)
 {
-    const double Run=Show && Court.Inside?Lemuria::FWeir::Local(Swimmer.X,Swimmer.Y).X:0.;
-    Stowage=FBoard::Ease(78.1,80.34,Run);
+    const auto P=Lemuria::FWeir::Local(Swimmer.X,Swimmer.Y);
+    Stowage=Show && Court.Inside?(Lemuria::FGlassRow::Beside(P.X,P.Y)?1.:FBoard::Ease(78.1,80.34,P.X)):0.;
     for(int32 I=0;I<2;++I)
     {
         W.Body[3*I]->SetHiddenInGame(Show);
@@ -80,6 +80,16 @@ bool FSkiff::SwimStep(float Dt,FVector Walk,bool Down,bool Up)
     const bool Here=!W.StreamMix || W.Remote.Awake;
     if(DryGardenLogic.Busy() && (!Walk.IsNearlyZero(.09) || Down || Up))DryGardenLogic.Abort();
     if(Knock.Busy() && (!Walk.IsNearlyZero(.09) || Down || Up))Knock.Cancel(W.Field->StoryState().Shift.Ledger);
+    if(WardDesk.Busy() && (!Walk.IsNearlyZero(.09) || Down || Up))WardDesk.Cancel();
+    if(Copying() && (!Walk.IsNearlyZero(.09) || Down || Up))CancelCopy();
+    if(SpareCarry.Busy() && (!Walk.IsNearlyZero(.09) || Down || Up))SpareCarry.Cancel();
+    if(Knock.Busy() || WardDesk.Busy() || Copying() || SpareCarry.Busy())
+    {
+        // The feet stay planted until the hand clears the desk or rack.
+        // Suppress drift as well as input while CourtStep is suspended.
+        Walk=FVector::ZeroVector;Down=Up=false;Swimmer.Rest();
+    }
+    if(SpareCarry.Occupied())Down=Up=false;
     if(!Swimming())
     {
         if(!Here || ToBoat || P.Y> -340. || W.Ground> -91.f || W.Field->AtRest() || Walk.IsNearlyZero(.05))return false;
@@ -120,14 +130,13 @@ bool FSkiff::SwimStep(float Dt,FVector Walk,bool Down,bool Up)
         }
         if(Stroke.Arrived && (!ToRail || (!S.Wet && (!SwimLook || Faces(FVector(-52.,-111.,65.),.89)))))ToRail=ToReef=false;
     }
-    const auto Bay=[this](double X,double Y,double Eye)
+    const auto Bay=[this,&S](double X,double Y,double Eye)
     {
         // Never derive a dive limit from the colour of the water. Stay
         // outside the hull, outboard and ladder until grabbing the rail.
-        const auto InBoat=Lemuria::FTow::Local(Crew.Hull,X,Y);
-        if(!Lemuria::FTow::Free(InBoat.X,InBoat.Y))return -1.;
+        if(!Lemuria::FTow::Open(Crew.Hull,S.X,S.Y,X,Y))return -1.;
         if(!Allows(FVector(X,Y,Eye)*100.))return -1.;
-        return FMath::Min(Chart.RadiusDepth(X,Y),Garden.Depth(Chart,X,Y));
+        return FMath::Min(Chart.SwimDepth(S.X,S.Y,X,Y,S.Wet),Garden.Depth(Chart,X,Y));
     };
     S.ShoreFooting=Chart.Sand(S.X,S.Y)<.92;
     if(Court.Inside || Court.Following() || Lemuria::FRefuge::Near(S))
@@ -172,7 +181,7 @@ bool FSkiff::SwimStep(float Dt,FVector Walk,bool Down,bool Up)
     // At speed a kick carries the loaded hips down the line even when
     // looking sideways. Sculling in place frees the shoulders to turn.
     const double Offset=FMath::FindDeltaAngleDegrees(TrimYaw,W.Aim.Yaw);
-    if(Court.OnPull() || DryGardenLogic.Busy() || Knock.Busy())return true; // eyes are free; keep the loaded shoulder at the handle
+    if(Court.OnPull() || DryGardenLogic.Busy() || Knock.Busy() || WardDesk.Busy() || Copying() || SpareCarry.Busy())return true; // eyes are free; keep the loaded shoulder at the handle
     if(S.Equipped)
     {
         const double Limit=FMath::Lerp(85.,25.,FBoard::Ease(.24,1.21,FMath::Sqrt(S.U*S.U+S.V*S.V)));
@@ -325,8 +334,9 @@ void FSkiff::SwimPose(float Dt)
         if(Weight>0.)Hand=FQuat::Slerp(Hand,FRotationMatrix::MakeFromZX(-Up+Ahead*.26,-Across*Side).ToQuat(),Weight);
         Uncurl[I]=0.;
         if(!I && (Court.GripTime>0. || DryGardenLogic.Busy()))GateHand(Wrist,Hand,Shoulder);
-        if(!I && Knock.Busy())DeskArm(Shoulder,Wrist,Hand,Hinge);
-        if(!I && Wearing && MaskLift>0. && MaskLift<1.)Unseal(Shoulder,Wrist,Hand,Hinge);
+        if(!I && (Knock.Busy() || WardDesk.Busy() || Copying()))DeskArm(Shoulder,Wrist,Hand,Hinge);
+        if(SpareCarry.Occupied())BearArm(I,Shoulder,Wrist,Hand,Hinge);
+        else if(!I && Wearing && MaskLift>0. && MaskLift<1.)Unseal(Shoulder,Wrist,Hand,Hinge);
         else if(Wearing && (!I || DrawLamp>0.))DiveArm(I,Shoulder,Wrist,Hand,Hinge);
         else Sleeve(I,Scull[I],Shoulder,FTransform(Hand,Wrist,FVector(1.,Side,1.)),Hinge,Hand.GetAxisY());
         if(S.Surface-S.Z<.47 && !Court.Standing())
@@ -346,7 +356,9 @@ void FSkiff::WaterLens(bool Active)
     const auto P=Lemuria::FWeir::Local(Here.X,Here.Y);
     const bool Under=Active && (Court.Inside || (InPreview && SeaCheck>97 && P.X>=-3.));
     const double Shade=Under?FBoard::Ease(-3.,8.,P.X):0.;
-    const bool Pool=Under && P.X>72.;
+    // Both passages are below sea level. The surface above the market
+    // cannot submerge this eye, even on the way back towards the coast.
+    const bool Pool=Under && (P.X>72. || Lemuria::FGlassRow::Beside(P.X,P.Y));
     const double Zone=Active?1.-FBoard::Ease(37.,53.,FMath::Sqrt(P.X*P.X+P.Y*P.Y)):0.;
     const auto Level=[this,World,Pool](double X,double Y)
     {

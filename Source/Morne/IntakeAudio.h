@@ -2,11 +2,12 @@
 #include <cmath>
 #include <algorithm>
 #include <cstdint>
+#define LEMURIA_PROOF_SOUNDS 1
 
 namespace Lemuria
 {
 // In-world sources only. A hammered tongue and its sympathetic modes, a
-// small wet baffle, air entrained at the landing, a pair of ratchet rollers.
+// small wet baffle, air entrained at the landing and the ratchet rollers.
 // Game-thread mix, stereo at 48 kHz. Leave the surf untouched at distance.
 class FIntakeAudio
 {
@@ -33,7 +34,9 @@ class FIntakeAudio
         FMode Pawl,Wood;
         int Frame=-1,Pin=0;
         float Pan=0.f,Gain=0.f,Drive=0.f;
-    } Rollers[2];
+    } Rollers[4];
+    FMode Brass,Block;
+    float CatchSide=0.f;
     std::uint32_t Seed=902543u;
     int Voice=0,Gap=0,Wait=-1;
     float Flow=0.f,Target=0.f,Noise=0.f,Deep=0.f,Bias=0.f,Pan=0.f,Reach=0.f,Strength=0.f;
@@ -48,6 +51,12 @@ class FIntakeAudio
     {
         if(!std::isfinite(Metres) || Metres<0. || Metres>=16.)return 0.f;
         return std::min(1.f,(16.f-Metres)*.22f)/std::sqrt(1.f+.29f*Metres*Metres);
+    }
+    void Feed(int Id,float Range,float Side)
+    {
+        if(!std::isfinite(Side))return;
+        auto& R=Rollers[Id];R.Gain=DistanceGain(Range);
+        R.Pan=std::clamp(Side,-1.f,1.f);R.Frame=R.Gain>0.f?0:-1;R.Pin=0;
     }
 public:
     struct FStereo {float L,R;};
@@ -69,14 +78,24 @@ public:
     }
     void Roll(int Id,float Range,float Side)
     {
-        if(Id<0 || Id>1 || !std::isfinite(Side))return;
-        auto& R=Rollers[Id];R.Gain=DistanceGain(Range);
-        R.Pan=std::clamp(Side,-1.f,1.f);R.Frame=R.Gain>0.f?0:-1;R.Pin=0;
+        if(Id>=0 && Id<3)Feed(Id,Range,Side);
+    }
+    void Counterfoil(float Range,float Side){Feed(3,Range,Side);}
+    void Catch(bool Landed,float Range,float Side)
+    {
+        const auto Gain=DistanceGain(Range);
+        if(!(Gain>0.f) || !std::isfinite(Side))return;
+        // The tooth releases first. Only the returning edge at the stop
+        // excites the oak block and the longer, lower ring of the frame.
+        CatchSide=std::clamp(Side,-1.f,1.f);
+        Brass.Excite(Landed?1432.:3153.,Landed?.043:.015,Gain*(Landed?.039:.032));
+        Block.Excite(Landed?319.:713.,Landed?.023:.007,Gain*(Landed?.061:.027));
     }
     FStereo Next()
     {
         if(!(Target || Flow || Shell.Tail || Upper.Tail || Reed.Tail || Seat.Tail ||
-             Wait>=0 || Rollers[0].Frame>=0 || Rollers[1].Frame>=0))return {};
+             Wait>=0 || Rollers[0].Frame>=0 || Rollers[1].Frame>=0 || Rollers[2].Frame>=0 ||
+             Rollers[3].Frame>=0 || Brass.Tail || Block.Tail))return {};
         Pan+=.0023f*(Bias-Pan);Flow+=.0011f*(Target-Flow);
         if(!Target && Flow<.00001f)Flow=0.f;
         if(Wait>=0 && Wait--==0)Reed.Excite(Arrived?882.:531.,.108,.019*Strength);
@@ -95,15 +114,20 @@ public:
                      Bubbles[0].Ring()+Bubbles[1].Ring()+Bubbles[2].Ring());
         }
         FStereo Stereo{V*(1.f-.54f*Pan),V*(1.f+.54f*Pan)};
-        for(int I=0;I<2;++I)
+        const float Wood=Brass.Ring()+Block.Ring();
+        Stereo.L+=Wood*(1.f-.55f*CatchSide);Stereo.R+=Wood*(1.f+.55f*CatchSide);
+        for(int I=0;I<4;++I)
         {
             auto& R=Rollers[I];if(R.Frame<0)continue;
             constexpr int Teeth[]={0,2237,3973,5429,6844,8175,9477,10868,12296,13811,15560,17470,18931};
             if(R.Pin<13 && R.Frame==Teeth[R.Pin])
             {
                 const double Lift=R.Pin==0 || R.Pin==12?1.:.53;
-                R.Pawl.Excite((I?2238.:1921.)+Sample()*48.,.005,.034*Lift);
-                R.Wood.Excite(I?366.:281.,.011,.036*Lift);++R.Pin;
+                // The lower roll stands on two iron feet and one short,
+                // cracked rail. Its first knock dies on a lower note.
+                constexpr double Click[]={1921.,2238.,1644.,2481.},Body[]={281.,366.,207.,419.};
+                R.Pawl.Excite(Click[I]+Sample()*48.,.005,.034*Lift);
+                R.Wood.Excite(Body[I],I==2?.017:.011,.036*Lift);++R.Pin;
             }
             R.Drive+=.143f*(2.f*Sample()-1.f-R.Drive);
             const float Rub=std::clamp(std::min(R.Frame,19000-R.Frame)/1700.f,0.f,1.f);

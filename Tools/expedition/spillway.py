@@ -8,7 +8,7 @@ def surface(lib):
     body=(Path(__file__).parent/'shaders'/'spillway.hlsl').read_text(encoding='ascii')
     lib.material('M_Spillway',block('Quarried stone / clay replacements / shelf wash',body,
         'Albedo Nrm Rough Spec Cavity',Source='Vertex',Family='Alpha',Point='Original',Seat='UV',
-        Flecks='T_Patch',Lava='T_Basalt',LavaN='T_BasaltN',SandN='T_SandN',Station='V:-544,-785,-12.5'))
+        Flecks='T_Patch',Lava='T_Dolerite',LavaN='T_DoleriteN',SandN='T_SandN',Station='V:-544,-785,-12.5'))
 
 
 def build(lib):

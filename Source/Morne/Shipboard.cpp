@@ -25,6 +25,7 @@ FTransform FSkiff::DialSeat() const
 
 void FSkiff::HideGrips()
 {
+    HideBearHands();
     Clasped=false;PullSkin=0;
     for(auto* Component:Folding)Component->SetHiddenInGame(true);
     for(auto* Component:{HelmHand,Rail[0],Rail[1],Cradle,Scull[0],Scull[1],BottleGrip,TabGrip[0],TabGrip[1],CrankGrip})Component->SetHiddenInGame(true);

@@ -3,6 +3,7 @@
 #include "Rill.h"
 #include "IntakeAudio.h"
 #include "BrakeAudio.h"
+#include "WindAudio.h"
 
 class UAudioComponent;
 class USoundWaveProcedural;
@@ -18,6 +19,7 @@ public:
     Lemuria::FRill Rill;
     Lemuria::FIntakeAudio Intake;
     Lemuria::FBrakeAudio BrakeSound;
+    Lemuria::FWindAudio WindSound;
     void Skiff(int32 Slot);
     void Seal(int32 Slot);
     void BeginResponse();

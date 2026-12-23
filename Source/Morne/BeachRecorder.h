@@ -23,6 +23,7 @@ public:
 private:
     void Pose(const FString& Name);
     void Drive(APlayerController& PC);
+    void VisitCity(APlayerController& PC,double T);
     void Finish();
     void Fail(const FString& Why);
     ABeachWalker* Walker;
@@ -45,6 +46,10 @@ private:
     FString Tide;
     int32 TideStage=0;
     double TideAt=0.,TideReadEnd=0.;
+    // Closed loop on what the visitor can see; it only ever sends input.
+    bool bCity=false,CityHeld=false;
+    int32 CityStop=0;
+    double CityAt=0.,CityLeg=0.,CityTurn=0.,CityTip=0.;
     bool SoundingTools=false;
     FString Life;
     double LastTime=0, LastWarmTime=-1, BenchStart=0;

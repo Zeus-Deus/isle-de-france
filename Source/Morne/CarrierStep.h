@@ -29,13 +29,21 @@ struct FCarrierStep
         }
         else
         {
-            // Take a moment longer to leave the far bay. Recover the time
-            // on the open straight, easing back before the final turn.
-            const double Delay=.14*Ease(Time/3.)-.23*Ease((Time-3.)/7.)
-                             +.09*Ease((Time-10.)/(Journey-10.));
-            Pose.Solve(Returning ? Time-Delay : Time,Returning);
+            Pose.Solve(Returning ? Time-Late(Time) : Time,Returning);
         }
         return Pose;
+    }
+    // The next moment with both soles down on the straight, or zero once the
+    // closing turn has begun. The return keeps its own, later clock.
+    static double Settled(double After, bool Returning)
+    {
+        for (int I=0; I<Last-3; ++I)
+        {
+            double Time=Path[I].Time;
+            if (Returning) for (int K=0; K<24; ++K) Time=Path[I].Time+Late(Time);
+            if (Time>=After) return Time;
+        }
+        return 0.;
     }
 
 private:
@@ -43,6 +51,12 @@ private:
     // Work in a right-handed local frame: A along the outbound lane, B
     // towards the intake, C up. The reflected solve swaps feet and negates
     // the axial vector's A and C components, not its B component.
+    // Take a moment longer to leave the far bay. Recover the time on the
+    // open straight, easing back before the final turn.
+    static double Late(double Time)
+    {
+        return .14*Ease(Time/3.)-.23*Ease((Time-3.)/7.)+.09*Ease((Time-10.)/(Journey-10.));
+    }
     struct V
     {
         double A,B,C;

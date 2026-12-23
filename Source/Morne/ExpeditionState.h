@@ -5,7 +5,9 @@
 #include "Dispatch.h"
 #include "FieldMargin.h"
 #include "FilterRun.h"
+#include "ProofVisit.h"
 #define LEMURIA_WORKING_SHIFT 1
+#define LEMURIA_LINEN_WITNESS 1
 
 namespace Lemuria
 {
@@ -29,6 +31,40 @@ enum class ECompanionPresence : uint8_t
     Nearby
 };
 
+// Keep the order, not the pose of the drying frame. Seeing the repair
+// before meeting Oren permits a different opening question. Seeing it
+// later must not let us credit his answer until we return to ask.
+class FWardVisit
+{
+public:
+    bool Spoken() const {return Record&1u;}
+    bool Seen() const {return Record&2u;}
+    bool Answered() const {return Record&4u;}
+    bool BootFirst() const {return Record&8u;}
+    int Card() const {return Answered()?23:Seen()?22:Spoken()?21:20;}
+    bool CanAsk() const {return !Spoken() || (Seen() && !Answered());}
+    bool Ask()
+    {
+        if(!CanAsk())return false;
+        if(Seen())Record|=Spoken()?13u:5u;
+        else Record=1u;
+        return true;
+    }
+    bool Mend()
+    {
+        if(Seen())return false;
+        Record|=2u;return true;
+    }
+    uint32_t Bits() const {return Record;}
+    bool Restore(uint32_t Value)
+    {
+        if(Value!=1 && Value!=2 && Value!=3 && Value!=7 && Value!=15)return false;
+        Record=Value;return true;
+    }
+private:
+    uint32_t Record=0;
+};
+
 struct FExpeditionState
 {
     int Observations=0;
@@ -37,22 +73,31 @@ struct FExpeditionState
     uint32_t Conversations=0;
     FFieldMargin Margin;
     FFilterRun Shift;
+    FWardVisit Ward;
+    FProofVisit Proof;
+    uint32_t ProofBits() const {return Proof.Bits();}
+    bool RestoreProof(uint32_t Value){return TideCourtReached && Shift.Ledger.Here() && Proof.Restore(Value);}
+    uint32_t WardBits() const {return Ward.Bits();}
+    bool RestoreWard(uint32_t Value){return TideCourtReached && Shift.Ledger.Here() && Ward.Restore(Value);}
     // Keep the actual pair of words sent on shore. A later decision in
     // the works must never silently change the message Noemie received.
     uint32_t Dispatch=0;
     bool Told() const {return Dispatch!=0;}
     bool Reportable() const {return Shift.Ledger.MetSenn() || Shift.Ledger.MetNeri();}
-    uint32_t CityBits() const {return Shift.Ledger.Bits()|(Dispatch<<11);}
+    // Bits 11..13 are the shore message. The installed ceramic is not a
+    // second delivery in the fresh shift. A loose one is never written.
+    static constexpr uint32_t InService=1u<<14;
+    uint32_t CityBits() const {return Shift.Ledger.Bits()|(Dispatch<<11)|(Shift.Fitted()?InService:0u);}
     bool RestoreCity(uint32_t Value)
     {
         FLedger Visit;
-        const auto SentCode=Value>>11;
+        const auto SentCode=(Value&~InService)>>11;
         if(!TideCourtReached || !Value || !Visit.Restore(Value&2047u) || !Visit.Here() || SentCode>6u)return false;
         if(SentCode && !Visit.MetSenn() && !Visit.MetNeri())return false;
         if(SentCode>2u && unsigned(Visit.Meter.LastReceipt())!=(SentCode-1u)/2u)return false;
         // The signed obligation carries into a fresh shift, never an old
         // load in transit. Restore only after the whole entry is valid.
-        Shift={};Shift.Ledger=Visit;Dispatch=SentCode;
+        Shift.StartShift(Visit,(Value&InService)!=0);Dispatch=SentCode;
         return true;
     }
     bool Report(int Choice)
@@ -67,7 +112,7 @@ struct FExpeditionState
         Observations=std::clamp(Count,0,2);
         TideCourtReached=false;
         Conversations=0;
-        Margin={};Shift={};Dispatch=0;
+        Margin={};Shift={};Ward={};Proof={};Dispatch=0;
         Garden.Restore(EDryGardenState::Closed);
     }
 

@@ -40,6 +40,8 @@ Authoring uses **Epic's bundled Unreal MCP**, not a third-party bridge. The edit
 
 For a **field book** change, keep the existing map and the measured game photographs. The expedition kit is a separate recipe from the base landscape. `Tools/expedition/kit.py OUT FONTS PLATES` generates the packet and instruments together. `PLATES` holds the matching in-game `0.jpg` through `3.jpg` (including both original camera views); do not substitute location photographs. Use `check_field_assets.py OUT --kit`, `check_dispatch_assets.py OUT` and `check_field_set_fit.py OUT` under `Tools/tests/`. For a lettering-only revision, `Tools/expedition/dispatch.py NEW_OUT FONTS PLATES` makes the four-package subset, including the reader. Rebuild whenever the words or order in `Source/Morne/Dispatch.h` change. Use `Tools/editor/author.py NEW_OUT --stage assets --port "$MCP_PORT"` in a disposable copy with the saved coast materials and textures. In a fresh editor compare source pixels, material expressions and mesh positions using `ShoreWorkshop.inspect_source` before adopting any package. The printed answers and the runtime card index must ship together.
 
+On Linux, run `Tools/tests/check_logbook_mcp.py PLAYRELAY SEAT BOOK` in the relay Python environment against a fresh **private** game. `BOOK` is the absolute path to the new slot's `.logbook` under `Saved/Lemuria`. The test answers Noémie and takes the first photograph. It watches the directory for an uninterrupted replacement and checks both records. Restart that game and check the photograph and the reply together. This tests live file visibility, not power-loss recovery.
+
 For **the gate**, `Tools/expedition/warmrail.py NEW_OUT` makes the moving pair and their shelter. The stand-alone subset uses the existing `M_FieldTimber`; the full prepare path includes the material. The two printed textures come from the field kit above. Check `check_ornata_assets.py NEW_OUT`, `check_warm_rail_assets.py NEW_OUT GATE_DIR` (`GATE_DIR` contains the original `SM_FieldGate.bin`) and the kit checks. Compile `Tools/tests/check_rail_strike.cc` with C++17 and `-I Source/Morne`. Pass `--samples`, redirect its output to a scratch file and run `check_rail_contact.py NEW_OUT SAMPLE_FILE`. This measures a mesh-space approximation, not the Vulkan result. Compare shapes and resident triangle counts again on a fresh native readback. Run `check_rail_mcp.py` on a blank private game, then with `--resume` after restarting that slot. It does not navigate by the guide or place the player at the gate.
 
 For **the cleaning station**, `Tools/expedition/cleaner.py NEW_OUT` emits `SM_Cleaner` and `M_Cleaner`. Run `check_cleaner_assets.py NEW_OUT` and `check_cleaner_player.py` under `Tools/tests/`. The optional `check_cleaner_shaders.py NEW_OUT` needs `glslangValidator` and `spirv-val` and does not compile Unreal permutations. Compile `check_cleaner.cc` with C++17 and `-I Source/Morne`, run from the project root with a scratch trace filename and give that file to `check_cleaner_assets.py NEW_OUT --trace TRACE_FILE` to include clearance against the moving grazer. Reopen both packages, check source positions with `check_field_shapes.py` and verify the two shader bodies and scalar bindings. Use `check_cleaner_mcp.py` on a fresh isolated game. It takes the boat from shore, not a recorder start at the reef.
@@ -73,6 +75,41 @@ SM_FreightLine SM_FreightFork SM_FreightHatch
 Reopen against the whole library. Retain the old map and the complete placement plan. Check the full and distant models of the new stonework and use `check_freight_mcp.py` in private games at the return bars with both earned receipts. In a separate disposable copy omit `SM_FreightHatch` and check `--missing`: the upper room should still work, but both openings must be sealed. Verify the return to the launch and the stored book independently. Use the actual player camera to judge sight lines and the sound at both ends of the rope.
 
 Run `check_freight_rejoin.cc` and `check_dial_layer.cc` with the four field files `Tongue.cave`, `Slip.hgt`, `Cap.hgt`, `Rocks.hgt` in that order. In play, step against the inside of the flight and request a return without steering away. Repeat against the west wall below. Look up towards the return dial from there, then face it from the gallery: only the exposed side should answer.
+
+For **the washhouse**, run the measuring street recipe again, including `tailor.py`. From the night freight and wrack line build, author this group together. Include the paper stock even if the upstairs desks haven't moved. `Rig_Oren` is produced by `SK_Oren`.
+
+```text
+T_Oren T_WardLinen T_WardWeft T_RunSlips M_Oren M_WardLinen SK_Oren
+SM_FreightPost SM_FreightDryer SM_FreightHorse SM_FreightLinen SM_NightDesk
+SM_FilterCradle SM_FilterHearth SM_FilterFan SM_BearHand1 SM_BearHand2 SM_BearHand3 SM_BearHand4
+```
+
+Run `check_wash_library.py`, `check_wash_delivery.py`, `check_ward_stand.py`, `check_linen.py` and `check_worker_parents.py` on `JOINED`. Compare the rack and moving grips against their neighbours and the open dive hand. `HEARTH` and `OPEN` are two separate, empty scratch directories outside the project. Neither replaces the joined library.
+
+```sh
+Tools/.venv/bin/python -B Tools/expedition/hearth.py "$HEARTH"
+Tools/.venv/bin/python -B Tools/expedition/scull.py "$OPEN"
+Tools/.venv/bin/python -B Tools/tests/check_hearth.py "$HEARTH" "$JOINED"
+Tools/.venv/bin/python -B Tools/tests/check_bearhand.py "$JOINED" "$OPEN" "$JOINED"
+```
+
+Check the full cold readback, not just the new packages. Run `check_portage_road.cc` with the same four inputs as `check_freight_rejoin.cc`. Run `check_load_sight.cc`, `check_desk_step.py` and `check_reach_idle.py` as well.
+
+Run `python3 -B Tools/tests/check_press_attention.py` for the two upper rolls and Oren's desk. It compiles the player code through the save decision with stand-ins for the scene and write sink. In a separate live test, aim low at the shut rack before meeting Oren and hand back control. Let it open and close. When you resume, the first knock must still give his account of the boot. Stay for the next opening yourself, then check the new question and reload the book. Don't pause the wash to prevent an unattended discovery.
+
+In private games at the return bars, `check_ward_mcp.py` covers talking first and `--thread-first`; use `--resume` on each earned result. `check_portage_mcp.py` uses `--case install` on a sealed entry and `--case fitted` on the saved result, or `--case paired` on a named entry. Try omitting one hand or the fan in separate disposable copies with `--case missing`. With stream timing active, release before and after transfer and try backing up during a knock. Look down until the load covers the button, then over the rim from the same spot. Check both landings with the player camera and get back to the boat.
+
+For **Glass Row's market**, fit the two people first, then write the stalls, lamps, water, case lid and lifebuoy together. `FITTED` is the directory holding the MPFB `scaffold` checked by `check_worker_sources.py`. The three outputs must be new or empty.
+
+```sh
+Tools/.venv/bin/python -B Tools/expedition/stallkeeper.py "$FITTED" "$SURI"
+Tools/.venv/bin/python -B Tools/expedition/porter.py "$FITTED" "$TAVI"
+Tools/.venv/bin/python -B Tools/expedition/market.py "$MARKET" "$SURI" "$TAVI"
+Tools/.venv/bin/python -B Tools/tests/check_market_stock.py "$MARKET"
+Tools/.venv/bin/python -B Tools/tests/check_market_finish.py "$MARKET"
+```
+
+`check_porter_way.cc` walks a visitor into the water carrier's lane. `check_swim_off.cc` and `check_tow_escape.cc` look for places in the shallows that a swimmer can't leave; they take `Slip.hgt`, `Cap.hgt` and, for the first, `Rocks.hgt` from `Content/Field`. `M_MarketFlame` is additive and its mesh opts out of ray tracing. The heavy market meshes need the distant proxy in `ShoreWorkshop.cpp`, or the engine's resident geometry warning comes back.
 
 For **the wrack line**, use the coast preparation with `sandrunner.py` and rebuild the field set from `Dispatch.h`. In a disposable project use the same asset-only procedure for `T_SandGrain T_StrandFibre T_Dispatches M_SandRunner SM_SandRunner SM_SandRefuge`. Save the packages and reopen the whole library, not just the six changes. Keep `WestShore` and its existing shoreline data. The toe samples in `SandFooting.h` belong to this triangulation.
 

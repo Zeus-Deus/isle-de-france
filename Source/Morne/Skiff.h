@@ -13,11 +13,15 @@
 #include "DryGarden.h"
 #include "Visitors.h"
 #include "Knock.h"
+#include "WardDesk.h"
+#include "ProofWindow.h"
+#include "Portage.h"
 
 class ABeachWalker;
 class FSpur;
 class FJsonObject;
 struct FIntakeWorks;
+struct FPortageMount;
 class UMaterialInstanceDynamic;
 class UStaticMeshComponent;
 class USpotLightComponent;
@@ -34,14 +38,16 @@ public:
     void Reset();
     void Suspend();
     void Cancel();
-    static constexpr int32 SettleAt=325;
+    static constexpr int32 SettleAt=421;
     void Prewarm(int32 At);
     bool On() const {return Crew.On();}
     bool Swimming() const {return Swimmer.Active;}
     bool Running() const {return Crew.Running();}
+    bool Fitting() const {return Crew.Kit.Busy();}
     bool HasTools() const {return Swimming() && Swimmer.Equipped && Crew.Kit.Worn();}
+    bool HandsFull() const {return SpareCarry.Occupied();}
     bool ToggleTorch();
-    void CheckDepth(bool Held){Inspecting=Held && HasTools();}
+    void CheckDepth(bool Held){Inspecting=Held && HasTools() && !HandsFull();}
     bool CanWade(const FVector& Point,float Z) const;
     bool Near() const;
     bool Allows(const FVector& Point) const;
@@ -51,7 +57,9 @@ public:
     {
         if(!Court.Inside)return Wave(X,Y,Time);
         const auto Point=Lemuria::FWeir::Local(X,Y);
-        return Point.X>72.?Lemuria::FRefuge::Surface(Point.X,Point.Y,Time):Swimmer.Surface;
+        if(Point.X>72. || Lemuria::FGlassRow::Beside(Point.X,Point.Y))
+            return Lemuria::FRefuge::Surface(Point.X,Point.Y,Time);
+        return Swimmer.Surface;
     }
     FString Use();
     FString Follow(const FString& Target);
@@ -67,6 +75,7 @@ public:
     bool RehearseReef();
     bool RehearsePass();
     bool RehearseCourt();
+    bool RehearseCity(double X,double Y,double Yaw);
     void RecordCourt(FString& Rows,int32 Frame) const;
     bool InCourt() const {return Court.Inside;}
     int32 CourtLeg() const {return Court.Target;}
@@ -127,15 +136,41 @@ private:
     void SetWorks(bool Show);
     TSharedPtr<FIntakeWorks> Works;
     Lemuria::FKnock Knock;
+    Lemuria::FWardDesk WardDesk;
+    Lemuria::FProofWindow CopyWindow;
+    Lemuria::FProofBench CopyBench;
+    bool Copying() const {return CopyWindow.Busy() || CopyBench.Busy();}
+    void CancelCopy(){CopyWindow.Cancel();CopyBench.Cancel();}
+    bool CopyPose(double Dt,bool Show,bool Attended,double Gap);
+    void DescribeCopy(FJsonObject& Out) const;
+    FTransform DeskFrame(int32 Id) const;
+    int32 PressIndex() const;
     bool PrepareIntake();
     void ResetIntake();
     void WarmIntake(int32 At);
     void IntakePose(double Dt);
     FString UseIntake();
+    void OvenPose(double Dt,bool Show,bool Attended);
+    FString UseOven();
+    bool OvenWindow(bool& Face,bool& Mark) const;
+    bool CanAskBaker() const;
+    void DescribeOven(FJsonObject& Out) const;
     bool DeskReach(int32 Id) const;
     double DeskGap() const;
     void DeskArm(FVector& Shoulder,FVector& Wrist,FQuat& Hand,FVector& Hinge) const;
     void DescribeIntake(FJsonObject& Out) const;
+    Lemuria::FPortage SpareCarry;
+    TSharedPtr<FPortageMount> Goods;
+    void MountPortage();
+    void ResetPortage();
+    void WarmPortage(int32 At);
+    void HideBearHands();
+    FTransform SlingFrame() const;
+    void BearArm(int32 Id,FVector Shoulder,FVector Wrist,FQuat Hand,FVector Hinge);
+    Lemuria::FPortage::FView PortageView() const;
+    Lemuria::FPortage::FFit CarriedGap() const;
+    void DrawPortage(const Lemuria::FFilterRun& Run,bool Show);
+    void DescribePortage(FJsonObject& Out,const Lemuria::FPortage::FFit& Bearing) const;
     UStaticMeshComponent *Scull[2]={};
     UStaticMeshComponent *Blade[2]={};
     UStaticMeshComponent *Boot[2]={},*Loose[2]={};
@@ -188,7 +223,7 @@ private:
     FTransform FrameAtSea() const;
     FTransform Waterline() const;
     // All these components belong to the pawn, not a second passenger actor.
-    UStaticMeshComponent *Shell=nullptr,*Rack=nullptr,*Bottle=nullptr,*Demand=nullptr,*Mask=nullptr;
+    UStaticMeshComponent *Shell=nullptr,*Buoy=nullptr,*Rack=nullptr,*Bottle=nullptr,*Demand=nullptr,*Mask=nullptr;
     UStaticMeshComponent* BottleGrip=nullptr;
     UStaticMeshComponent* TabGrip[2]={};
     double BuckleGap[2]={};

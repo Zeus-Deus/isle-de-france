@@ -11,6 +11,8 @@
 #include "Engine/BlendableInterface.h"
 #include "MaterialDomain.h"
 #include "Materials/MaterialExpressionCustom.h"
+#include "Materials/MaterialExpressionTextureObject.h"
+#include "Materials/MaterialExpressionThinTranslucentMaterialOutput.h"
 #include "Dom/JsonObject.h"
 #include "Serialization/JsonSerializer.h"
 #include "Misc/SecureHash.h"
@@ -121,6 +123,8 @@ UStaticMesh* UShoreWorkshop::BuildMesh(const FString& Name, const FString& File,
     // transfer would only pin a full-resolution, unreferenced ocean LOD.
     if(Name==TEXT("SM_SeaBay") || Name==TEXT("SM_SeaCrossing") || Name==TEXT("SM_Swell"))
         Mesh->bSupportRayTracing=false;
+    // A flame is added light. No ray should ever hit it.
+    if(Name==TEXT("SM_MarketFire"))Mesh->bSupportRayTracing=false;
     Mesh->GetNaniteSettings().bEnabled = Nanite;
     if (Nanite && (Name==TEXT("SM_Beach") || Name==TEXT("SM_Strand")))
     {
@@ -156,7 +160,11 @@ UStaticMesh* UShoreWorkshop::BuildMesh(const FString& Name, const FString& File,
         Name==TEXT("SM_ScullHand") || Name==TEXT("SM_CrankHand") || Name.StartsWith(TEXT("SM_LooseFin")) ||
         Name==TEXT("SM_ReturnPickup") || Name==TEXT("SM_Returns") || Name==TEXT("SM_Ornata") ||
         Name==TEXT("SM_MeasureStreet") || Name.StartsWith(TEXT("SM_DryGarden")) ||
-        Name==TEXT("SM_Undercroft") || Name.StartsWith(TEXT("SM_Freight"));
+        Name==TEXT("SM_Undercroft") || Name.StartsWith(TEXT("SM_Freight")) ||
+        Name==TEXT("SM_WashPass") || Name==TEXT("SM_GlassTurn") || Name.StartsWith(TEXT("SM_Row")) ||
+        Name==TEXT("SM_BreadOven") || Name==TEXT("SM_MarkedLoaf") || Name==TEXT("SM_OvenStock") ||
+        Name==TEXT("SM_WindRack") || Name.StartsWith(TEXT("SM_Market")) || Name==TEXT("SM_WaterJar") ||
+        Name==TEXT("SM_FilterHearth") || Name.StartsWith(TEXT("SM_BearHand"));
     if(Equipment && !Nanite && !Collision && NT>=32000)
     {
         auto& Distant=Mesh->AddSourceModel();
@@ -252,7 +260,8 @@ FString UShoreWorkshop::InspectSource(UObject* Asset)
         // A material-driven repair can leave geometry *identical*. Read the
         // extra channel and all four colour/wind components. This importer
         // splits UV seams before creating the corners.
-        if (Mesh->GetName().StartsWith(TEXT("SM_Filao")))
+        const bool Registration=Mesh->GetName()==TEXT("SM_ProofGlass") || Mesh->GetName()==TEXT("SM_ProofRub");
+        if (Registration || Mesh->GetName().StartsWith(TEXT("SM_Filao")))
         {
             const FStaticMeshConstAttributes Original(*Initial);
             const auto UV=Original.GetVertexInstanceUVs();
@@ -265,13 +274,13 @@ FString UShoreWorkshop::InspectSource(UObject* Asset)
             for (const FVertexInstanceID Wedge : Initial->VertexInstances().GetElementIDs())
             {
                 const int32 ID=Initial->GetVertexInstanceVertex(Wedge).GetValue();
-                const auto Extra=UV.Get(Wedge,1);
+                const auto Extra=UV.Get(Wedge,Registration?0:1);
                 const auto Tint=Color[Wedge];
                 if (!Used.IsValidIndex(ID) || (Used[ID] && (Aux[ID]!=Extra || Pigment[ID]!=Tint))) return TEXT("{}");
                 Aux[ID]=Extra; Pigment[ID]=Tint; Used[ID]=true;
             }
             if (Used.Contains(false)) return TEXT("{}");
-            Data->SetStringField(TEXT("uv_aux_checksum"),FMD5::HashBytes(
+            Data->SetStringField(Registration?TEXT("proof_uv"):TEXT("uv_aux_checksum"),FMD5::HashBytes(
                 reinterpret_cast<const uint8*>(Aux.GetData()),uint64(Aux.Num())*sizeof(FVector2f)));
             Data->SetStringField(TEXT("tint_checksum"),FMD5::HashBytes(
                 reinterpret_cast<const uint8*>(Pigment.GetData()),uint64(Pigment.Num())*sizeof(FVector4f)));
@@ -295,6 +304,36 @@ FString UShoreWorkshop::InspectSource(UObject* Asset)
                 Codes.Add(MakeShared<FJsonValueString>(FMD5::HashAnsiString(*Custom->Code)));
         }
         Data->SetArrayField(TEXT("shader_digests"),Codes);
+        if (M->GetName()==TEXT("M_ProofGlass"))
+        {
+            // A shader digest survives a broken or crossed output. Trace
+            // both special pins and opacity back to the same piece of film.
+            Data->SetBoolField(TEXT("silver_layer"),M->MaterialDomain==MD_Surface &&
+                M->BlendMode==BLEND_Translucent && M->GetShadingModels().HasShadingModel(MSM_ThinTranslucent) &&
+                M->TranslucencyPass==MTP_BeforeDOF && M->TranslucencyLightingMode==TLM_SurfacePerPixelLighting &&
+                M->bOutputTranslucentVelocity);
+            const auto* Alpha=M->GetExpressionInputForProperty(MP_Opacity);
+            const auto* Code=Alpha?Cast<UMaterialExpressionCustom>(Alpha->Expression):nullptr;
+            bool Film=false,Ports=false;
+            if (Code && Alpha->OutputIndex==4 && Code->AdditionalOutputs.Num()==6)
+            {
+                for (const auto& In:Code->Inputs)if (In.InputName==TEXT("Silver"))
+                {
+                    const auto* Image=Cast<UMaterialExpressionTextureObject>(In.Input.Expression);
+                    Film=Image && Image->Texture && Image->Texture->GetPathName()==TEXT("/Game/LeMorne/Textures/T_ProofSilver.T_ProofSilver");
+                }
+                for (const auto& Node:M->GetExpressions())
+                {
+                    const auto* Layer=Cast<UMaterialExpressionThinTranslucentMaterialOutput>(Node.Get());
+                    if (!Layer)continue;
+                    Ports=Layer->TransmittanceColor.Expression==Code && Layer->TransmittanceColor.OutputIndex==5 &&
+                          Layer->SurfaceCoverage.Expression==Code && Layer->SurfaceCoverage.OutputIndex==6 &&
+                          Code->AdditionalOutputs[4].OutputName==TEXT("Transmit") &&
+                          Code->AdditionalOutputs[5].OutputName==TEXT("Coverage");
+                }
+            }
+            Data->SetBoolField(TEXT("silver_ports"),Film && Ports);
+        }
     }
     else if (UTexture2D* Tex=Cast<UTexture2D>(Asset))
     {

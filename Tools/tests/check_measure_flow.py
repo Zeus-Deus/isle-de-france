@@ -32,7 +32,7 @@ flap,_=shape('Flap');lines,pipe=shape('Clockwork')
 assert len(lines)>700 and lines[:,2].max()>2.9 and lines[:,0].min()>105.43
 mouths=(-6.197,-5.854,-5.511,-5.168)
 assert chute[:,2].max()>1.74 and 1.235<chute[:,2].min()<1.25
-assert (abs(chute[:,1])<.061).all() and (abs(run[:,1])<.061).all()
+assert (abs(chute[:,1])<.095).all() and (abs(run[:,1])<.061).all()
 assert .692<run[:,2].min()<.752 and 1.24<run[:,2].max()<1.27
 assert np.linalg.norm(chute[chute[:,2]<1.253].mean(0)-run[run[:,2]>1.24].mean(0))<.035
 assert (pond.min(0)>[105.54,-.15,-.012]).all() and (pond.max(0)<[105.962,.15,.014]).all()

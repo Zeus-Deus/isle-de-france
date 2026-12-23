@@ -11,6 +11,7 @@ sys.path.insert(0,str(Path(__file__).resolve().parent))
 from assets import Assets,block
 
 
+CAST=('Senn','Neri','Oren','Iri','Suri','Tavi')
 BONE=np.dtype([('label','S32'),('parent','<i4'),('pivot','<3f4')])
 POINT=np.dtype([('p','<3f4'),('n','<3f4'),('uv','<2f4'),('albedo','<3f4'),
                 ('rough','<f4'),('surface','<u4'),('joint','4u1'),('weight','4u1')])
@@ -42,9 +43,9 @@ def encode(target,data):
     print(target.stem,n,m,b)
 
 
-def build(lib,fitted):
+def build(lib,fitted,cast=CAST):
     shader=(Path(__file__).parent/'shaders'/'worker.hlsl').read_text(encoding='ascii')
-    for key in ('Senn','Neri'):
+    for key in cast:
         name='SK_'+key;mat='M_'+key;texture='T_'+key
         if name in lib.figures or texture in lib.textures or mat in lib.materials:raise ValueError('Duplicate '+key)
         image=fitted/(texture+'.png')

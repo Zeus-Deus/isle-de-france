@@ -13,8 +13,15 @@ float echo=sin(81.*r-Clock*11.4)*exp(-4.2*r);
 float stir=saturate(Strike);
 float2 rise=(Seat/max(.001,r))*(.36*lap+.082*echo)*stir;
 float2 bump=lerp(rise+(grain.gr-.5)*(.022+.081*stir),float2(.18,.37)*(fine.gb-.5)+.19*(grain.br-.5),jet);
+// Under the fall the sump is never a tidy set of rings. The walls send
+// the lap back across itself, and air dragged down comes up around it.
+float sump=(1.-jet)*(1.-jar);
+float2 chop=Texture2DSample(Pores,PoresSampler,Seat*7.3+grain.rg*.09+float2(Clock*.37,-Clock*.29)).rg-.5;
+bump+=sump*stir*exp(-4.6*r)*.58*chop;
+float bubble=Texture2DSample(Pores,PoresSampler,Seat*19.+chop*.07-(Seat/max(.004,r))*Clock*.21).b;
+float froth=sump*stir*saturate(exp(-31.*r)*1.15+exp(-13.*r)*smoothstep(.50,.71,bubble));
 Nrm=normalize(float3(bump,1.));
-Rough=.056+.05*fine.g+.04*jet;
+Rough=.056+.05*fine.g+.04*jet+.34*froth;
 Spec=.263;
 // Radial clearance follows the turned profile where it cuts z=1.032.
 // Once the rim has passed under, the reflection closes over it.
@@ -23,4 +30,4 @@ float radius=lip<.133?lerp(.165,.177,saturate((lip-.09)/.043)):lerp(.177,.18,sat
 Cover=1.-jar*(1.-step(.161,lip))*(1.-step(radius-.0035,r));
 float3 deep=lerp(float3(.018,.048,.045),float3(.047,.074,.057),grain.g);
 float whitening=jet*(.21+.62*smoothstep(.55,.91,fine.g+.18*grain.b))+(1.-jet)*stir*exp(-37.*r)*(.26+.6*fine.r);
-return lerp(deep,float3(.36,.43,.365),saturate(whitening));
+return lerp(lerp(deep,float3(.36,.43,.365),saturate(whitening)),float3(.63,.68,.65),.86*froth);

@@ -160,6 +160,7 @@ public:
         if(Name==TEXT("lamp") || Name==TEXT("gauge") || Name==TEXT("dive") || Name==TEXT("rise"))
         {
             if(!W.Launch || !W.Launch->Swimming())return FEvent::Refuse(TEXT("not_swimming"));
+            if(W.Launch->HandsFull())return FEvent::Refuse(TEXT("under_load"));
             if((Name==TEXT("lamp") || Name==TEXT("gauge")) && !W.Launch->HasTools())return FEvent::Refuse(TEXT("no_kit"));
             if(Name==TEXT("lamp"))
             {
@@ -299,7 +300,11 @@ public:
             if(CameraGoal && !W.Field->CanUseCamera(ApproachGoal))Receipt=FEvent::Refuse(TEXT("target_lost"),ApproachGoal);
             else Receipt={TEXT("completed"),ApproachGoal,{},{}};
         }
-        Result.Awake=Native || W.Touring || Direction || Turning || Approaching || FPlatformTime::Seconds()<WakeUntil;
+        // The last strap closes after the normal idle window. Finish this
+        // transfer without needing another input; handoff clears WakeUntil
+        // and suspends the loaded hands until control returns.
+        Result.Awake=Native || W.Touring || Direction || Turning || Approaching || FPlatformTime::Seconds()<WakeUntil ||
+                     (WakeUntil>0. && W.Launch && W.Launch->Fitting());
         if(Scale)
         {
             const int32 Target=Pace.Sample(FPlatformTime::Seconds(),Result.Awake);

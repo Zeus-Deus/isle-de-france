@@ -51,6 +51,8 @@ public:
     void Cancel(FLedger& L)
     {
         Focus=EPlate::None;L.BreakContact();
+        // A handoff can replace the observer between two live frames.
+        L.Meter.Watch(0.,false,false);
         // Disarm a stroke immediately, but retrace the distance already
         // travelled. Repeated movement samples cannot restart recovery.
         if(Busy() && !Returning && Age<=Withdraw)
@@ -58,7 +60,7 @@ public:
             Returning=true;Age=std::min(Age,Seat);
         }
     }
-    FEvent Tick(FFilterRun& Run,EDryGardenState Garden,double Dt,const FView& View,double GapMm)
+    FEvent Tick(FFilterRun& Run,EDryGardenState Garden,double Dt,const FView& View,double GapMm,bool Attended=true)
     {
         FEvent E;
         if(!std::isfinite(Dt) || !(Dt>0.))return E;
@@ -67,13 +69,15 @@ public:
         Run.Tick(Dt,Garden,true);
         if(View.Visit)L.Enter();
         const bool Live=View.Visit && View.See && View.Still && Dt<=.10;
-        L.Meter.Watch(Dt,Live && View.Rim && View.Cut,Live && View.Heel);
+        const bool Watching=Live && Attended;
+        L.Meter.Watch(Dt,Watching && View.Rim && View.Cut,Watching && View.Heel);
         const bool Salt=Garden==EDryGardenState::Salted,Road=Garden==EDryGardenState::Drained;
         const auto Card=[&](int I){return L.Card(I!=0,Salt,Road,Run.Present());};
         const auto Face=View.Face;
         const int Side=Face==EPlate::Filter?1:0;
         Focus=Live && WasHere && Roll[Side].Held(Card(Side))?Face:EPlate::None;
-        L.Attend(Dt,Focus,View.Visit && View.Lit,Run.Present());
+        // The visible face and selection survive an idle stream, not consent.
+        L.Attend(Dt,Attended?Focus:EPlate::None,View.Visit && View.Lit,Run.Present());
         if(Busy())
         {
             if(!Returning && (!View.Visit || (!Struck && (Press!=Focus || !L.Ready(Press)))))Cancel(L);

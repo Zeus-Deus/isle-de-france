@@ -27,7 +27,11 @@ inline constexpr FLedgerLine Lines[]={
     {"NERI","The short road is dry. Take it back while you can. The high arch is always open.","E   /   WHAT ABOUT ADA?"},
     {"SENN","You saw the second pool take it. Even through the glass. Is that why your sister left you the camera?","E   /   WHOSE TURN WAS IT?"},
     {"FILTER RUN","Two filters for the freight lift. First clean run in days. Knock for the carrier.","E   /   KNOCK"},
-    {"FILTER RUN","One filter at a time. Use the stairs till the brake is washed. Knock for the carrier.","E   /   KNOCK"}
+    {"FILTER RUN","One filter at a time. Use the stairs till the brake is washed. Knock for the carrier.","E   /   KNOCK"},
+    {"NIGHT DESK","Let him finish with the rope. A load on the last tooth sounds like a knock.","E   /   KNOCK FOR OREN"},
+    {"OREN","Ada rode up. All I got down here was a boot with a note in it. Look for pink thread when the rack slides out.","THIRD BAY   /   WARD WASH"},
+    {"MY NOTE","Two rows of pink thread. The second runs up the inside. Ada used to mend my cuffs that way.","E   /   ASK WHO MENDED IT"},
+    {"OREN","I did. Ada taught me on Glass Row. She held the cloth while I swore at it. Ask at the ovens if she ever got her socks.","GLASS ROW   /   WIND COURT"}
 };
 
 // The meter is continuous; visits, conversations and the decision survive

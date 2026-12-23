@@ -99,47 +99,149 @@ def head(lib,mouths,jar):
     g.emit(lib,'SM_Reed')
 
 
-def jet(lib,name,nodes,guide):
-    # Arc-length stations, not a string of separate cylinders. Keep the
-    # wider/shallower cross-section in a chute and tighten it in free fall.
-    a=np.asarray(nodes)
+class Run:
+    """One mesh of open water. UV: metres run and across. UV1: bead, margin."""
+    def __init__(self,seed):
+        self.parts=[];self.count=0;self.rng=np.random.default_rng(seed)
+
+    def add(self,p,t,uv,film,churn,bed=0.):
+        n=len(p)
+        self.parts.append((p,t+self.count,uv,film,np.broadcast_to(churn,(n,)),np.broadcast_to(bed,(n,))));self.count+=n
+
+    def rope(self,nodes,guide,margin=(1.,1.),churn=(0.,0.),sides=14,steps=84,start=0.,ease=0.):
+        """Free water: x, y, z, half width, half depth. Continuous, no UV seam."""
+        p,major,minor,w,h,arc=sweep(nodes,guide,steps,ease)
+        th=np.arange(sides)*2*np.pi/sides
+        f=np.linspace(0,1,len(arc))
+        ph=self.rng.uniform(0,6,4)
+        w=w*(1+.10*f*np.sin(41*arc+ph[0])+.05*np.sin(97*arc+ph[1]));h=h*(1+.13*f*np.sin(53*arc+ph[2]))
+        q=p[:,None]+major[:,None]*(np.cos(th)*w[:,None])[...,None]+minor[:,None]*(np.sin(th)*h[:,None])[...,None]
+        across=np.cos(th)*w[:,None]
+        self.add(q.reshape(-1,3),wrap(len(arc),sides),np.stack([np.repeat(arc[:,None]+start,sides,1),across],2).reshape(-1,2),
+                 np.stack([0*across,np.repeat((margin[0]+(margin[1]-margin[0])*f**1.5)[:,None],sides,1)],2).reshape(-1,2),
+                 np.repeat(churn[0]+(churn[1]-churn[0])*f**2,sides))
+
+    def beads(self,at,n,spread=.006):
+        for i in range(n):
+            r=self.rng.uniform(.0009,.0021);a=np.arange(6)*np.pi/3
+            ring=np.array([[np.cos(b)*np.sin(c),np.sin(b)*np.sin(c),np.cos(c)] for c in (np.pi/3,2*np.pi/3) for b in a])
+            q=np.vstack((ring,[0,0,1.],[0,0,-1.]))*r
+            k=np.arange(6);j=(k+1)%6
+            t=np.vstack((np.c_[k*0+12,k,j],np.c_[k,k+6,j],np.c_[j,k+6,j+6],np.c_[k*0+13,j+6,k+6]))
+            q=q+at+np.r_[self.rng.normal(0,spread,2),0]
+            self.add(q,t,q[:,:2]*3,np.tile([(i+.5)/n,1.],(len(q),1)),.1)
+
+    def emit(self,lib,name):
+        p,t,uv,film,churn,bed=map(np.concatenate,zip(*self.parts))
+        c=np.column_stack((bed,np.tile([.142,.133],(len(p),1)),churn))
+        lib.add('SM_'+name,'M_MeterWater',p,t,uv=uv,uv1=film,c=c)
+
+
+def sweep(nodes,guide,steps,ease=0.):
+    a=np.asarray(nodes,float)
     stations=np.r_[0.,np.cumsum(np.linalg.norm(np.diff(a[:,:3],axis=0),axis=1))]
     path=PchipInterpolator(stations,a,axis=0)
-    arc=np.unique(np.r_[stations,np.linspace(0,stations[-1],84)])
+    arc=np.unique(np.r_[stations,np.linspace(0,stations[-1],steps)])
     xyz=path(arc);p=xyz[:,:3];w,h=xyz[:,3:].T
-    tangent=np.gradient(p,axis=0);tangent/=np.linalg.norm(tangent,axis=1,keepdims=True)
+    if ease:
+        # Open the inside of a tight corner, leaving both mouths in place.
+        k=np.exp(-.5*((arc[:,None]-arc)/ease)**2);k/=k.sum(1)[:,None]
+        hold=np.clip(np.minimum(arc,arc[-1]-arc)/(2.5*ease),0,1)[:,None]
+        p=p+(k@p-p)*hold
+    tangent=np.gradient(p,arc,axis=0);tangent/=np.linalg.norm(tangent,axis=1,keepdims=True)
     minor=np.cross(tangent,guide);minor/=np.maximum(1.e-7,np.linalg.norm(minor,axis=1,keepdims=True))
-    major=np.cross(minor,tangent)
-    theta=np.arange(16)*np.pi/8
-    rings=p[:,None,:]+major[:,None,:]*(np.cos(theta)*w[:,None])[:,:,None]+minor[:,None,:]*(np.sin(theta)*h[:,None])[:,:,None]
-    g=Yard(913);g.skin(rings,(.077,.142,.133,.97),.91+.079*np.cos(arc[:,None]*64.+theta*2.7),soft=.92)
-    g.emit(lib,'SM_'+name,'M_MeterWater')
+    return p,np.cross(minor,tangent),minor,w,h,arc
 
 
-def water(lib,mouths,jar):
+def tray(run):
+    """The sheet: off the landing, over one step, across the lip and away.
+
+    Bed heights are the cut slabs of SM_Headworks (1.412 and 1.362). The tally
+    pegs stand 15 mm proud and divide it, so never raise the sheet over them.
+    """
+    # x, bed z, half width, depth, damp margin beyond the water, churn
+    rows=np.array([(105.988,1.4121,.010,.0016,.010,.1),(105.982,1.4121,.024,.0030,.014,.25),(105.970,1.4121,.036,.0040,.018,.45),
+        (105.952,1.4121,.045,.0042,.020,.8),(105.936,1.4121,.049,.0042,.021,1.),(105.915,1.4121,.050,.0046,.022,.75),
+        (105.885,1.4121,.046,.0052,.024,.22),(105.850,1.4121,.045,.0050,.023,.06),(105.832,1.4121,.046,.0044,.020,.04),
+        (105.820,1.4075,.047,.0036,.016,.08),(105.811,1.3930,.047,.0032,.014,.22),(105.801,1.3730,.049,.0040,.012,.55),
+        (105.787,1.3622,.054,.0060,.022,.6),(105.760,1.3622,.056,.0062,.024,.4),(105.715,1.3622,.052,.0058,.026,.12),
+        (105.675,1.3622,.047,.0054,.024,.05),(105.656,1.3622,.045,.0046,.016,.05),(105.646,1.3595,.044,.0040,.006,.06),
+        (105.634,1.3490,.043,.0036,.001,.08),(105.620,1.3270,.041,.0034,.001,.10),(105.607,1.2880,.036,.0036,.001,.13),
+        (105.598,1.2420,.031,.0042,.001,.18)])
+    s=np.r_[0,np.cumsum(np.hypot(*np.diff(rows[:,:2],axis=0).T))]
+    arc=np.unique(np.r_[s,np.linspace(0,s[-1],150)])
+    x,z,w,h,m,churn=PchipInterpolator(s,rows,axis=0)(arc).T
+    slope=np.gradient(np.stack([x,z],1),arc,axis=0);slope/=np.linalg.norm(slope,axis=1,keepdims=True)
+    up=np.stack([slope[:,1],-slope[:,0]],1)                    # out of the bed
+    f=np.r_[np.linspace(-2,-1,5)[:-1],np.linspace(-1,1,33),np.linspace(1,2,5)[1:]]
+    ph=np.random.default_rng(5).uniform(0,6,8)
+    pts=[];uv=[];film=[];ch=[]
+    for i,v in enumerate(f):
+        side=0 if v<0 else 4
+        wob=1+.07*np.sin(37*arc+ph[side])+.045*np.sin(83*arc+ph[side+1])+.02*np.sin(190*arc+ph[side+2])
+        inner=np.minimum(abs(v),1.);outer=np.maximum(abs(v)-1.,0.)
+        y=np.sign(v)*(w*wob*inner+m*(1+.35*np.sin(61*arc+ph[side+3]))*outer)
+        r=np.hypot(x-105.936,y)
+        # Thin inside the jump, a raised ring where it slows, then level.
+        jump=1-.72*np.exp(-(r/.021)**4)+.55*np.exp(-((r-.030)/.0065)**2)
+        depth=h*jump*np.sqrt(np.maximum(0,1-inner**4))*(1+.03*np.sin(.9*y/.05+9*arc))+.0004*(1-outer)
+        pts.append(np.stack([x+up[:,0]*depth,y,z+up[:,1]*depth],1))
+        uv.append(np.stack([arc,y],1));ch.append(churn*(1-outer))
+        film.append(np.stack([0*arc,np.full(len(arc),(1-abs(v)) if abs(v)<=1 else -outer)],1))
+    P=np.stack(pts,1);n,k=P.shape[:2]
+    i,j=np.meshgrid(np.arange(n-1),np.arange(k-1),indexing='ij');a=(i*k+j).ravel()
+    t=np.vstack((np.c_[a,a+1,a+k],np.c_[a+1,a+k+1,a+k]))
+    e=P.reshape(-1,3)[t[len(t)//4]]
+    if np.cross(e[1]-e[0],e[2]-e[0])@[0,0,1]<0:t=t[:,::-1]
+    run.add(P.reshape(-1,3),t,np.stack(uv,1).reshape(-1,2),np.stack(film,1).reshape(-1,2),np.stack(ch,1).ravel(),
+            np.repeat(np.clip((x-105.638)/.012,0,1)[:,None],k,1).ravel())
+    return arc[-1]
+
+
+def stream(lib):
+    # The pools are deep and dark; the fall between them is neither.
+    shader=(Path(__file__).parent/'shaders'/'run_water.hlsl').read_text(encoding='ascii')
+    beads=(Path(__file__).parent/'shaders'/'run_beads.hlsl').read_text(encoding='ascii')
+    lib.material('M_RunWater',block('Clear fall / torn at the foot',shader,
+        'Albedo Nrm Rough Spec Alpha Transmit Coverage Parallax',Point='Original',Clock='Time',
+        Station='V:-544,-785,-12.5',Pores='T_Patch',Side='S:0',Seat='UV',Film='UV1',Churn='Alpha',Bed='Vertex'),
+        block('Beads off the landing',beads,'Bend',Clock='Time',Film='UV1'),kind='silver')
     shader=(Path(__file__).parent/'shaders'/'meter_water.hlsl').read_text(encoding='ascii')
     lib.material('M_MeterWater',block('Delivery and wake / the low branch',shader,
         'Albedo Nrm Rough Spec Cover',Point='Original',Seat='UV',Tag='Alpha',Clock='Time',
         Station='V:-544,-785,-12.5',Pores='T_Patch',Strike='S:0',Sink='S:0'),mask=True)
-    jet(lib,'Chute',[(105.938,0.,1.848,.018,.018),(105.938,0.,1.77,.017,.017),
-        (105.935,0.,1.52,.012,.012),(105.932,0.,1.451,.013,.012),(105.914,0.,1.431,.032,.011),
-        (105.832,0.,1.424,.049,.011),(105.79,0.,1.415,.046,.01),(105.745,0.,1.384,.049,.014),
-        (105.662,0.,1.384,.05,.009),(105.617,0.,1.381,.044,.009),(105.596,0.,1.349,.038,.007),
-        (105.594,0.,1.292,.036,.006),(105.596,0.,1.242,.032,.005)],(0.,1.,0.))
-    jet(lib,'Runout',[(105.596,0.,1.246,.032,.005),(105.596,0.,1.162,.029,.005),
-        (105.603,0.,1.02,.024,.004),(105.608,0.,.926,.023,.004),(105.619,0.,.716,.019,.004)],(0.,1.,0.))
+
+
+def water(lib,mouths,jar):
+    stream(lib)
+    run=Run(913)
+    run.rope([(105.938,0.,1.848,.0165,.0165),(105.938,0.,1.79,.0148,.0148),(105.9375,0.,1.66,.0117,.0117),
+        (105.937,0.,1.52,.0099,.0099),(105.936,0.,1.44,.0092,.0092),(105.936,0.,1.4135,.0125,.0125)],(0.,1.,0.),(1.,1.),(0.,.35))
+    end=tray(run);run.beads((105.936,0.,1.415),34);run.beads((105.790,0.,1.366),14,.018)
+    run.emit(lib,'Chute')
+    # The sheet draws in as it falls, sheds a thread at each corner of the
+    # lip and is mostly rags by the time it meets the pool.
+    run=Run(914)
+    run.rope([(105.598,0.,1.2445,.030,.0042),(105.594,0.,1.15,.021,.0050),(105.590,0.,1.02,.0145,.0060),
+        (105.587,0.,.90,.0115,.0066),(105.584,0.,.712,.0095,.0068)],(0.,1.,0.),(.95,.34),(.16,.85),start=end)
+    for side in (-1,1):
+        run.rope([(105.600,side*.0265,1.2445,.0042,.0034),(105.597,side*.0245,1.13,.0026,.0025),(105.594,side*.0170,.96,.0020,.0020),
+            (105.588,side*.0100,.712,.0016,.0016)],(0.,1.,0.),(.9,.42),(.1,.5),8,60,start=end)
+    run.beads((105.585,0.,.722),26,.010)
+    run.emit(lib,'Runout')
     # The first short drop feeds the inclined spoon. Lay a second sweep
     # around the corner where the direction of the run changes by 90 deg.
     y=mouths[3];b=mouths[1]
-    jet(lib,'Filch',[(105.596,y,1.255,.012,.014),(105.595,y,1.232,.013,.019),
-        (105.574,y-.004,1.211,.019,.021),(105.527,y-.012,1.188,.02,.017),
-        (105.502,y-.029,1.181,.026,.008),(105.501,y-.108,1.172,.028,.008),
+    run=Run(915);run.rope([(105.596,y,1.255,.012,.014),(105.595,y,1.232,.013,.019),
+        (105.574,y-.004,1.211,.019,.021),(105.527,y-.012,1.188,.016,.013),
+        (105.502,y-.029,1.181,.019,.008),(105.501,y-.108,1.172,.028,.008),
         (105.506,b+.428,1.155,.028,.008),(105.525,b+.29,1.141,.021,.009),
         (105.544,b+.155,1.128,.014,.011),(105.544,b+.073,1.12,.014,.011),
         (105.546,b+.031,1.116,.014,.012),(105.564,b+.009,1.112,.014,.012),
         (105.576,b-.003,1.093,.014,.013),
         (105.578,b-.005,1.057,.012,.015),(105.585,b-.007,.996,.011,.014),
-        (105.594,b-.013,.878,.009,.013),(105.598,b-.022,.709,.008,.011)],(1.,0.,0.))
+        (105.594,b-.013,.878,.009,.013),(105.598,b-.022,.709,.008,.011)],(1.,0.,0.),(1.,.5),(.08,.7),steps=150,ease=.016)
+    run.beads((105.597,b-.02,.722),18,.008);run.emit(lib,'Filch')
     # One instance per receiver. UV origin under the point of impact, not
     # at the middle of the race. Only the vessel taking the fall should stir.
     outline=rim(.203,.149,.019,sides=5,nx=7,ny=6);n=len(outline)

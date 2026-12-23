@@ -1,0 +1,85 @@
+// The street is above the last wet course. The cellars and the pavement
+// here share mineral stock, not the tide mark of the pressure court.
+float3 p=Point*.01-Station;
+float2 plan=float2(-.92718385*p.x-.37460659*p.y,.37460659*p.x-.92718385*p.y);
+float3 face=Parameters.TangentToWorld[2];
+float3 mask=pow(abs(face),5.);
+mask/=max(.001,mask.x+mask.y+mask.z);
+float basalt=1.-step(.2,Family);
+float clay=step(.4,Family);
+float slip=step(.6,Family);
+float lime=(1.-clay)*(1.-basalt);
+float3 q=p*(.73+.39*(1.-basalt));
+float2 a=q.zy*float2(-.87,1.08)+float2(.37,.54);
+float2 b=q.xz*float2(1.02,-.94)+float2(.68,.21);
+float2 c=q.xy*float2(.85,.96)+float2(.16,.44);
+// One scan cannot repeat from block to block. Read it twice, the second
+// time turned and at another scale, and let slow patches choose between them.
+float2 where=float2(p.x*.31-p.y*.27+.19*p.z,p.z*.43+p.x*.11+p.y*.17);
+float4 patchy=Texture2DSample(Flecks,FlecksSampler,where*.29+float2(.13,.71));
+float other=smoothstep(.44,.56,patchy.g+.22*(patchy.r-.5));
+float2 a2=float2(.819*a.x+.574*a.y,-.574*a.x+.819*a.y)*.637+float2(.29,.83);
+float2 b2=float2(.819*b.x+.574*b.y,-.574*b.x+.819*b.y)*.637+float2(.29,.83);
+float2 c2=float2(.819*c.x+.574*c.y,-.574*c.x+.819*c.y)*.637+float2(.29,.83);
+float4 rock=lerp(Texture2DSample(Lava,LavaSampler,a)*mask.x+Texture2DSample(Lava,LavaSampler,b)*mask.y+Texture2DSample(Lava,LavaSampler,c)*mask.z,
+                 Texture2DSample(Lava,LavaSampler,a2)*mask.x+Texture2DSample(Lava,LavaSampler,b2)*mask.y+Texture2DSample(Lava,LavaSampler,c2)*mask.z,other);
+// Dolerite is a seamless cut face, darker than the shore flows. Bring its
+// mean to the pigment these blocks were balanced on and open the contrast.
+rock.rgb=max(0.,float3(.093,.0665,.0371)+(rock.rgb-float3(.0436,.0345,.0255))*float3(3.4,3.1,2.3));
+float2 nx=2.*Texture2DSample(LavaN,LavaNSampler,a).rg-1.;
+float2 nxt=2.*Texture2DSample(LavaN,LavaNSampler,a2).rg-1.;
+nx=lerp(nx,float2(.819*nxt.x-.574*nxt.y,.574*nxt.x+.819*nxt.y),other);
+float2 ny=2.*Texture2DSample(LavaN,LavaNSampler,b).rg-1.;
+float2 nyt=2.*Texture2DSample(LavaN,LavaNSampler,b2).rg-1.;
+ny=lerp(ny,float2(.819*nyt.x-.574*nyt.y,.574*nyt.x+.819*nyt.y),other);
+float2 nz=2.*Texture2DSample(LavaN,LavaNSampler,c).rg-1.;
+float2 nzt=2.*Texture2DSample(LavaN,LavaNSampler,c2).rg-1.;
+nz=lerp(nz,float2(.819*nzt.x-.574*nzt.y,.574*nzt.x+.819*nzt.y),other);
+// Some courses were dressed better than others.
+float struck=lerp(.42,1.,smoothstep(.36,.62,patchy.b));
+float3 relief=mask.x*float3(0.,nx.y,-nx.x)+mask.y*float3(ny.x,0.,-ny.y)+mask.z*float3(nz,0.);
+float2 slope=float2(dot(relief,Parameters.TangentToWorld[0]),dot(relief,Parameters.TangentToWorld[1]));
+float4 pore=Texture2DSample(Flecks,FlecksSampler,Seat*float2(3.21,4.33));
+float4 ash=Texture2DSample(Flecks,FlecksSampler,float2(.096*plan.x+.073*plan.y,.22*p.z+.11*plan.y));
+float4 mark=Texture2DSample(Flecks,FlecksSampler,float2(.86*plan.x+.45*plan.y,.14*p.z)+ash.gb*.088);
+float2 grain=Texture2DSample(SandN,SandNSampler,Seat*4.63).rg*2.-1.;
+float traffic=min(abs(plan.y+11.85),lerp(2.,abs(plan.y+13.54),1.-smoothstep(56.,58.,plan.x)));
+float crossRoute=min(abs(plan.x-34.63),abs(plan.x-46.19));
+float threshold=min(abs(plan.x-79.48),abs(plan.x-97.74));
+traffic=min(traffic,min(crossRoute,threshold+max(0.,plan.y+11.85)));
+float wear=(1.-smoothstep(.19,.81,traffic+.17*(ash.g-.5)))*saturate(face.z)*saturate(2.-3.*p.z);
+// Water finds the bed joints. It leaves iron or lime there and carries a
+// little down the block below, so a stain has a source and a direction.
+// These are the courses wall() lays, in hall metres.
+float upright=saturate(1.-1.6*abs(face.z));
+float2 normal2=float2(-.92718385*face.x-.37460659*face.y,.37460659*face.x-.92718385*face.y);
+float run=abs(normal2.y)>abs(normal2.x)?plan.x:plan.y+31.7;
+float bed=p.z<.63?.63:p.z<1.065?1.065:p.z<1.211?1.211:p.z<1.77?1.77:p.z<2.38?2.38:2.705;
+float below=max(0.,bed-p.z);
+float4 spring=Texture2DSample(Flecks,FlecksSampler,float2(run*.113+bed*.371,bed*.617+.21));
+float4 thread=Texture2DSample(Flecks,FlecksSampler,float2(run*1.31+.018*(ash.g-.5)+bed*.53,.09*p.z+bed*.29));
+float4 hair=Texture2DSample(Flecks,FlecksSampler,float2(run*4.7+.05*(pore.r-.5),.21*p.z+bed*.83));
+float wet=smoothstep(.55,.70,spring.r)*step(p.z,2.705);
+float reach=.045+.50*smoothstep(.42,.72,thread.r)*smoothstep(.5,.8,spring.g+.25*spring.r);
+float trail=smoothstep(.36,.62,.62*thread.g+.38*hair.r)*exp(-pow(below/reach,1.4));
+float ferric=saturate(wet*(trail*.92+.55*exp(-below/.016))*(.72+.56*pore.b))*upright;
+float crust=saturate(smoothstep(.61,.76,spring.b)*(1.-wet)*exp(-below/(.012+.10*smoothstep(.35,.8,thread.b)))*(.35+.6*hair.g+.4*pore.g))*step(p.z,2.705)*upright;
+float rub=(1.-smoothstep(.04,.22,abs(p.z-1.168+.026*(pore.r-.5))))*clay;
+float cracks=smoothstep(.58,.79,.43*mark.b+.57*pore.b);
+float chipped=saturate(.89*cracks+.25*ash.r-.081);
+float glaze=saturate((.27*clay+.59*slip+.19*rub)*(1.-.73*chipped));
+float age=.80+.38*ash.b+.17*(pore.g-.5);
+float3 clayFace=Source.rgb*age;
+float3 pigment=lerp(clayFace,clayFace*clamp(.65+rock.rgb*2.9,.61,1.6),.61*basalt+.23*lime);
+pigment*=lerp(float3(1.,1.,1.),float3(.88,.63,.39),ferric*(1.-.81*slip));
+pigment=lerp(pigment,float3(.43,.40,.33),crust*.46*(1.-slip));
+pigment=lerp(pigment,float3(.358,.222,.134),.31*clay*chipped);
+float flour=(1.-smoothstep(1.4,3.9,length(plan-float2(97.73,-14.45))))*saturate(face.z);
+float dust=smoothstep(.44,.77,.56*ash.r+.44*pore.g)*flour;
+pigment=lerp(pigment,float3(.60,.54,.39),dust*.21);
+float smoothness=1.-.67*glaze-.28*wear;
+Nrm=normalize(float3((slope*struck*(.92-.58*lime-.74*clay)+.17*grain+.11*(pore.rg-.5))*smoothness,1.));
+Rough=clamp(.75+.19*(rock.a-.52)+.088*(pore.b-.5)-.49*glaze-.188*wear-.083*rub+.071*dust,.147,.96);
+Spec=clamp(.27+.13*glaze+.04*wear,.24,.46);
+Cavity=clamp(.93-.16*cracks-.063*max(-face.z,0.)+.075*(pore.g-.5),.55,1.);
+return clamp(pigment*(1.-.085*wear-.18*cracks),.004,.76);

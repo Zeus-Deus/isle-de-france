@@ -83,7 +83,8 @@ void FBeachRecorder::Prepare()
     if(Route==TEXT("tideline"))Tide=TEXT("frame,x,y,z,inside,target,back,stand,load,first,last,head,phase,handle,contact,gap,mask,light,tilt,pressure,crank,left_sole,right_sole,loose_fins,fingers,stowage,sensor,sample_at,vane_deg,pivot_mm,ring_x,ring_y,ring_age,curl,roll_deg,slide_mm,side_mm,palm_error,stage\n");
     SoundingTools=Offshore && FParse::Param(Cmd,TEXT("SoundingTools"));
     if(Offshore)Gauge=TEXT("frame,wrist,read,torch,power,lumens,gas,metres,minute,short,palm_gap,mount,light_gap,bend,dialx,dialy,dialz,normalx,normaly,normalz,beamx,beamy,beamz,rayx,rayy,rayz,left_open,right_open,right_hold,long_hand,short_hand,beam_on,half_angle,core_angle\n");
-    if(Route==TEXT("firstswim") || Route==TEXT("shoalstudy") || Offshore)
+    bCity=Route==TEXT("street") || Route==TEXT("glassrow") || Route==TEXT("market") || Route==TEXT("stall") || Route==TEXT("lane") || Route==TEXT("porter");
+    if(Route==TEXT("firstswim") || Route==TEXT("shoalstudy") || Offshore || bCity)
     {
         bInput=true;WarmTarget=FMath::Max(WarmTarget,FSkiff::SettleAt+31);
         Dive=TEXT("frame,swim,wet,lens,audio,depth,clear,reserve,travel,stroke,surface,ground,hands,span,head,lflex,rflex,scull");
@@ -208,6 +209,13 @@ void FBeachRecorder::Pose(const FString& Name)
         if(Warm<FSkiff::SettleAt)Walker->Place(0.,-960.,-90.,-13.);
         else if(!Walker->Launch->RehearseReef())Fail(TEXT("reef initial conditions"));
     }
+    else if((Name==TEXT("street") || Name==TEXT("glassrow") || Name==TEXT("market") || Name==TEXT("stall") || Name==TEXT("lane") || Name==TEXT("porter")) && Walker->Launch && Walker->Field && !Walker->Field->AllowSave && !bBench)
+    {
+        Walker->Field->Reset();Walker->Launch->Reset();
+        const bool Fruit=Name==TEXT("stall") || Name==TEXT("lane"),Market=Fruit || Name==TEXT("market") || Name==TEXT("porter"),Row=Market || Name==TEXT("glassrow");
+        if(Warm<FSkiff::SettleAt)Walker->Place(0.,-960.,-90.,-13.);
+        else if(!Walker->Launch->RehearseCity(Fruit?47.40:Market?58.60:Row?101.16:98.30,Row?-11.85:4.30,Row?180.:-90.))Fail(TEXT("the city is not open"));
+    }
     else if(Name==TEXT("firstswim") && Walker->Launch && Walker->Field && !Walker->Field->AllowSave && !bBench)
     {
         // A locked start inside the wading strip. Real movement crosses
@@ -260,6 +268,80 @@ void FBeachRecorder::Pose(const FString& Name)
     else Fail(TEXT("unrecognized capture route"));
 }
 
+void FBeachRecorder::VisitCity(APlayerController& PC,double T)
+{
+    // Places to stop, in the survey frame of the hall. Between them turn
+    // the head with the mouse and hold W, as a visitor would. Walls, people
+    // and the edge of the paving are still decided by the game.
+    struct FStop {double X,Y,Yaw,Pitch,Hold;bool Use;};
+    static constexpr FStop Street[]={
+        {98.30,1.95,-150.,-28.,2.6,false},{98.60,-6.32,0.,-8.,0.,false},{101.41,-6.32,24.,-3.,1.2,false},
+        {104.55,-6.32,48.,-5.,1.6,false},{104.58,-5.60,8.,-32.,7.5,false},{105.00,-4.00,0.,-37.,4.2,false},
+        {104.65,-1.62,0.,-14.,5.5,false},{104.38,4.00,48.,-9.,5.,false},{104.38,4.10,-76.,-7.,6.,false}};
+    static constexpr FStop Row[]={
+        {97.74,-11.85,-90.,-6.,0.,false},{97.74,-14.20,21.,-14.,13.5,true},{97.74,-11.85,180.,-5.,0.,false},
+        {81.92,-11.85,-96.,9.,5.,false},{62.00,-11.85,178.,3.,2.,false},{48.57,-11.80,90.,-28.,6.,false},
+        {42.00,-11.85,172.,-2.,4.,false}};
+    // Along the public side of the counters, over to the working side by the
+    // second crossing, then look back the whole length of the hall.
+    static constexpr FStop Hall[]={
+        {54.20,-12.60,150.,-6.,3.5,false},{52.90,-12.30,65.,-16.,4.,false},{48.57,-11.80,90.,-28.,4.5,false},
+        {42.20,-12.90,128.,-9.,4.5,false},{34.63,-12.60,90.,-6.,0.,false},{34.63,-10.10,-35.,-14.,5.,false},
+        {34.63,-12.60,-90.,-5.,0.,false},{29.60,-12.90,10.,-4.,6.,false}};
+    // Stand where a customer would, through one whole trip of the fruit.
+    static constexpr FStop Fruit[]={
+        {44.10,-12.30,150.,-7.,1.2,false},{42.05,-12.02,107.,-13.,16.,false},
+        {41.05,-11.92,71.,-15.,14.,false},{40.40,-12.80,58.,-8.,4.,false}};
+    // The staff side, from both ends. Keep pressing on towards the trader:
+    // the floor has to stop us, not the wall or her back.
+    static constexpr FStop Lane[]={
+        {46.19,-11.90,90.,-6.,0.,false},{46.19,-10.10,180.,-8.,0.,false},{42.52,-10.10,180.,-10.,6.,true},
+        {46.19,-10.10,-90.,-6.,0.,false},{46.19,-12.30,180.,-5.,0.,false},{42.05,-12.30,105.,-10.,3.,false},
+        {34.63,-12.30,90.,-6.,0.,false},{34.63,-10.10,0.,-8.,0.,false},{40.58,-10.10,0.,-10.,6.,true}};
+    // See the jar taken up, get ahead of it, stand in the way, then let it by.
+    static constexpr FStop Water[]={
+        {54.60,-13.10,141.,-7.,7.5,false},{45.70,-13.10,20.,-5.,0.,false},{45.50,-11.78,4.,-7.,6.,false},
+        {45.10,-13.20,118.,-7.,13.,false},{47.60,-13.40,160.,-5.,20.,false}};
+    const bool Behind=Route==TEXT("lane"),Stand=Route==TEXT("stall"),Glass=Route==TEXT("glassrow"),Market=Route==TEXT("market");
+    const bool Carrier=Route==TEXT("porter");
+    const FStop* List=Carrier?Water:Behind?Lane:Stand?Fruit:Market?Hall:Glass?Row:Street;
+    const int32 Count=Carrier?int32(UE_ARRAY_COUNT(Water)):Behind?int32(UE_ARRAY_COUNT(Lane)):Stand?int32(UE_ARRAY_COUNT(Fruit)):Market?int32(UE_ARRAY_COUNT(Hall)):Glass?int32(UE_ARRAY_COUNT(Row)):int32(UE_ARRAY_COUNT(Street));
+    const auto P=Walker->GetActorLocation()*.01;
+    const auto At=Lemuria::FWeir::Local(P.X,P.Y);
+    const auto& S=List[FMath::Min(CityStop,Count-1)];
+    const double DX=S.X-At.X,DY=S.Y-At.Y;
+    if(CityStop<Count && !CityHeld && FMath::Sqrt(DX*DX+DY*DY)<.19){CityHeld=true;CityAt=T;}
+    const bool Walking=CityStop<Count && !CityHeld;
+    if(Walking && T-CityLeg>45.){Fail(FString::Printf(TEXT("visitor stopped short of %d at %.2f %.2f"),CityStop,At.X,At.Y));return;}
+    const double Course=Lemuria::FWeir::Heading+(Walking?FMath::RadiansToDegrees(FMath::Atan2(DY,DX)):S.Yaw);
+    const double Turn=FMath::FindDeltaAngleDegrees(double(Walker->Aim.Yaw),Course);
+    const double Tip=(Walking?-6.:S.Pitch)-Walker->Aim.Pitch;
+    const double Ease=1.-FMath::Exp(-7./Rate);
+    CityTurn+=(FMath::Clamp(2.5*Turn,-68.,68.)-CityTurn)*Ease;
+    CityTip+=(FMath::Clamp(2.2*Tip,-38.,38.)-CityTip)*Ease;
+    const auto Mouse=[&](FKey K,double Degrees,double PerCount)
+    {
+        const float Units=float(Degrees/(Rate*PerCount*FMath::Max(.1,double(Walker->Preferences.Look()))));
+        PC.InputKey(FInputKeyEventArgs(Client->Viewport,FInputDeviceId::CreateFromInternalId(0),K,Units,1.f/Rate,1,FPlatformTime::Cycles64()));
+    };
+    Mouse(EKeys::MouseX,CityTurn,.105);Mouse(EKeys::MouseY,CityTip,.102);
+    const auto Hold=[&](FKey K,bool Held)
+    {
+        if(PC.IsInputKeyDown(K)!=Held)
+            PC.InputKey(FInputKeyEventArgs(Client->Viewport,FInputDeviceId::CreateFromInternalId(0),K,Held?IE_Pressed:IE_Released,Held?1.f:0.f,false,FPlatformTime::Cycles64()));
+    };
+    const bool Go=Walking && FMath::Abs(Turn)<26.;
+    const bool Press=CityHeld && S.Use && Behind && T-CityAt>1.8 && T-CityAt<4.2;
+    const bool Use=CityHeld && S.Use && !Behind && T-CityAt>2.6 && T-CityAt<2.8;
+    Hold(EKeys::W,Go || Press);Hold(EKeys::E,Use);
+    Key=Use?TEXT("E"):Go?TEXT("W"):TEXT("Look");
+    if(CityHeld && CityStop<Count && T-CityAt>=S.Hold)
+    {
+        UE_LOG(LogTemp,Display,TEXT("TAKE city stop %d at %.2f %.2f, frame %d"),CityStop,At.X,At.Y,Frame);
+        ++CityStop;CityHeld=false;CityLeg=T;
+    }
+}
+
 void FBeachRecorder::Drive(APlayerController& PC)
 {
     // Feed the same event path as a keyboard. Game code reads only controller key state.
@@ -269,6 +351,7 @@ void FBeachRecorder::Drive(APlayerController& PC)
         if (PC.IsInputKeyDown(K)!=Held)
             PC.InputKey(FInputKeyEventArgs(Client->Viewport,FInputDeviceId::CreateFromInternalId(0),K,Held?IE_Pressed:IE_Released,Held?1.f:0.f,false,FPlatformTime::Cycles64()));
     };
+    if(bCity){VisitCity(PC,T);return;}
     if(Route==TEXT("tideline"))
     {
         const auto Tap=[T](double When){return T>=When && T<When+.145;};

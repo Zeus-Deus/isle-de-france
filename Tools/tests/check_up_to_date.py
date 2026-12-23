@@ -10,7 +10,7 @@ for k,row in r['meshes'].items():
  assert row['triangles']==t and row['nanite']==by_name[k]['nanite'] and row['material']==by_name[k]['mat'],(k,row,t)
 assert set(r['materials'])=={j['name'] for j in m['materials']}
 for mat in m['materials']:
- o=r['materials'][mat['name']];expected=len(mat['blocks'])+sum(len(b['inputs']) for b in mat['blocks'])+int(mat['kind']=='water')
+ o=r['materials'][mat['name']];expected=len(mat['blocks'])+sum(len(b['inputs']) for b in mat['blocks'])+int(mat['kind'] in ('water','silver'))
  assert o['expressions']==expected,(mat['name'],expected,o['expressions'])
  assert o['mask']==mat['mask'] and o['double']==mat['double'],mat['name']
  digests=[hashlib.md5(b['code'].encode('ascii')).hexdigest() for b in mat['blocks']]

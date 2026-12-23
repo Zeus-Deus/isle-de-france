@@ -48,5 +48,14 @@ public:
     }
     double Depth(double X,double Y) const {return std::min(Sand(X,Y),Rocks.Depth(X,Y,false));}
     double RadiusDepth(double X,double Y) const {return std::min(Sand(X,Y),Rocks.Depth(X,Y,true));}
+    // A diver keeps room to turn. Somebody afloat passes over the rock and needs
+    // none: held to that margin they could be penned between it and the launch.
+    // Whoever goes under among the rocks may leave until there is room again.
+    double SwimDepth(double FromX,double FromY,double X,double Y,bool Under) const
+    {
+        if(!Under)return Depth(X,Y);
+        const double Wide=RadiusDepth(X,Y);
+        return Wide>.55 || RadiusDepth(FromX,FromY)>.55?Wide:Depth(X,Y);
+    }
 };
 }

@@ -30,18 +30,22 @@ struct FWorkSight
         return Add(B,Add(Scale(Side,std::sin(T)),Scale(Cross(Axis,Side),1.-std::cos(T))));
     }
     static V Inverse(V A,V B){return Rotate(Scale(A,-1.),B);}
+    static V Relative(const FWorkerPose& P,const V (&Bind)[FWorkerPose::Count],V Point)
+    {
+        V Ray=Inverse({0.,0.,P.Yaw},Minus(Point,P.Root));
+        for(int I=0;I<=4;++I)Ray=Inverse(P.Turn[I],Minus(Ray,Bind[I]));
+        return Minus(Ray,Bind[13]);
+    }
+    static void Guest(FCues& C,const FWorkerPose& P,const V (&Bind)[FWorkerPose::Count],V Visitor)
+    {
+        C.Head=Bind[18];C.Eye[0]=Bind[59];C.Eye[1]=Bind[60];C.Mounted=true;
+        C.Guest=Relative(P,Bind,Visitor);
+    }
     static void Fit(FCues& C,const FFilterRun& Run,const FWorkerPose& P,
                     const V (&Bind)[FWorkerPose::Count],bool Carrier,V Visitor)
     {
-        C.Head=Bind[18];C.Eye[0]=Bind[59];C.Eye[1]=Bind[60];C.Mounted=true;
-        const auto At=[&](V Point)
-        {
-            V Ray=Inverse({0.,0.,P.Yaw},Minus(Point,P.Root));
-            for(int I=0;I<=4;++I)Ray=Inverse(P.Turn[I],Minus(Ray,Bind[I]));
-            return Minus(Ray,Bind[13]);
-        };
-        C.Guest=At(Visitor);
-        auto Aim=[&](V Position){C.Job=At(Position);C.Track=true;};
+        Guest(C,P,Bind,Visitor);
+        auto Aim=[&](V Position){C.Job=Relative(P,Bind,Position);C.Track=true;};
         if(!Carrier)
         {
             // Look to the active lip until the measuring cup descends.

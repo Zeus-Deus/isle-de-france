@@ -24,6 +24,25 @@ struct FTow
         if(X< -2.23 && std::abs(Y)>.96)return true;
         return X< -2.78 || X>4.1 || Y< -1.60 || Y>1.49;
     }
+    // How far inside that limit, by the shortest way out. Zero in open water.
+    static double Inside(double X,double Y)
+    {
+        if(Free(X,Y))return 0.;
+        double Out=std::min({X+2.78,4.1-X,Y+1.60,1.49-Y});
+        if(X< -2.23)Out=std::min(Out,.96-std::abs(Y));
+        if(std::abs(Y)>.96)Out=std::min(Out,X+2.23);
+        return std::max(0.,Out);
+    }
+    // Wading follows the tapered hull closer than this box. Somebody who
+    // floats off between the two may go anywhere but further in.
+    static bool Open(const FLaunchHull& H,double FromX,double FromY,double ToX,double ToY)
+    {
+        const auto To=Local(H,ToX,ToY);
+        if(Free(To.X,To.Y))return true;
+        const auto From=Local(H,FromX,FromY);
+        const double Was=Inside(From.X,From.Y);
+        return Was>0. && Inside(To.X,To.Y)<=Was+1.e-9;
+    }
     static bool Clear(FPoint A,FPoint B)
     {
         double T=0.,Out=1.;

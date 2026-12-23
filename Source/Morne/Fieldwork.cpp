@@ -13,7 +13,9 @@
 #include "Engine/Texture2D.h"
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
+#include "GenericPlatform/GenericPlatformFile.h"
 #include "HAL/FileManager.h"
+#include "HAL/PlatformFileManager.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Misc/CommandLine.h"
 #include "Misc/Crc.h"
@@ -35,11 +37,15 @@ namespace
     {
         const uint32 City=Story.CityBits();
         const uint32 Strand=Story.Margin.StrandBits();
-        FString Head=FString::Printf(TEXT("LeMorne/%d:%d:%d:%d:%u"),Strand?6:City?5:Story.Margin.Bits()?4:3,
+        const uint32 Ward=Story.WardBits();
+        const uint32 Proof=Story.ProofBits();
+        FString Head=FString::Printf(TEXT("LeMorne/%d:%d:%d:%d:%u"),Proof?8:Ward?7:Strand?6:City?5:Story.Margin.Bits()?4:3,
             Story.Observations,Story.TideCourtReached?1:0,int(Story.GardenState()),Story.Conversations);
-        if(Strand || City || Story.Margin.Bits())Head+=FString::Printf(TEXT(":%u"),Story.Margin.Bits());
-        if(Strand || City)Head+=FString::Printf(TEXT(":%u"),City);
-        if(Strand)Head+=FString::Printf(TEXT(":%u"),Strand);
+        if(Proof || Ward || Strand || City || Story.Margin.Bits())Head+=FString::Printf(TEXT(":%u"),Story.Margin.Bits());
+        if(Proof || Ward || Strand || City)Head+=FString::Printf(TEXT(":%u"),City);
+        if(Proof || Ward || Strand)Head+=FString::Printf(TEXT(":%u"),Strand);
+        if(Proof || Ward)Head+=FString::Printf(TEXT(":%u"),Ward);
+        if(Proof)Head+=FString::Printf(TEXT(":%u"),Proof);
         return Head+FString::Printf(TEXT(":%08x"),FCrc::StrCrc32(*Head));
     }
     bool ParseHex32(const FString& Text,uint32& Value)
@@ -64,12 +70,14 @@ namespace
         const bool Margin=Parts.Num()==7 && Parts[0]==TEXT("LeMorne/4");
         const bool City=Parts.Num()==8 && Parts[0]==TEXT("LeMorne/5");
         const bool Strand=Parts.Num()==9 && Parts[0]==TEXT("LeMorne/6");
-        if(!Old && !Margin && !City && !Strand && (Parts.Num()!=6 || Parts[0]!=TEXT("LeMorne/3")))return false;
+        const bool Ward=Parts.Num()==10 && Parts[0]==TEXT("LeMorne/7");
+        const bool Proof=Parts.Num()==11 && Parts[0]==TEXT("LeMorne/8");
+        if(!Old && !Margin && !City && !Strand && !Ward && !Proof && (Parts.Num()!=6 || Parts[0]!=TEXT("LeMorne/3")))return false;
         uint32 Check=0;
         if(!ParseHex32(Parts.Last(),Check) || Check!=FCrc::StrCrc32(*Data.LeftChop(9)))return false;
         // Bounded decimal tokens only; accepting a numeric prefix would destroy
         // unrecognised data at the next exposure. Validate before mutating play.
-        uint32 Values[7]={};
+        uint32 Values[9]={};
         for(int I=1;I<Parts.Num()-1;++I)
         {
             if(Parts[I].IsEmpty() || Parts[I].Len()>5)return false;
@@ -86,7 +94,9 @@ namespace
         if(!Story.RestoreConversations(Values[3]) || (Margin && !Values[4]) || !Story.Margin.Restore(Values[4]))return false;
         Story.RestoreSaved(int(Values[0]),Values[1]!=0,Lemuria::EDryGardenState(Values[2]));
         if((City || Values[5]) && !Story.RestoreCity(Values[5]))return false;
-        if(Strand && (!Values[6] || !Story.Margin.RestoreStrand(Values[6])))return false;
+        if((Strand && !Values[6]) || (Values[6] && !Story.Margin.RestoreStrand(Values[6])))return false;
+        if((Ward && !Values[7]) || (Values[7] && !Story.RestoreWard(Values[7])))return false;
+        if(Proof && !Story.RestoreProof(Values[8]))return false;
         Result=Story;
         return true;
     }
@@ -195,9 +205,17 @@ bool FFieldwork::Prepare()
         {
             auto* Ground=Piece(Form,true);if(!Ground)return false;
             Ground->SetWorldTransform(FTransform::Identity);
+            if(!FarBed)FarBed=Ground;
         }
     }
     OpenFile();Reset();return true;
+}
+
+void FFieldwork::KeepOutside(bool Indoors)
+{
+    // The distant bed is a 22 m lattice. One of its facets passes above the
+    // paving at the back of the market, a room with no opening to the sea.
+    if(FarBed && FarBed->bHiddenInGame!=Indoors)FarBed->SetHiddenInGame(Indoors);
 }
 
 void FFieldwork::OpenFile()
@@ -236,9 +254,17 @@ void FFieldwork::StoreFile() const
 {
     if(!AllowSave)return;
     const FString Temp=File+TEXT(".new");
-    if(!FFileHelper::SaveStringToFile(SaveData(Story),*Temp,FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM) ||
-       !IFileManager::Get().Move(*File,*Temp,true,false,false,true))
-        UE_LOG(LogTemp,Warning,TEXT("LEMURIA observation not saved"));
+    if(FFileHelper::SaveStringToFile(SaveData(Story),*Temp,FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM))
+    {
+#if PLATFORM_LINUX
+        // The generic manager deletes the old book before moving its replacement.
+        // Keep both names in the same directory for one Unix rename instead.
+        if(FPlatformFileManager::Get().GetPlatformFile().MoveFile(*File,*Temp))return;
+#else
+        if(IFileManager::Get().Move(*File,*Temp,true,false,false,true))return;
+#endif
+    }
+    UE_LOG(LogTemp,Warning,TEXT("LEMURIA observation not saved"));
 }
 void FFieldwork::PersistStory() const
 {
@@ -297,7 +323,7 @@ void FFieldwork::Read()
     if(W.Launch && W.Launch->On()){W.Launch->Follow(TEXT("bottle"));return;}
     if(W.Launch && !W.Launch->Readable())return;
     if(Advance>0.f || (W.Spur && W.Spur->Scrambling()) || (W.Sail && W.Sail->Active()))return;
-    W.Touring=false;StopSteering();Notes.Read();
+    W.Touring=false;StopSteering();Notes.Read();Offered=false;Leaving=0.f;
     Listening=Aside=false;Transit=0;
     Turn=0;Spread(Notes.Spread(),false);
     if(W.Sound)W.Sound->Handle(1);
@@ -352,7 +378,9 @@ FString FFieldwork::Use()
     {
         if(!Notes.Stable() || Lean<.95f){if(W.Sound)W.Sound->Handle(3);return TEXT("not_aligned");}
         // Only accept what the player saw on the most recent draw.
+        const int32 Before=Notes.Count();
         if(!Notes.Shutter(Current,Gap)){if(W.Sound)W.Sound->Handle(3);return TEXT("not_yet");}
+        NewPrint=Notes.Count()>Before;
         Advance=1.28f;Story.Observe(Current);StoreFile();
         UE_LOG(LogTemp,Display,TEXT("LEMURIA exposed frame at %s, archive %d"),NameAt(Current),Notes.Count());
         if(W.Sound)W.Sound->Handle(2);
@@ -530,6 +558,11 @@ bool FFieldwork::Travel(float Dt,FVector& Walk)
         }
     }
     else if(W.Spur && !Notes.Open && W.Spur->Walk(Dt,Walk))return true;
+    if(Notes.Open && Offered && !Listening)
+    {
+        Leaving=Walk.SizeSquared()>.06?Leaving+Dt:0.f;
+        if(Leaving>.55f)Read();
+    }
     if(Notes.Open)Walk*=.21;
     return false;
 }
@@ -599,7 +632,7 @@ void FFieldwork::Pose(float Dt)
     if(Advance>0.f)
     {
         Advance=FMath::Max(0.f,Advance-Dt);
-        if(Advance==0.f)Read();
+        if(Advance==0.f && NewPrint){NewPrint=false;Read();Offered=Notes.Open;}
     }
     Turn=FMath::Max(0.f,Turn-Dt);
     if(Turn==0 && (Printed!=Notes.Spread() || !Leaf->bHiddenInGame))Spread(Notes.Spread(),false);

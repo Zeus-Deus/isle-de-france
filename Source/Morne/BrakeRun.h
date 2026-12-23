@@ -25,17 +25,21 @@ public:
         if(!Free() || Count<1 || Count>2)return false;
         Stack=Count;Job=EBeat::Check;Time=0.;return true;
     }
-    void Tick(double Seconds)
+    // At most one load can leave the fork between calls to Send. Return
+    // the time after that instant so the lower room can use it exactly.
+    double Tick(double Seconds)
     {
-        if(!std::isfinite(Seconds))return;
+        double After=-1.;
+        if(!std::isfinite(Seconds))return After;
         while(Seconds>0. && !Free())
         {
             const double Left=Duration()-Time;
             if(Seconds+1.e-9<Left){Time+=Seconds;break;}
             Seconds-=Left;Time=0.;
-            if(Job==EBeat::Pass){Clean+=Stack;Stack=0;}
+            if(Job==EBeat::Pass){Clean+=Stack;Stack=0;After=std::max(0.,Seconds);}
             Job=Job==EBeat::Seat?EBeat::Park:EBeat(unsigned(Job)+1);
         }
+        return After;
     }
     double Down() const
     {

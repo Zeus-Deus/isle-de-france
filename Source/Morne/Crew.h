@@ -90,9 +90,16 @@ struct FCrew
         if(!Running())return false;
         Age=0.;State=EState::Stop;Hull.Throttle=0.;Cancel();return true;
     }
+    // It fills the view from well back along the gangway, and Inspect takes
+    // the remaining steps. Only from behind it: that floor is clear all the way.
+    bool AtCase() const
+    {
+        const double Gap=Range(116.,-39.);
+        return Gap<=35. || (X>13. && X<116. && Gap<=78.);
+    }
     bool ReadCase(int Plates)
     {
-        if(State!=EState::Deck || CaseTime!=CaseTarget || !Kit.Stowed() || Range(116.,-39.)>35.)return false;
+        if(State!=EState::Deck || CaseTime!=CaseTarget || !Kit.Stowed() || !AtCase())return false;
         Cancel();FromX=X;FromY=Y;HasPair=Plates==2;
         CaseTarget=CaseTarget==0.?1.78:CaseTarget<2.?2.96:0.;return true;
     }

@@ -10,6 +10,7 @@
 #include "Materials/MaterialExpressionSceneTexture.h"
 #include "Engine/BlendableInterface.h"
 #include "Materials/MaterialExpressionSingleLayerWaterMaterialOutput.h"
+#include "Materials/MaterialExpressionThinTranslucentMaterialOutput.h"
 #include "Materials/MaterialExpressionScalarParameter.h"
 #include "Materials/MaterialExpressionVectorParameter.h"
 #include "Materials/MaterialExpressionTextureObject.h"
@@ -121,10 +122,12 @@ namespace ShoreGraph
         {TEXT("LightThrough"),{MP_SubsurfaceColor,CMOT_Float3}}, {TEXT("Bend"),{MP_WorldPositionOffset,CMOT_Float3}},
         {TEXT("Parallax"),{MP_Refraction,CMOT_Float2}}, {TEXT("Metal"),{MP_Metallic,CMOT_Float1}},
         {TEXT("Scatter"),{MP_MAX,CMOT_Float3}}, {TEXT("Absorb"),{MP_MAX,CMOT_Float3}},
-        {TEXT("Phase"),{MP_MAX,CMOT_Float1}}, {TEXT("Bottom"),{MP_MAX,CMOT_Float3}}
+        {TEXT("Phase"),{MP_MAX,CMOT_Float1}}, {TEXT("Bottom"),{MP_MAX,CMOT_Float3}},
+        {TEXT("Transmit"),{MP_MAX,CMOT_Float3}}, {TEXT("Coverage"),{MP_MAX,CMOT_Float1}}
     };
 
-    bool Node(UMaterial* M, const FSpec& Block, int32 Y, UMaterialExpressionSingleLayerWaterMaterialOutput* Water)
+    bool Node(UMaterial* M, const FSpec& Block, int32 Y, UMaterialExpressionSingleLayerWaterMaterialOutput* Water,
+              UMaterialExpressionThinTranslucentMaterialOutput* Glass)
     {
         auto* Code=Add<UMaterialExpressionCustom>(M,-820,Y);
         Code->Description=Block->GetStringField(TEXT("label"));
@@ -161,6 +164,11 @@ namespace ShoreGraph
                 if (ID==TEXT("Absorb")) Target=&Water->AbsorptionCoefficients;
                 if (ID==TEXT("Phase")) Target=&Water->PhaseG;
                 if (ID==TEXT("Bottom")) Target=&Water->ColorScaleBehindWater;
+            }
+            else if (Glass)
+            {
+                if (ID==TEXT("Transmit")) Target=&Glass->TransmittanceColor;
+                if (ID==TEXT("Coverage")) Target=&Glass->SurfaceCoverage;
             }
             if (!Target) return false;
             if (Targets.IsEmpty()) Code->OutputType=Socket->Type;
@@ -209,7 +217,7 @@ UMaterial* UShoreWorkshop::BuildMaterial(const FString& Specification)
     }
     M->GetExpressionCollection().Empty();
     const bool Ocean=Kind==TEXT("water"), Leaves=Kind==TEXT("leaves"), Dome=Kind==TEXT("sky");
-    const bool Projector=Kind==TEXT("sunbank"),Lens=Kind==TEXT("waterlens");
+    const bool Projector=Kind==TEXT("sunbank"),Lens=Kind==TEXT("waterlens"),Silver=Kind==TEXT("silver"),Flame=Kind==TEXT("flame");
     M->MaterialDomain=Lens ? MD_PostProcess : Projector ? MD_LightFunction : MD_Surface;
     if (Lens)
     {
@@ -221,27 +229,40 @@ UMaterial* UShoreWorkshop::BuildMaterial(const FString& Specification)
     }
     M->bIsSky=Dome;
     M->TwoSided=Spec->GetBoolField(TEXT("double"));
-    M->BlendMode=Spec->GetBoolField(TEXT("mask")) ? BLEND_Masked : BLEND_Opaque;
+    M->BlendMode=Flame ? BLEND_Additive : Silver ? BLEND_Translucent : Spec->GetBoolField(TEXT("mask")) ? BLEND_Masked : BLEND_Opaque;
     M->OpacityMaskClipValue=.34f;
-    M->SetShadingModel(Dome || Projector || Lens ? MSM_Unlit : Leaves ? MSM_TwoSidedFoliage : Ocean ? MSM_SingleLayerWater : MSM_DefaultLit);
+    M->SetShadingModel(Dome || Projector || Lens || Flame ? MSM_Unlit : Leaves ? MSM_TwoSidedFoliage :
+                       Ocean ? MSM_SingleLayerWater : Silver ? MSM_ThinTranslucent : MSM_DefaultLit);
+    if (Silver)
+    {
+        // A single, two-sided carrier. The print and the rubbing beneath
+        // it must share depth of field, not two stacked copies of the dye.
+        M->TranslucencyLightingMode=TLM_SurfacePerPixelLighting;
+        M->TranslucencyPass=MTP_BeforeDOF;
+        M->bOutputTranslucentVelocity=true;
+    }
+    // Burning gas hides nothing behind it. It only adds its own light.
+    if (Flame) M->TranslucencyPass=MTP_BeforeDOF;
     M->bTangentSpaceNormal=!Spec->GetBoolField(TEXT("world_normal"));
     M->SetUsageByFlag(MATUSAGE_InstancedStaticMeshes,Spec->GetBoolField(TEXT("instance")));
     M->SetUsageByFlag(MATUSAGE_Nanite,Spec->GetBoolField(TEXT("nanite")));
     bool Skeletal=false;
     if(Spec->TryGetBoolField(TEXT("skeletal"),Skeletal))M->SetUsageByFlag(MATUSAGE_SkeletalMesh,Skeletal);
     M->bAutomaticallySetUsageInEditor=true;
-    if (Ocean) M->RefractionMethod=RM_2DOffset;
+    if (Ocean || Silver) M->RefractionMethod=RM_2DOffset;
     auto* Water=Ocean ? Add<UMaterialExpressionSingleLayerWaterMaterialOutput>(M,-300,900) : nullptr;
+    auto* Glass=Silver ? Add<UMaterialExpressionThinTranslucentMaterialOutput>(M,-300,900) : nullptr;
     int32 Y=-260;
     for (const auto& Block:Spec->GetArrayField(TEXT("blocks")))
     {
-        if (!Node(M,Block->AsObject(),Y,Water))
+        if (!Node(M,Block->AsObject(),Y,Water,Glass))
         {
             UE_LOG(LogTemp,Error,TEXT("SHORE graph failed: %s"),*Name);
             return nullptr;
         }
         Y+=350+240*Block->AsObject()->GetObjectField(TEXT("inputs"))->Values.Num();
     }
+    if (Glass && (!Glass->TransmittanceColor.IsConnected() || !Glass->SurfaceCoverage.IsConnected()))return nullptr;
     M->PostEditChange();
     M->MarkPackageDirty();
     UE_LOG(LogTemp,Display,TEXT("SHORE authored %s"),*Name);

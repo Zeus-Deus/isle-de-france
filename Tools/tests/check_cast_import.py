@@ -7,7 +7,7 @@ from PIL import Image,ImageChops
 art=Path(sys.argv[1]);source=Path(sys.argv[2])
 book=json.loads((art/'manifest.json').read_text())
 figures={s['name']:s for s in book.get('figures',[])}
-assert set(figures)=={'SK_Senn','SK_Neri'},'no weighted workers in the studio handoff'
+assert len(book['figures'])==6 and set(figures)=={'SK_Senn','SK_Neri','SK_Oren','SK_Iri','SK_Suri','SK_Tavi'},'incomplete weighted cast in the studio handoff'
 
 for name,item in figures.items():
     key=name[3:]

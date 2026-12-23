@@ -317,6 +317,7 @@ void FShoreSound::Paint(int32 Frames,TArray<int16>& Out)
         const auto Branch=Rill.Next();
         const auto Office=Intake.Next();
         const auto Freight=BrakeSound.Next();
+        const auto Line=WindSound.Next();
         if(Boat)AdvanceBoat();
         const float Catch=Starter>0?FMath::Clamp(1.f-Starter/9600.f,0.f,1.f):1.f;
         const bool Water=Wet.Audible() || Gas.Audible();
@@ -356,6 +357,7 @@ void FShoreSound::Paint(int32 Frames,TArray<int16>& Out)
             L+=C==0?Branch.L:Branch.R;
             L+=C==0?Office.L:Office.R;
             L+=C==0?Freight.L:Freight.R;
+            L+=C==0?Line.L:Line.R;
             if (Contact>=0)
             {
                 const int32 Offset=((Foot*5+Foot/5)%8)*24000;

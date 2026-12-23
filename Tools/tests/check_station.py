@@ -21,8 +21,16 @@ features=call('features',{});epoch=features['epoch']
 assert set(features['capabilities'])=={'first_person','frame','takeover','audio'}
 call('takeover',dict(seq=1),409);call('takeover',dict(seq=1,epoch=epoch+1),409)
 call('audio',dict(epoch=epoch+1,after=0),409);call('frame',dict(epoch=epoch+1,after=0),409)
-g=call('takeover',dict(seq=1,epoch=epoch))['grant'];invoke('visit',{},409)
-req=dict(seq=2,grant=g,keys=[],dx=0,dy=0,aux=0)
+# Nobody steers by a picture they were never shown.
+call('takeover',dict(seq=1,epoch=epoch),412);call('takeover',dict(seq=1,epoch=epoch,presented=10**9),412)
+def picture(after=-1):
+    for _ in range(80):
+        try:return int(call('frame',dict(epoch=epoch,after=after))[0])
+        except (AssertionError,ValueError):time.sleep(.03)
+    raise SystemExit('no live picture')
+seen=picture()
+g=call('takeover',dict(seq=1,epoch=epoch,presented=seen))['grant'];invoke('visit',{},409)
+req=dict(seq=2,grant=g,keys=[],dx=0,dy=0,aux=0,presented=seen)
 call('input',req|dict(audio=0),400)
 call('input',req|dict(keys=['bad']),400);call('input',req|dict(seq=1),409);call('input',req|dict(aux=65536),400)
 call('input',req|dict(grant='expired'),409)

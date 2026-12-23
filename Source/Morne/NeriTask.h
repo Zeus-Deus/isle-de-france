@@ -9,7 +9,7 @@ namespace Lemuria
 // with a second, independently filtered copy of the load.
 struct FNeriTask
 {
-private:
+protected:
     using Angle=FWorkerPose::V;
     struct Vec
     {

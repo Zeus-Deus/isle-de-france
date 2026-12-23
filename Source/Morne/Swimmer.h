@@ -103,7 +103,7 @@ struct FSwimmer
               double East,double North,double Down,double Up,bool Here)
     {
         ShoreFooting=Chart.Sand(X,Y)<.92;
-        Move([&](double A,double B,double){return Chart.RadiusDepth(A,B);},Wave,Start,Dt,East,North,Down,Up,Here);
+        Move([&](double A,double B,double){return Chart.SwimDepth(X,Y,A,B,Wet);},Wave,Start,Dt,East,North,Down,Up,Here);
     }
 };
 }

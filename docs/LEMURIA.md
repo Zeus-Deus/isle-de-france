@@ -76,7 +76,21 @@ Follow the carrier past the two presses. Where she turns to go back there is ano
 
 At the warm end of the lower room, look through the opening beside the rising rings. Count the pale edges on the tray. When the brake is dry there is only one. When the menders have had their water, there can be two. The shutter closes on the load and opens for an empty fork. Nobody waits for you to come and watch. You can get here without asking a question or putting your name to anything.
 
-That shutter is as far as the freight can be followed for now. Who takes the wet clay off the fork, whether Ada really rode with it and what happened to the print are still open questions.
+## The wrong way up · spoilers
+
+When a load is due, Oren puts a hand to the post. Give him a moment. When the rope falls quiet you can knock at the desk beside him.
+
+Neri said Ada went **down** with the freight. Oren remembers a boot coming down and your sister going **up**. Beyond his desk, wait until the clothes horse comes clear of the copper screen. The pink repair turns up the inside of a hem. Ada used to mend your cuffs that way.
+
+Ask him about it. Or find it before you introduce yourself. One of those visits will end without you ever hearing his version of the crossing. The book keeps the distinction. The last thing he wants to know is whether Ada ever got her socks.
+
+The household at the far end of the wash borrows heat. Look at its wheel through several loads. If the brake can take only one screen at a time, the kitchen gets a full draught on the fourth turn. You can give it a separate inlet by bringing down a spare. You can't do it with a lamp in your hand. If you change your mind, take it back to the same cradle. The people here have made arrangements for the days you don't come.
+
+## Glass Row · spoilers
+
+Past the laundry a narrow door opens on a covered market. Iri turns loaves at the oven window to see who gets the heel. A crooked tooth in her stamp is in one of Ada's photographs, or is it? The glass at the copy bench turns over on a brass pin.
+
+Suri weighs fruit and looks up when she has a hand free. Tavi carries water between two counters. Stand in his way and he'll wait, holding the jar. Neither of them has anything to ask of you.
 
 ## Working method
 

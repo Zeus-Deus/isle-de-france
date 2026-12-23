@@ -8,7 +8,7 @@ const preferences=by('preferences'),volume=by('volume'),sensitivity=by('sensitiv
 const bits={KeyW:1,KeyS:2,KeyA:4,KeyD:8,KeyE:16,KeyN:32,KeyR:64,ShiftLeft:128,ShiftRight:128,KeyC:256,ControlLeft:256,KeyQ:512,KeyP:1024,KeyG:2048,KeyT:4096,BracketRight:8192,BracketLeft:16384,ArrowLeft:32768,ArrowRight:65536,ArrowUp:131072,ArrowDown:262144,Space:524288,KeyL:1048576,KeyJ:4194304};
 const names=['up','down','left','right','interact','menu','restart'];
 const held=new Set();let pending=0,dx=0,dy=0,lastHeld=0,drag=null,thumb=0,joy=0;
-let session='',grant='',seq=0,after=-1,warm=0,ready=false,playing=false,played=false,locking=false;
+let session='',grant='',seq=0,after=-1,shown=-1,warm=0,ready=false,playing=false,played=false,locking=false;
 let active=false,dirty=false,epoch=0,frameAt=0,game=null,checkAt=0,hasAudio=false;
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
 const touch=matchMedia('(pointer:coarse)').matches || navigator.maxTouchPoints>0;
@@ -40,7 +40,7 @@ function released(text=''){
   display(text);
 }
 function missing(forget=false){
-  ready=false;warm=0;after=-1;game=null;checkAt=0;enter.disabled=true;label.textContent='Connecting';
+  ready=false;warm=0;after=shown=-1;game=null;checkAt=0;enter.disabled=true;label.textContent='Connecting';
   released('Looking for the live game…');
   if(forget)session='';
   screen.clearRect(0,0,eye.width,eye.height);delete eye.dataset.frame;delete eye.dataset.audio;
@@ -82,7 +82,7 @@ async function frames(){
       const bmp=await createImageBitmap(await r.blob());
       if(source!==game||session!==owner||document.hidden){bmp.close();continue;}
       if(eye.width!==bmp.width||eye.height!==bmp.height){eye.width=bmp.width;eye.height=bmp.height;}
-      screen.drawImage(bmp,0,0);bmp.close();eye.dataset.frame=String(n);frameAt=performance.now();
+      screen.drawImage(bmp,0,0);bmp.close();shown=n;eye.dataset.frame=String(n);frameAt=performance.now();
       if(!ready){ready=true;enter.disabled=false;label.textContent=played?'Resume':'Enter the shore';display('');}
       if(!playing)await wait(90);
     }catch(e){
@@ -135,17 +135,22 @@ async function listen(){
 async function pump(){
   if(!playing||!grant)return;
   if(active){dirty=true;return;}
-  const age=epoch;active=true;dirty=false;
+  const age=epoch;active=true;dirty=false;let stale=false;
   const take=d=>Math.round(Math.max(-2048,Math.min(2048,d)));
   const x=take(dx), y=take(dy),bitsNow=mask()|pending;
   dx-=x;dy-=y;pending=0;
   try{
-    await post('input',{seq:++seq,grant,keys:names.filter((k,i)=>bitsNow&(1<<i)),dx:x,dy:y,aux:auxiliary(bitsNow)});
+    await post('input',{seq:++seq,grant,keys:names.filter((k,i)=>bitsNow&(1<<i)),dx:x,dy:y,aux:auxiliary(bitsNow),presented:shown});
     if(age!==epoch)return;
     lastHeld=bitsNow;
-  }catch{if(age===epoch)released('Connection interrupted. Click to rejoin.');}
+  }catch(e){
+    // 412: the picture on screen is too old to steer by. Nothing moved;
+    // the regular beat sends what is still held once a new one arrives.
+    if(e.message==='412')stale=true;
+    else if(age===epoch)released('Connection interrupted. Click to rejoin.');
+  }
   finally{
-    if(epoch===age){active=false;if(dirty||lastHeld!==mask()||pending||Math.abs(dx)>.51||Math.abs(dy)>.51)pump();}
+    if(epoch===age){active=false;if(!stale)if(dirty||lastHeld!==mask()||pending||Math.abs(dx)>.51||Math.abs(dy)>.51)pump();}
   }
 }
 function captureMouse(){
@@ -159,7 +164,7 @@ async function play(event){
   if(hasAudio)sound.start();
   captureMouse();
   try{
-    const result=await post('takeover',{seq:++seq,epoch:source});
+    const result=await post('takeover',{seq:++seq,epoch:source,presented:shown});
     if(age!==epoch||owner!==session||source!==game){send('release',{seq:++seq,grant:result.grant},owner,true).catch(()=>{});return;}
     grant=result.grant;locking=false;playing=played=true;
     sheet.inert=true;mobile.hidden=!touch;document.body.classList.add('in');pump();listen();
@@ -239,7 +244,7 @@ function leave(){if(playing||locking)released();}
 addEventListener('pagehide',()=>{
   leave();
   if(session)send('leave',{},session,true).catch(()=>{});
-  session='';game=null;ready=false;after=-1;warm=0;enter.disabled=true;
+  session='';game=null;ready=false;after=shown=-1;warm=0;enter.disabled=true;
 });
 addEventListener('blur',leave);document.addEventListener('visibilitychange',()=>{if(document.hidden)leave();});
 document.addEventListener('pointerlockchange',()=>{

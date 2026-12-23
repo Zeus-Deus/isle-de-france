@@ -1,4 +1,4 @@
-"""The fourth bowl | two working outfits. Offline: python -IB tailor.py INPUT OUTPUT.
+"""The fourth bowl and washhouse. Offline: python -IB tailor.py INPUT OUTPUT.
 
 Requires NumPy, Pillow and SciPy. worker_sources.json pins the graphical data in
 INPUT/scaffold from MPFB (MakeHuman Team, CC0 1.0; see LICENSE.md section C).
@@ -123,6 +123,10 @@ def build(root,out):
     import tailor_paint as paint
     import tailor_portrait as portrait
     import tailor_work as work
+    import lockkeeper
+    import baker
+    import stallkeeper
+    import porter
     files=load(root)
     out.mkdir(exist_ok=True,parents=True)
     for neri in (False,True):
@@ -130,6 +134,10 @@ def build(root,out):
         work.trousers(a);work.body(a)
         portrait.hands(a);portrait.portrait(a)
         mesh.save(a,out);paint.atlas(a,out)
+    lockkeeper.dress(root,out)
+    baker.dress(root,out)
+    stallkeeper.dress(root,out)
+    porter.dress(root,out)
 
 
 if __name__=='__main__':

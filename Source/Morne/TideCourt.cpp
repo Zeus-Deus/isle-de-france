@@ -130,7 +130,10 @@ bool FSkiff::PrepareCourt()
         {
             // Light returned from the still under the ridge, then long
             // intervals of shade. Keep the near page out of the hot spot.
-            Bounce(104.14,-5.61,4.17,6130,686,71,Air,true);
+            // One lamp does the work over the scale. A hand's breadth across,
+            // so the lips, wet edges and tools have a shadow side.
+            Bounce(104.14,-5.61,4.17,2450,686,71,Air,true);
+            Bounce(104.58,-6.36,3.02,5200,640,8,FLinearColor(1.f,.79,.55),true);
             Bounce(106.31,-2.11,4.08,2490,593,52,Clay,true);
             Bounce(104.96,2.44,4.39,3310,642,88,Air,true);
             Bounce(106.44,7.96,3.24,1570,526,51,Clay,true);
@@ -321,7 +324,8 @@ void FSkiff::CourtStep(double Dt)
 {
     const auto& S=Swimmer;
     const auto A=FWeir::Local(S.X,S.Y);
-    if(!Court.Inside || A.X<80.36){OnStair=false;DryStep=0.;return;}
+    if(!Court.Inside || (A.X<80.36 && !Lemuria::FGlassRow::Beside(A.X,A.Y)))
+    {OnStair=false;DryStep=0.;return;}
     if(!OnStair){QuayGait=Lemuria::FQuay();OnStair=true;}
     const double U=FWeir::Cos*S.U+FWeir::Sin*S.V;
     const double V=FWeir::Cos*S.V-FWeir::Sin*S.U;
@@ -451,7 +455,8 @@ void FSkiff::CourtPose(double Dt)
     const auto A=FWeir::Local(P.X,P.Y);
     const bool NearRock=FMath::Abs(A.Y)<143. && A.X> -126. && A.X<218. && P.Z<91.;
     SetWorks(NearRock);
-    const bool InPool=Swimming() && Court.Inside && A.X>71. && A.X<89.;
+    const bool Row=Court.Inside && Lemuria::FGlassRow::Here(A.X,A.Y,P.Z-FWeir::Level);
+    const bool InPool=Swimming() && Court.Inside && !Row && A.X>71. && A.X<89.;
     if(InPool || Ripples.Joined || Ripples.Next || Ripples.Rings[0].Age>=0.)
     {
         Ripples.Tick(Dt,InPool,A.X,A.Y,P.Z-FWeir::Level);
@@ -481,7 +486,7 @@ void FSkiff::CourtPose(double Dt)
         PP.AutoExposureMinBrightness=float(12.4-3.32*Approach-6.85*Shade);
         PP.AutoExposureMaxBrightness=float(13.7-2.21*Approach-3.75*Shade);
     }
-    const bool Clear=Court.Inside && !Court.Resealing && A.X>73.1 && !Swimmer.Wet && P.Z>Swimmer.Surface+.072;
+    const bool Clear=Court.Inside && !Court.Resealing && (Row || A.X>73.1) && !Swimmer.Wet && P.Z>Swimmer.Surface+.072;
     const double Before=MaskLift;
     if(!W.StreamMix || W.Remote.Awake)MaskLift=FMath::Clamp(MaskLift+(Clear?.72:-1.28)*Dt,0.,1.);
     if(W.Sound && Before==0. && MaskLift>0.)W.Sound->Seal(0);
@@ -515,12 +520,13 @@ void FSkiff::CourtSound()
     const double Distance=FMath::Sqrt(FMath::Square(A.X+10.)+FMath::Square(A.Y-4.9)+FMath::Square(P.Z+16.));
     const double Fall=(1.-FBoard::Ease(4.,25.,Distance))*WaterAudio;
     const double Inside=Court.Inside?FBoard::Ease(-3.,8.,A.X):0.;
-    const double Air=Inside*FBoard::Ease(72.,74.,A.X)*(1.-WaterAudio);
+    const bool Row=Lemuria::FGlassRow::Here(A.X,A.Y,P.Z-FWeir::Level);
+    const double Air=Inside*(Row?1.:FBoard::Ease(72.,74.,A.X))*(1.-WaterAudio);
     const double Pipes=FBoard::Ease(-14.,3.,A.X)*(1.-FBoard::Ease(42.,79.,A.X))*(1.-FBoard::Ease(4.,19.,FMath::Abs(A.Y)));
     const FVector Offset=(AtWeir(A.X<0.?-10.:34.,4.7,-1.75)-W.Eye).GetSafeNormal();
     const double Bias=FVector::DotProduct(W.View.Quaternion().GetAxisY(),Offset);
     W.Sound->Refuge(Fall,Pipes*WaterAudio,Inside,Air,Bias);
-    const bool Working=GardenShown && Air>0.;
+    const bool Working=GardenShown && !Row && Air>0.;
     const FVector Spill=AtWeir(97.29,FMath::Clamp(A.Y,-5.62,2.38),.69)-W.Eye;
     const FVector Outlet=AtWeir(99.93,-2.,.40)-W.Eye;
     const double Drain=Working && DryGardenLogic.Lift()<2.49?DryGardenLogic.Drawdown()/.27:0.;
@@ -541,6 +547,17 @@ void FSkiff::DescribeCourt(FJsonObject& Out) const
     Out.SetNumberField(TEXT("outer"),Court.Gate.Raise[0]);Out.SetNumberField(TEXT("inner"),Court.Gate.Raise[1]);
     Out.SetNumberField(TEXT("head"),Court.Gate.Head);
     const auto Place=FWeir::Local(Swimmer.X,Swimmer.Y);
+    if(Court.Standing() && Shelf.Branch.OpenRow() && Lemuria::FGlassRow::Here(Place.X,Place.Y,Swimmer.Z-FWeir::Level))
+    {
+        Out.SetBoolField(TEXT("glass_row"),true);
+        Out.SetNumberField(TEXT("local_x"),Place.X);Out.SetNumberField(TEXT("local_y"),Place.Y);
+        Out.SetBoolField(TEXT("booted"),OnStair && Stowage==1. && !Boot[0]->bHiddenInGame && !Boot[1]->bHiddenInGame);
+        Out.SetStringField(TEXT("objective"),Place.X>102.22?TEXT("The stair doubles back above the wash."):
+                           Place.X>95.?TEXT("Flour has settled in the joints between the stones."):
+                           Place.X>57.6?TEXT("The middle arch has worn through two sets of flags."):
+                           TEXT("There is a way through to the other side of the counters."));
+        return;
+    }
     const bool GardenZone=Court.Standing() && Lemuria::FGardenPlan::Beyond(Place.X,Place.Y);
     if(Court.Standing() && Place.X>96.)
     {
@@ -630,4 +647,30 @@ bool FSkiff::RehearseCourt()
     const auto Root=FrameAtSea().TransformPosition(FVector(Crew.X,Crew.Y,Crew.Z));
     W.SetActorLocation(Root);W.Ground=Root.Z;W.Eye=Root+FVector(0,0,159.);
     return ClearDrop();
+}
+
+bool FSkiff::RehearseCity(double X,double Y,double Yaw)
+{
+    // Recorder-only start on dry paving, already through both gates. The
+    // shift is mid-morning, not waiting for a visitor. Nothing is saved,
+    // answered or witnessed here; walk on with the ordinary controls.
+    if(!Shelf.Branch.OpenRow())return false;
+    const auto B=FWeir::Berth();
+    Crew.Hull.X=B.X-.83;Crew.Hull.Y=B.Y+.49;Crew.Hull.Yaw=-2.71;Crew.Bearing=true;
+    PreviousYaw=Crew.Hull.Yaw;
+    Crew.Kit.Time=Crew.Kit.Aim=Lemuria::FOutfit::Length;
+    Court.Gate.Phase=Lemuria::FSluice::EPhase::Inner;Court.Gate.Raise[1]=1.;
+    Court.Gate.Head=1.;Court.Gate.Downstream=true;
+    const double Eye=Lemuria::FOverhang::WalkEye(X,Y);
+    if(!Shelf.Free(X,Y,Eye,true,Court.Gate))return false;
+    const auto P=FWeir::World(X,Y);
+    const double Ground=FWeir::Level+Lemuria::FOverhang::Floor(X,Y,Eye);
+    if(!Swimmer.Enter(P.X,P.Y,FWeir::Level+Eye,-Ground,true,Lemuria::FRefuge::Surface(X,Y,0.)))return false;
+    Court.Inside=true;Court.Support=1.;
+    Swimmer.Time=Swimmer.Trim=1.;Aquatic=1.;MaskLift=1.;TrimYaw=FWeir::Heading+Yaw;
+    W.Field->StoryState().Shift.Tick(41.,DryGardenLogic.State(),true);
+    W.SetActorLocation(FVector(P.X,P.Y,Ground)*100.);W.Ground=100.*Ground;
+    W.Eye=FVector(P.X,P.Y,FWeir::Level+Eye)*100.;W.Aim=W.View=FRotator(-7.,TrimYaw,0.);
+    W.FlatVelocity=FVector::ZeroVector;W.Pace=W.Stride=W.Crouch=0.;
+    return true;
 }

@@ -3,7 +3,7 @@ PlayRelay's Host/Origin checks, viewer token, POST framing, lease, watchdog
 and JPEG transport remain authoritative. The browser never has a broker role.
 """
 from pathlib import Path
-import argparse, base64, os, sys, time, secrets, signal, threading
+import argparse, os, sys, time, secrets, signal, threading
 
 WEB=Path(__file__).with_name('web')
 STATIC={'/':('coast.html','text/html; charset=utf-8'),'/field.css':('field.css','text/css'),
@@ -15,9 +15,8 @@ def waiting(admission):
 
 def serve(code,ticket,port,admission=None):
     sys.path.insert(0,str(code.resolve()))
-    from playrelay.client import Client, RelayError
+    from playrelay.client import Client
     from playrelay.viewer import _Server, _Handler
-    from protocol.operations import MAX_CURSOR
 
 
     class Shore(_Server):
@@ -52,38 +51,10 @@ def serve(code,ticket,port,admission=None):
 
     class Handler(_Handler):
         def frame(self,data):
-            # PlayRelay 0.5.0's default viewer also drops the *control*
-            # grant on a single missing JPEG. Its media transport can
-            # restart without detaching the game. Keep these reads neutral:
-            # neither refresh the input deadline nor replay an old frame.
+            # The stock viewer records which picture was delivered and when. A
+            # takeover or a movement has to name one of those, still fresh.
             if waiting(admission):return self.reply(503)
-            s=self.server;epoch=s.epoch;after=data.get('after',-1)
-            if (data.keys()-{'after','epoch'} or type(after) is not int or
-                not -1<=after<=MAX_CURSOR or type(data.get('epoch',epoch)) is not int):
-                return self.reply(400)
-            if data.get('epoch',epoch)!=epoch:return self.reply(409)
-            try:
-                packet=s.client.call('frame');number=packet['number']
-                if type(number) is not int or not 0<=number<=MAX_CURSOR:raise ValueError
-                if number>after:
-                    image=base64.b64decode(packet['jpeg'],validate=True)
-                    if not image.startswith(b'\xff\xd8') or not image.endswith(b'\xff\xd9'):raise ValueError
-            except Exception as error:
-                if epoch!=s.epoch:return self.reply(409)
-                if isinstance(error,RelayError) and error.code in ('not_ready','busy'):
-                    return self.reply(202)
-                with s.lock:
-                    if epoch!=s.epoch:return self.reply(409)
-                    status=501 if getattr(error,'code',None)=='unsupported' else s.failure(error)
-                    if s.grant:s.reset()
-                return self.reply(status)
-            if epoch!=s.epoch:return self.reply(409)
-            if number<after:
-                with s.lock:
-                    if epoch==s.epoch:s.reset()
-                return self.reply(409)
-            if number==after:return self.reply(204)
-            return self.reply(200,image,number=number)
+            return super().frame(data)
 
         def matches(self,secret):
             if not super().matches(secret):return False

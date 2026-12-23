@@ -1,0 +1,10 @@
+float2 st=clamp(TUV,.002,.998);
+float3 red=Texture2DSample(Rubbing,RubbingSampler,st).rgb;
+float4 fibre=Texture2DSample(Grain,GrainSampler,st*5.8);
+float2 rim=min(st,1.-st);
+float soiled=1.-smoothstep(.0,.058,min(rim.x,rim.y));
+float carbon=saturate(1.11-red.g*1.35);
+Rough=.812-.103*carbon+.042*(fibre.b-.5);
+Spec=.214;
+Nrm=normalize(float3((fibre.rg-.5)*.062,1.));
+return red*(.931+.124*fibre.g-.16*soiled);

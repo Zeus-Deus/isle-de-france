@@ -10,7 +10,9 @@ assert 'MorneTraceShift' in owner, 'there is no readback of the installed shift'
 assert '#if WITH_EDITOR' in owner and 'FILEWRITE_NoReplaceExisting' in owner
 assert 'ProjectSavedDir()' in owner and 'FILEWRITE_Append' not in owner
 body=owner.split('void FIntakeCrew::Draw(',1)[1].split('FVector FIntakeCrew::Eyes(',1)[0]
-assert body.index('RefreshBoneTransforms(')<body.index('Tool->SetWorldTransform(')<body.index('RecordFit(')
+apply=owner.split('void FIntakeCrew::FWorker::Apply(',1)[1].split('bool FIntakeCrew::Mount(',1)[0]
+assert apply.index('Figure->SetWorldTransform(')<apply.index('BoneSpaceTransforms')<apply.index('SetRotation(')<apply.index('RefreshBoneTransforms(')
+assert body.index('Worker.Apply(')<body.index('Tool->SetWorldTransform(')<body.index('RecordFit(')
 assert 'Nearby && Dt>0.' in body
 readback=owner.split('void FIntakeCrew::RecordFit(',1)[1].split('#endif',1)[0]
 for key in ['GetComponentSpaceTransforms()', 'GetComponentTransform()', 'GetRelativeTransform(Frame)',

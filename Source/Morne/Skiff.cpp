@@ -39,6 +39,8 @@ bool FSkiff::Plant()
     Image->SRGB=false;Image->NeverStream=true;Image->Filter=TF_Bilinear;
     Image->AddressX=Image->AddressY=TA_Clamp;Image->UpdateResource();
     W.Water->SetTextureParameterValue(TEXT("VesselSea"),Image.Get());
+    // Marks the way aboard from the water. Nothing depends on it.
+    Buoy=T.Piece(TEXT("SM_LadderRing"));if(Buoy)Buoy->SetHiddenInGame(false);
     Shell=T.Piece(TEXT("SM_Launch"));Rack=T.Piece(TEXT("SM_LaunchRack"));
     Bottle=T.Piece(TEXT("SM_LaunchBottle"));Demand=T.Piece(TEXT("SM_LaunchReg"));Mask=T.Piece(TEXT("SM_LaunchMask"));
     BottleGrip=T.Piece(TEXT("SM_BrakeHand"));if(!BottleGrip)return false;
@@ -97,6 +99,7 @@ void FSkiff::Cancel()
 {
     ToBoat=ToRail=ToReef=false;LookTime=0.;Crew.Cancel();Court.Cancel();DryGardenLogic.Abort();
     if(W.Field)Knock.Cancel(W.Field->StoryState().Shift.Ledger);
+    WardDesk.Cancel();CancelCopy();SpareCarry.Cancel();
 }
 bool FSkiff::Readable() const {return !On() && !Swimming();}
 void FSkiff::RehearseLanding(){Released=true;}
@@ -193,6 +196,7 @@ FString FSkiff::Use()
     if(Swimming() && Court.Inside)
     {
         const auto A=Lemuria::FWeir::Local(Swimmer.X,Swimmer.Y);
+        if(Lemuria::FGlassRow::Here(A.X,A.Y,Swimmer.Z-Lemuria::FWeir::Level))return UseOven();
         if(Court.Standing() && Lemuria::FGardenPlan::Beyond(A.X,A.Y) && Shelf.Branch.Available)
         {
             if(Shelf.Branch.Street && A.X>103.68)return UseIntake();
@@ -242,7 +246,7 @@ FString FSkiff::Use()
     {
         Enter=W.Aim;UE_LOG(LogTemp,Display,TEXT("LEMURIA cylinder change %.2f"),Crew.Kit.Aim);return {};
     }
-    if(Crew.Reading() || (Crew.Range(116.,-39.)<=35. && Faces(FVector(174.5,-39.4,39.),.44)))
+    if(Crew.Reading() || (Crew.AtCase() && Faces(FVector(174.5,-39.4,39.),.44)))
     {
         if(!Crew.ReadCase(W.Field->Log().Count()))return TEXT("busy");
         Enter=W.Aim;UE_LOG(LogTemp,Display,TEXT("LEMURIA case 26 phase %.2f"),Crew.CaseTarget);return {};
@@ -264,7 +268,8 @@ FString FSkiff::Follow(const FString& Target)
     if(Swimming())
     {
         const bool Home=Back || Target==TEXT("rail") || Target==TEXT("boat");
-        if(DryGardenLogic.Busy() || Knock.Busy())return TEXT("busy");
+        if(SpareCarry.Occupied())return TEXT("under_load");
+        if(DryGardenLogic.Busy() || Knock.Busy() || WardDesk.Busy() || Copying())return TEXT("busy");
         if(!Home && Target!=TEXT("reef") && Target!=TEXT("inland"))return TEXT("unknown_target");
         if(Home && !ClearDrop())return TEXT("shallow");
         if(Lemuria::FRefuge::Near(Swimmer) && Target!=TEXT("reef") &&
@@ -483,7 +488,7 @@ void FSkiff::Camera26(const FTransform& Craft)
 void FSkiff::Mechanism()
 {
     const auto& H=Crew.Hull;const auto Craft=FrameAtSea();
-    for(auto* Element:{Shell,Rack})Element->SetWorldTransform(Craft);
+    for(auto* Element:{Shell,Rack,Buoy})if(Element)Element->SetWorldTransform(Craft);
     auto Attach=[&](UStaticMeshComponent* Part,FVector At,FQuat Q=FQuat::Identity)
     {
         Part->SetWorldTransform(FTransform(Q,At)*Craft);

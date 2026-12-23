@@ -16,15 +16,35 @@ float3 q=p*(.73+.39*(1.-basalt));
 float2 a=q.zy*float2(-.87,1.08)+float2(.37,.54);
 float2 b=q.xz*float2(1.02,-.94)+float2(.68,.21);
 float2 c=q.xy*float2(.85,.96)+float2(.16,.44);
-float4 rock=Texture2DSample(Lava,LavaSampler,a)*blend.x+Texture2DSample(Lava,LavaSampler,b)*blend.y+Texture2DSample(Lava,LavaSampler,c)*blend.z;
+// One scan cannot repeat from block to block. Read it twice, the second
+// time turned and at another scale, and let slow patches choose between them.
+float2 where=float2(p.x*.31-p.y*.27+.19*p.z,p.z*.43+p.x*.11+p.y*.17);
+float4 patchy=Texture2DSample(Flecks,FlecksSampler,where*.29+float2(.13,.71));
+float other=smoothstep(.44,.56,patchy.g+.22*(patchy.r-.5));
+float2 a2=float2(.819*a.x+.574*a.y,-.574*a.x+.819*a.y)*.637+float2(.29,.83);
+float2 b2=float2(.819*b.x+.574*b.y,-.574*b.x+.819*b.y)*.637+float2(.29,.83);
+float2 c2=float2(.819*c.x+.574*c.y,-.574*c.x+.819*c.y)*.637+float2(.29,.83);
+float4 rock=lerp(Texture2DSample(Lava,LavaSampler,a)*blend.x+Texture2DSample(Lava,LavaSampler,b)*blend.y+Texture2DSample(Lava,LavaSampler,c)*blend.z,
+                 Texture2DSample(Lava,LavaSampler,a2)*blend.x+Texture2DSample(Lava,LavaSampler,b2)*blend.y+Texture2DSample(Lava,LavaSampler,c2)*blend.z,other);
+// Dolerite is a seamless cut face, darker than the shore flows. Bring its
+// mean to the pigment these blocks were balanced on and open the contrast.
+rock.rgb=max(0.,float3(.093,.0665,.0371)+(rock.rgb-float3(.0436,.0345,.0255))*float3(3.4,3.1,2.3));
 float2 n1=2.*Texture2DSample(LavaN,LavaNSampler,a).rg-1.;
+float2 n1t=2.*Texture2DSample(LavaN,LavaNSampler,a2).rg-1.;
+n1=lerp(n1,float2(.819*n1t.x-.574*n1t.y,.574*n1t.x+.819*n1t.y),other);
 float2 n2=2.*Texture2DSample(LavaN,LavaNSampler,b).rg-1.;
+float2 n2t=2.*Texture2DSample(LavaN,LavaNSampler,b2).rg-1.;
+n2=lerp(n2,float2(.819*n2t.x-.574*n2t.y,.574*n2t.x+.819*n2t.y),other);
 float2 n3=2.*Texture2DSample(LavaN,LavaNSampler,c).rg-1.;
+float2 n3t=2.*Texture2DSample(LavaN,LavaNSampler,c2).rg-1.;
+n3=lerp(n3,float2(.819*n3t.x-.574*n3t.y,.574*n3t.x+.819*n3t.y),other);
+// Some courses were dressed better than others.
+float struck=lerp(.42,1.,smoothstep(.36,.62,patchy.b));
 float3 dents=blend.x*float3(0.,n1.y,-n1.x)+blend.y*float3(n2.x,0.,-n2.y)+blend.z*float3(n3,0.);
 float2 slope=float2(dot(dents,Parameters.TangentToWorld[0]),dot(dents,Parameters.TangentToWorld[1]));
 float2 transport=float2(chain+.41*lateral-.71*p.z,lateral+.73*p.z);
 float4 strata=Texture2DSample(Flecks,FlecksSampler,transport*.136);
-float4 pits=Texture2DSample(Flecks,FlecksSampler,.54*transport+strata.bg*.08);
+float4 pits=Texture2DSample(Flecks,FlecksSampler,.54*transport+strata.bg*.009);
 float4 fine=Texture2DSample(Flecks,FlecksSampler,Seat*float2(2.44,4.87));
 // Runoff follows gravity on the piers. The cut faces weather differently
 // to both the glazed liners and the long unworked flows at the mouth.
@@ -54,12 +74,13 @@ float3 core=Source.rgb*lerp(1.,fresh,.22+.52*basalt-.15*ceramic);
 float3 oxide=lerp(float3(.81,.94,.96),float3(1.18,1.,.79),smoothstep(.26,.64,strata.r+.18*(pits.b-.5)));
 float chalk=exp(-abs(waterMark)*37.)*court*(.22+.78*pits.g);
 core*=lerp(oxide,1.,ceramic*.78)*(.87+.22*pits.r+.11*fine.g);
-core*=lerp(1.,.61+.82*breakUp,dressed+.63*basalt);
-core*=1.-pockets*(.31*dressed+.24*basalt);
-core*=lerp(1.,float3(.82,.56,.38),seep*(.38*basalt+.73*dressed));
+// Quarried faces vary from block to block; inside one block the bed is quiet.
+core*=lerp(1.,lerp(.61,.87,dressed)+lerp(.82,.27,dressed)*breakUp,dressed+.63*basalt);
+core*=1.-pockets*(.13*dressed+.24*basalt);
+core*=lerp(1.,float3(.82,.56,.38),seep*(.38*basalt+.32*dressed));
 core=lerp(core,float3(.46,.382,.246),.135*deposition+.28*chalk);
 float cut=smoothstep(.56,.83,.62*pits.g+.38*fine.b);
-float2 drySlope=slope*relief+pores*(.17+.17*sand+.12*basalt)*(1.-polish*.76)+(fine.rg-.5)*(.08+.18*dressed);
+float2 drySlope=slope*struck*relief+pores*(.17+.17*sand+.12*basalt)*(1.-polish*.76)+(fine.rg-.5)*(.08+.18*dressed);
 Nrm=normalize(float3(drySlope*(1.-.35*receding),1.));
 float wornRough=clamp(.66+.19*(rock.a-.51)+.14*sand-.26*wet-.19*polish+.11*cut+.13*(fine.b-.5)-.12*seep,.134,.93);
 Rough=lerp(wornRough,.117+.056*cut,receding);

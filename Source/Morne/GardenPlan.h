@@ -7,7 +7,8 @@ namespace Lemuria
 // the existing .32 m paving datum and stay beneath the original vault.
 struct FGardenPlan
 {
-    bool Available=false,LowWater=false,Street=false,Freight=false;
+    bool Available=false,LowWater=false,Street=false,Freight=false,Glass=false;
+    bool OpenRow() const {return Available && Street && Freight && Glass;}
     static constexpr double Axis=98.25,DoorY=5.60,Upper=1.20,Lower=-4.85;
     static constexpr double DryCross=-6.32,WetCross=-2.,Gallery=101.41;
     static constexpr double GripX=97.70,GripZ=1.54;

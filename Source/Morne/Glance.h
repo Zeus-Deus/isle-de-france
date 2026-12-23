@@ -51,12 +51,15 @@ public:
         }
         return C;
     }
-    void Tick(double Dt,const FCues& C)
+    void Tick(double Dt,const FCues& C,bool Across=false)
     {
         if(!std::isfinite(Dt) || !(Dt>0.))return;
         Dt=std::min(.10,Dt);Seconds+=Dt;
         const auto& G=C.Guest;
-        const bool Facing=C.Near && G.X>.22 && std::abs(G.Y)<G.X*1.63 &&
+        // A person who asks from the side counter is outside the usual
+        // passing glance. Don't widen the arrival cone in the street.
+        const bool Side=Across && C.Mounted && !C.Occupied;
+        const bool Facing=C.Near && (Side?G.X>.10:(G.X>.22 && std::abs(G.Y)<G.X*1.63)) &&
             std::abs(G.Z)<1.9 && std::hypot(G.X,G.Y)<4.4;
         // A new arrival earns one brief glance. Approaching, backing up a
         // centimetre and holding still does not earn one every second.
@@ -87,14 +90,16 @@ public:
         const V Mark=C.Glare?V{1.,-.73,-.56}:Attending()?G:C.Job;
         const auto Centre=S::Add(C.Head,S::Scale(S::Add(C.Eye[0],C.Eye[1]),.5));
         const V Ray=Fix?S::Minus(Mark,Centre):Mark;
-        const double TargetYaw=std::clamp(std::atan2(Ray.Y,Ray.X)*Degrees,-47.,47.);
-        const double TargetPitch=std::clamp(-std::atan2(Ray.Z,std::hypot(Ray.X,Ray.Y))*Degrees,-16.,Fix?64.:32.);
+        const bool Reach=Side && Attending();
+        const double Sweep=Reach?84.:47.;
+        const double TargetYaw=std::clamp(std::atan2(Ray.Y,Ray.X)*Degrees,-Sweep,Sweep);
+        const double TargetPitch=std::clamp(-std::atan2(Ray.Z,std::hypot(Ray.X,Ray.Y))*Degrees,Reach?-24.:-16.,Fix?64.:32.);
         const auto Toward=[Dt](double From,double To,double Speed,double Rate)
         {
             return From+std::clamp((To-From)*(1.-std::exp(-Rate*Dt)),-Speed*Dt,Speed*Dt);
         };
         const double Follow=Attending()?.75:.72;
-        Yaw=Toward(Yaw,TargetYaw*Follow,Quick?131.:114.,7.7);
+        Yaw=Toward(Yaw,TargetYaw*Follow,Quick || Reach?131.:114.,7.7);
         Pitch=Toward(Pitch,std::min(42.,(Fix?.76:.63)*TargetPitch),110.,8.9);
         Brow=Toward(Brow,Attending()?-4.1:C.Glare?1.5:-.32,26.,10.4);
         Tilt=Toward(Tilt,Attending()?(Quick?-2.7:2.2):.54*std::sin(1.73*Seconds),13.,6.);
@@ -112,7 +117,7 @@ public:
                 Horizontal=Sight.Y*Arc;Vertical=-Sight.Z*Arc;
             }
             auto& Aim=Eyes[I];
-            const double Limit=Fix?17.:13.6;
+            const double Limit=Reach?22.:Fix?17.:13.6;
             Aim.Z=Toward(Aim.Z,std::clamp(Horizontal,-Limit,Limit),264.,36.);
             Aim.Y=Toward(Aim.Y,std::clamp(Vertical,-8.,Fix?22.:13.4),225.,30.);
         }

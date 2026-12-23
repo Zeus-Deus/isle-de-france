@@ -7,7 +7,7 @@ p=Path(sys.argv[1]);lib=json.loads((p/'manifest.json').read_text());mats={q['nam
 assert 'M_Spillway'in mats,'missing damp stone and slip response'
 m=mats['M_Spillway'];assert m['kind']=='surface' and not (m['double']or m['mask']or m['nanite'])
 b=m['blocks'][0];assert b['outputs']==['Albedo','Nrm','Rough','Spec','Cavity']
-for key,value in dict(Source='Vertex',Family='Alpha',Point='Original',Flecks='T_Patch',LavaN='T_BasaltN',SandN='T_SandN').items():assert b['inputs'][key]==value and key in b['code']
+for key,value in dict(Source='Vertex',Family='Alpha',Point='Original',Flecks='T_Patch',Lava='T_Dolerite',LavaN='T_DoleriteN',SandN='T_SandN').items():assert b['inputs'][key]==value and key in b['code']
 for use in ('waterMark','lateral','Family','Texture2DSample','Parameters.TangentToWorld','ceramic','Nrm=normalize','Cavity=','Rough=','Spec='):assert use in b['code'],use
 parts={u['name']:u for u in lib['meshes']};selected='Invert Threshold Sluice Toggle Flume Runs Outfalls SleeveRock LightTrap Cistern Quays Returns Dresser'.split()
 assert all('SM_'+u in parts for u in selected),'a joint is missing'

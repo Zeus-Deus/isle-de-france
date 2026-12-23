@@ -3,6 +3,7 @@
 #include "Sluice.h"
 #include "GardenPlan.h"
 #include "FreightStair.h"
+#include "GlassRow.h"
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
@@ -18,6 +19,24 @@ struct FOverhang
     static constexpr double Step=.25,West=-24.,South=-24.;
     const unsigned char* Map=nullptr;
     FGardenPlan Branch;
+    // Somebody at work on the floor. You can't walk into them, and you can
+    // always step away, whichever of you arrived there first.
+    // Reach is the signed length of floor his unfinished steps still need.
+    struct FPasser
+    {
+        double X=0.,Y=0.;bool Here=false;double Reach=0.;
+        double Distance(double A,double B) const
+        {
+            const double Near=std::clamp(A-X,std::min(0.,Reach),std::max(0.,Reach));
+            return std::hypot(A-X-Near,B-Y);
+        }
+    } Passer;
+    bool Crowded(double FromX,double FromY,double X,double Y) const
+    {
+        if(!Passer.Here)return false;
+        const double Next=Passer.Distance(X,Y);
+        return Next<.56 && Next<Passer.Distance(FromX,FromY)-1.e-9;
+    }
     bool Bind(const unsigned char* Data,std::size_t Size)
     {
         Map=nullptr;Branch={};
@@ -43,8 +62,17 @@ struct FOverhang
             (A>B?(A-B)*Value(I+1,J):(B-A)*Value(I,J+1));
     }
     static bool Aperture(double Y,double Z){return std::abs(Y)<2.33 && Z> -2.31 && Z<4.64;}
+    static bool RowSupport(double X,double Y)
+    {
+        // The hall paving runs to -11.47 (measure.py), past the limit for
+        // a body centre. Over the door let the freight slab select its face
+        // by eye height, even for the leading foot. Keep Free on the strips.
+        if(FFreightStair::Separated(X) && !FFreightStair::Flight(X) && Y>=-11.47)return false;
+        return FGlassRow::Beyond(X,Y);
+    }
     static double Floor(double X,double Y,double Eye=1.94)
     {
+        if(RowSupport(X,Y))return FGlassRow::Level(X,Y,false);
         if(FFreightStair::Separated(X))return FFreightStair::Floor(X,Y,Eye);
         if(X<9.5)return -2.665;
         if(X<79.)return -3.20;
@@ -53,6 +81,7 @@ struct FOverhang
     }
     static double WalkEye(double X,double Y,double Eye=1.94)
     {
+        if(RowSupport(X,Y))return FGlassRow::EyeAt(X,Y);
         if(FFreightStair::Separated(X))return FFreightStair::WalkEye(X,Y,Eye);
         // Take weight a few stairs before air. The treads are discrete,
         // but the head describes a continuous path between planted soles.
@@ -77,6 +106,9 @@ struct FOverhang
             return true;
         }
         if(X< -3.)return Aperture(Y,Z);
+        if(FGlassRow::Here(X,Y,Z))
+            return Branch.OpenRow() && FGlassRow::Free(X,Y,Z) &&
+                   Sample(X,Y,true)>Z+.8 && Sample(X,Y,false)<Floor(X,Y,Z)-.52;
         if(X>100.38 || FGardenPlan::Beyond(X,Y))
         {
             // Only the transverse opening leads off the quay. Never advance

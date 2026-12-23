@@ -238,12 +238,15 @@ def cushion(k):
     foam = [row(r,193), row(r,171)]
     for t in np.linspace(0,1,64):
         u = r+(hole-r)*t
-        flute = 2.4*np.cos(.236*x*u)*np.cos(.236*y*u)
+        # Convoluted foam: rows of low domes set between each other. Deeper, or
+        # square on, a low sun turns it into a chessboard.
+        wave = [np.cos(.330*(x*u*np.cos(a)+y*u*np.sin(a))) for a in (.12, .12+TAU/6, .12+TAU/3)]
+        flute = .62*(sum(wave)-.4)
         foam.append(row(u,168+np.sin(t*np.pi)**.32*flute))
     k.band(foam,FOAM,True)
     p,_,_,_,c = k.parts[-1]
     a,b,h = (p*1000).T
-    c[:,:3] *= (1.0+.23*mottle(a*.19,b*.19)-.095*np.clip(h-168,-3,3))[:,None]
+    c[:,:3] *= (1.0+.23*mottle(a*.19,b*.19)-.05*np.clip(h-168,-3,3))[:,None]
     k.band([row(hole,168),row(hole-2,170),row(hole-2,189)],CUT,True)
     k.mould([(.189,-.154,.154,0,.219,.029),(.207,-.148,.148,0,.213,.027)],
             CUT,10,lids=(True,False))

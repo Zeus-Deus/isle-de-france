@@ -33,6 +33,7 @@ public:
     void Controls(float Dt,APlayerController& PC);
     bool Travel(float Dt,FVector& Walk);
     void Pose(float Dt);
+    void KeepOutside(bool Indoors);
     void Prewarm(int32 Index);
     bool AtRest() const { return Notes.Open || Notes.AtCamera() || Lean>0.f; }
     bool AtLens() const { return Notes.AtCamera(); }
@@ -58,6 +59,7 @@ private:
     UStaticMeshComponent *Leaf=nullptr,*Wire=nullptr,*Stop=nullptr;
     UMaterialInstanceDynamic* Ink=nullptr;
     UStaticMeshComponent* FieldSet=nullptr;
+    UStaticMeshComponent* FarBed=nullptr;
     UMaterialInstanceDynamic* Display=nullptr;
     bool Listening=false,Aside=false;
     float Unfold=0,Transit=0;
@@ -74,6 +76,10 @@ private:
     int32 Printed=0;
     double LastTurn=0,LastPitch=0;
     bool Seeking=false,Focus=false,AllowSave=false;
+    // A new print is held up once. Walking on for a moment lowers it again;
+    // a book the player opened stays until they put it away.
+    bool NewPrint=false,Offered=false;
+    float Leaving=0;
     double TimeLeft=0;
     FString File;
     void OpenFile();

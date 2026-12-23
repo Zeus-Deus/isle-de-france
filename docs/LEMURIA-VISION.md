@@ -212,8 +212,9 @@ The branch is beside the grate, not through it. The walk, handles and water stat
 
 - In the measuring street, Senn times a diversion and Neri binds the filters she can actually send. The water changes the work, not the other way round. The pressure rolls, eye contact and tools still need judgement in motion from the player's height.
 - The night freight now takes the same loaded frame below the measuring street. A dry stair leads to the other end of the rope. Neither desk controls access. Judge both landings and the passage of the load at normal walking speed in the rendered game.
-- Give the receiver work and an account of Ada at odds with Neri's. Let the player compare that account to the washing on the line. The person who made the print should have a reason to question how it was held. Leave room to disagree or go back upstairs.
-- Give a dry shift a longer way to move its stock. A player who volunteers should have to set something else down. Support a change of mind, a walk back with both hands occupied, a returned load and a resident doing the work without help. No story lock on a favour.
+- Oren feels the rope through a post. His account of Ada conflicts with Neri's. A wash brought out to dry can change what you ask him and which account you go home with. Check that the gesture, not a prompt, explains why he can't always answer.
+- The household can wait for its turn, receive a pair, or use a screen carried down the stairs. Carrying one means putting the lamp away. The story is available whichever choice you make.
+- Beyond the wash: follow a batch of peel which didn't dry. Let the longer route take you somewhere as interesting as the shortcut. Give a printer a reason to read Ada's photograph one way and the family a different reason to turn it over. Nobody should require your services before they get on with their day.
 - Carry the effects of water, heat and repair into the domestic street. Make a change legible at the beds, in the public record and at the far end of the supply. A district is not finished when its machines work.
 
 ### Phase E · the larger world
