@@ -165,4 +165,5 @@ Read [the direction and release sequence](LEMURIA.md) first. Entries describe ve
 - Every spread of the field book prints its keys at the foot. Only the first one did, and the page that opens after the first photograph gave no way out.
 - Suri's lids had closed to five millimetres and hid most of the iris. They open to seven, and the iris has a dark rim, so across a counter there is white, dark and white again.
 - One game in this round stopped answering at the outer gate while the graphics driver was refusing memory to a shared card, and the station reopened it on the saved book. A second trip on the same build passed the gate. The cause has not been proved.
-- Still wrong: the damp darkens the foot of the wall but doesn't yet read as damp, and the salts hardly show in the hall's own light. The opal still reads more as china than glass and Suri's sleeve caps look padded up close.
+- The damp had been stopping on the lowest course, which is dark stone and hid it. Its edge now stands on the pale blocks above, with a thin drying line and broken salts, and it can be seen from down the hall.
+- Still wrong: the wet stone has no sheen, and in places the staining stops at a joint. The opal still reads more as china than glass and Suri's sleeve caps look padded up close.

@@ -69,20 +69,24 @@ float crust=saturate(smoothstep(.61,.76,spring.b)*(1.-wet)*exp(-below/(.012+.10*
 // leaves its salts where it dries. The market's island counters stay drier.
 float above=p.z-.32;
 float island=step(-11.3,plan.y)*step(plan.y,-10.6)*step(26.7,plan.x)*step(plan.x,57.6);
-float4 soak=Texture2DSample(Flecks,FlecksSampler,float2(run*.143+.37,.058*p.z+.61));
+float4 soak=Texture2DSample(Flecks,FlecksSampler,float2(run*.089+.37,.058*p.z+.61));
 float4 tide=Texture2DSample(Flecks,FlecksSampler,float2(run,p.z)*.55+float2(.23,.47));
-float climb=(.24+.40*smoothstep(.34,.68,soak.r)+.10*(spring.g-.5))*(1.-.7*island);
+// The lowest course is dark stone and hides it, so the edge has to stand on
+// the pale blocks over that course for most of the wall.
+float climb=(.50+.36*smoothstep(.34,.66,soak.r)+.14*(spring.g-.5))*(1.-.7*island);
 // It gets further along a bed joint than through the block over it.
 float seam=exp(-min(abs(p.z-.63),abs(p.z-1.065))/.03);
 float edge=above+.20*(tide.r-.5)+.17*(tide.g-.5)+.10*(pore.g-.5)-.07*seam;
-float damp=(1.-smoothstep(climb-.30,climb+.06,edge))*(.72+.28*exp(-above/.16))*upright*(1.-.8*glazed);
+float damp=(1.-smoothstep(climb-.13,climb+.03,edge))*(.74+.26*exp(-above/.30))*upright*(1.-.8*glazed);
+// Each drying leaves a thin brown line at the limit it reached.
+float limit=exp(-pow(abs(edge-climb+.02)/.022,2.))*smoothstep(.36,.60,tide.b+.3*(pore.r-.5))*upright*(1.-glazed);
 // The flags drink from the same ground. Follow the hall's two faces, then
 // the narrower street's.
 float inside=step(26.7,plan.x)*step(plan.x,57.6);
 float near=min(plan.y-lerp(-12.934,-15.46,inside),lerp(-10.79,-9.489,inside)-plan.y);
 float skirt=(1.-smoothstep(.02,.16+.34*soak.b+.20*(tide.r-.5),near+.12*(tide.g-.5)))*saturate(face.z)*step(p.z,.36);
 damp=max(damp,.85*skirt);
-float salt=exp(-pow(abs(edge-climb-.04)/.075,2.))*smoothstep(.47,.60,.45*pore.b+.35*pore.g+.20*soak.g)*smoothstep(.42,.60,soak.g)*upright*(1.-glazed);
+float salt=exp(-pow(abs(edge-climb-.065)/.062,2.))*smoothstep(.44,.60,.45*pore.b+.35*pore.g+.20*soak.g)*smoothstep(.45,.62,.6*soak.g+.4*tide.b)*upright*(1.-glazed);
 float grime=max(exp(-max(0.,above)/(.022+.035*ash.g))*upright,.8*exp(-max(0.,near)/.03)*saturate(face.z)*step(p.z,.36));
 // Point and chisel. One hand per course; the slow patches wear it away. The
 // strokes come from a texture so they fade with distance and never shimmer.
@@ -111,8 +115,9 @@ pigment=lerp(pigment,float3(.43,.40,.33),crust*.30*smoothstep(.45,.58,.6*pore.g+
 pigment=lerp(pigment,float3(.358,.222,.134),.31*clay*chipped);
 pigment*=lerp(1.,clamp(.55+.45*close,.62,1.42),.55*upright*(1.-glazed));
 pigment*=1.+.31*dressed*tool.x;
-pigment*=lerp(float3(1.,1.,1.),float3(.31,.33,.30),saturate(damp*1.05));
-pigment=lerp(pigment,float3(.46,.44,.39),salt*.44);
+pigment*=lerp(float3(1.,1.,1.),float3(.27,.29,.26),saturate(damp*1.05));
+pigment*=lerp(float3(1.,1.,1.),float3(.66,.54,.42),limit*.7);
+pigment=lerp(pigment,float3(.50,.48,.43),salt*.48);
 pigment*=1.-.62*grime;
 float flour=(1.-smoothstep(1.4,3.9,length(plan-float2(97.73,-14.45))))*saturate(face.z);
 float dust=smoothstep(.44,.77,.56*ash.r+.44*pore.g)*flour;
