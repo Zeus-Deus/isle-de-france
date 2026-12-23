@@ -17,6 +17,52 @@ int main()
     assert(L::Choose(0,true,5200.)==W::Trail);
     assert(L::Finish(true,false,78.) && !L::Finish(true,true,78.) && !L::Finish(false,false,78.));
     assert(!L::Finish(true,false,4000.) && !L::Finish(true,false,8.));
+    // A trip by J alone, for every order in which the photographs and the dial
+    // can be missed. It must reach the second bearing and never press in vain.
+    using B=FLaunchLead;using N=B::ENext;
+    for(int Start=0;Start<=2;++Start)for(bool Skip:{false,true})
+    {
+        B S;S.Prints=Start;S.AtBerth=true;
+        bool Aboard=true,AtHelm=false;int Presses=0;
+        if(Skip)AtHelm=true;
+        while(!(S.Charted && AtHelm && S.AtCut))
+        {
+            assert(++Presses<24);
+            const auto To=AtHelm?S.Helm():S.Deck();
+            if(AtHelm)
+            {
+                assert(To==N::Out || To==N::Home || To==N::Stop);
+                if(To==N::Stop)AtHelm=false;
+                else if(To==N::Out){assert(!S.AtCut);S.AtCut=true;S.AtBerth=false;}
+                else {assert(!S.AtBerth && S.Prints<2);S.Sent=true;S.AtCut=false;S.AtBerth=true;}
+            }
+            else if(To==N::Case){S.DialSeen=true;S.Charted|=S.Prints==2;}
+            else if(To==N::Wheel)AtHelm=true;
+            else {assert(S.AtBerth && S.Short());S.Prints=2;}
+            assert(Aboard);
+        }
+        std::printf("%d photographs, case %s: %d presses\n",Start,Skip?"passed by":"opened",Presses);
+    }
+    // Stopped halfway home, the key still leads home and not back to the cut.
+    B Half;Half.Sent=true;Half.DialSeen=true;
+    assert(Half.Helm()==N::Home && Half.Deck()==N::Wheel);
+    Half.Prints=2;assert(Half.Helm()==N::Out && Half.Deck()==N::Case);
+    // Up from the ladder, along the berm, and to the tripod, from wherever the
+    // walk was picked up. It never heads along the shore while still in the sea.
+    for(double X:{4256.,4090.,3530.,1500.,300.,-900.})for(double Y:{-1060.,-778.,-200.,286.,500.})
+    {
+        double A=X,B=Y;const FStrandWalk::FTo T{-454.6,636.5};int N=0;
+        for(;std::hypot(T.X-A,T.Y-B)>13.;++N)
+        {
+            assert(N<4000);
+            const auto To=FStrandWalk::Next(A,B,4256.,T);
+            const double D=std::hypot(To.X-A,To.Y-B),V=std::min(3.,D);assert(D>0.);
+            const double DX=(To.X-A)*V/D,DY=(To.Y-B)*V/D;
+            if(B<0. && std::abs(T.X-A)>255.)assert(DY>std::abs(DX)*.9);
+            A+=DX;B+=DY;
+            if(X>300.)assert(std::hypot(A+437.,B-575.)>50.);
+        }
+    }
     // Down to ten frames a second an hour is an hour.
     for(float Rate:{60.f,28.f,15.f,12.f,10.1f})
     {

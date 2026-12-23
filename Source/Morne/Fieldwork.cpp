@@ -304,7 +304,7 @@ void FFieldwork::Spread(int32 Id,bool Moving)
 }
 void FFieldwork::StopSteering()
 {
-    Seeking=Leading=false;
+    Seeking=Leading=Beachward=false;
     if(W.Spur)W.Spur->Cancel();
     if(W.Launch)W.Launch->Cancel();
 }
@@ -454,7 +454,16 @@ bool FFieldwork::LeadToCamera(bool Returning)
 {
     using FLead=Lemuria::FFirstLead;
     if(Stations.IsEmpty() || AtRest() || Advance>0.f || (W.Sail && W.Sail->Active()) ||
-       (W.Launch && (W.Launch->On() || W.Launch->Swimming() || W.Launch->Near())))return false;
+       (W.Launch && (W.Launch->On() || W.Launch->Swimming())))return false;
+    if(W.Launch && (W.Launch->Near() || (W.Launch->SentBack() && W.Spur && !W.Spur->Reaches(W.GetActorLocation()))))
+    {
+        // Back from the cut for want of a photograph. The first tripod and the
+        // trail to the second camera begin at the same place on the beach.
+        if(Returning || !W.Launch->SentBack() || Notes.Count()>1)return false;
+        StopSteering();ToStation=0;Seeking=Beachward=true;W.Touring=false;
+        TimeLeft=20.+FVector::Dist2D(W.GetActorLocation(),Stations[0].StandHere())/55.;
+        return true;
+    }
     const auto Way=FLead::Choose(Notes.Count(),Returning,FVector::Dist2D(W.GetActorLocation(),Stations[0].StandHere()));
     if(Way==FLead::EWay::Trail)return false;
     if(Way==FLead::EWay::Back)
@@ -578,12 +587,20 @@ bool FFieldwork::Travel(float Dt,FVector& Walk)
     }
     if(Seeking)
     {
-        const auto& S=Stations[ToStation];const FVector Delta=S.StandHere()-W.GetActorLocation();
+        const auto& S=Stations[ToStation];FVector Delta=S.StandHere()-W.GetActorLocation();
+        if(Beachward && W.Launch)
+        {
+            const auto P=W.GetActorLocation(),End=S.StandHere();
+            const auto To=Lemuria::FStrandWalk::Next(P.X,P.Y,W.Launch->LadderX(),{End.X,End.Y});
+            Delta=FVector(To.X,To.Y,End.Z)-P;
+        }
         TimeLeft-=Dt;
         if(Walk.SizeSquared()>.06 || TimeLeft<=0 || Delta.Size2D()<13.){Seeking=false;Walk=FVector::ZeroVector;}
         else
         {
-            W.Aim.Yaw+=FMath::FindDeltaAngleDegrees(W.Aim.Yaw,S.Bearing.Yaw)*FMath::Min(1.f,Dt*4.f);
+            // Look where you walk, and to the camera for the last steps.
+            const double Ahead=Delta.Size2D()>350.?Delta.Rotation().Yaw:S.Bearing.Yaw;
+            W.Aim.Yaw+=FMath::FindDeltaAngleDegrees(W.Aim.Yaw,Ahead)*FMath::Min(1.f,Dt*4.f);
             W.Aim.Pitch=FMath::FInterpTo(W.Aim.Pitch,-8.,Dt,5.f);
             Walk=Delta.GetSafeNormal2D()*FMath::Clamp(Delta.Size2D()/52.,.26,1.);
         }

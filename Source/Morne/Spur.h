@@ -45,6 +45,7 @@ public:
     bool Walk(float Dt,FVector& Intent);
     FVector Brow() const { return Path.Last(); }
     int32 Nearest(const FVector& Pos) const;
+    bool Reaches(const FVector& Pos) const {return FVector::Dist2D(Pos,Path[Nearest(Pos)])<=850.;}
     FVector AtDistance(double Metres) const;
     FRotator Heading(double Metres,bool Reverse) const;
 private:

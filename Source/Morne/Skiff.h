@@ -1,4 +1,5 @@
 #pragma once
+#include "FirstLead.h"
 #include "CoreMinimal.h"
 #include "Crew.h"
 #include "Wheelwash.h"
@@ -50,6 +51,9 @@ public:
     void CheckDepth(bool Held){Inspecting=Held && HasTools() && !HandsFull();}
     bool CanWade(const FVector& Point,float Z) const;
     bool Near() const;
+    bool SentBack() const {return Sent && !On() && !Swimming();}
+    Lemuria::FLaunchLead Lead() const;
+    double LadderX() const;
     bool Allows(const FVector& Point) const;
     bool Floor(const FVector& Point,float& Z,FVector* Normal,bool* IsSand) const;
     bool Readable() const;
@@ -239,7 +243,7 @@ private:
     double Roof=0.,Film=0.,OffHold=0.,PreviousYaw=0.,Grip=0.,ArmSpan=0.,HeadGap=0.,Pencil=0.;
     double Stance=90.,Card=0.,Telltale=0.,Turn=0.,TrailPeak=0.,Lifting=0.;
     int32 Uploaded=0;
-    bool ToBoat=false,InPreview=false,Released=false,WasAboard=false;
+    bool ToBoat=false,InPreview=false,Released=false,WasAboard=false,Sent=false;
     int32 SeaCheck=0,DeckFoot=0;
     FRotator Enter=FRotator::ZeroRotator;
     FVector RestEye=FVector::ZeroVector,PrevDeck=FVector::ZeroVector;

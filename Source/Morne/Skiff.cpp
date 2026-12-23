@@ -84,7 +84,7 @@ void FSkiff::Reset()
     if(W.Sound)W.Sound->EndResponse();
     Swimmer=Lemuria::FSwimmer();Aquatic=RiseEase=WaterAudio=0.;WaterLens(false);
     ToRail=ToReef=false;AirLeft=1.;LookTime=0.;Fins(false);StandShadow();DiveOff();
-    Crew=FDriver();ToBoat=InPreview=Released=WasAboard=false;SeaCheck=DeckFoot=0;
+    Crew=FDriver();ToBoat=InPreview=Released=WasAboard=Sent=false;SeaCheck=DeckFoot=0;
     OffHold=Roof=Grip=Pencil=Film=Card=Telltale=Turn=TrailPeak=Lifting=0.;PreviousYaw=Crew.Hull.Yaw;Wash.Reset();
     Stance=90.;CastOff=0.;Uploaded=0;
     for(auto* Cloth:{Spent,Cords})Cloth->SetWorldLocationAndRotation(FVector(3860.,612.,30.),FRotator(0.,90.,0.));
@@ -262,8 +262,19 @@ FString FSkiff::Use()
     }
     return TEXT("out_of_reach");
 }
+double FSkiff::LadderX() const {return Waterline().TransformPosition(FVector(-52.,-181.,0.)).X;}
+Lemuria::FLaunchLead FSkiff::Lead() const
+{
+    using FRoute=Lemuria::FPassage;
+    const auto& H=Crew.Hull;Lemuria::FLaunchLead L;
+    L.Prints=W.Field->Log().Count();L.Charted=Crew.Bearing;L.DialSeen=Film>0.;L.Sent=Sent;
+    L.AtCut=std::hypot(H.X-FRoute::CutX,H.Y-FRoute::CutY)<8.;
+    L.AtBerth=std::hypot(H.X-FRoute::HomeX,H.Y-FRoute::HomeY)<5.;
+    return L;
+}
 FString FSkiff::Follow(const FString& Target)
 {
+    using ENext=Lemuria::FLaunchLead::ENext;
     const bool Back=Target==TEXT("shore");
     if(Swimming())
     {
@@ -300,6 +311,12 @@ FString FSkiff::Follow(const FString& Target)
         // The second course can only be read from the paired negatives
         // and the disk inside the case. Leave the first approach intact.
         if(!Back && Target==TEXT("inland") && Crew.Running() && Crew.Bearing && Crew.Pass.Sound(Crew.Hull))return {};
+        if(!Back && Target==TEXT("inland") && Crew.Running())
+        {
+            const auto To=Lead().Helm();
+            if(To==ENext::Stop)return Crew.Stop()?FString():FString(TEXT("busy"));
+            if(To==ENext::Home){Sent=true;return Crew.Guide(false)?FString():FString(TEXT("busy"));}
+        }
         return Crew.Guide(!Back)?FString():FString(TEXT("busy"));
     }
     EStop Next=EStop::None;
@@ -307,7 +324,11 @@ FString FSkiff::Follow(const FString& Target)
     if(Target==TEXT("wheel"))Next=EStop::Wheel;
     if(Target==TEXT("case"))Next=EStop::Case;
     if(Target==TEXT("bottle"))Next=EStop::Bottle;
-    if(Target==TEXT("inland"))Next=Crew.Kit.Worn()?EStop::Rail:Film>0.?EStop::Wheel:EStop::Case;
+    if(Target==TEXT("inland"))
+    {
+        const auto To=Lead().Deck();
+        Next=Crew.Kit.Worn() || To==ENext::Rail?EStop::Rail:To==ENext::Wheel?EStop::Wheel:EStop::Case;
+    }
     if(Next==EStop::None)return TEXT("unknown_target");
     if(!Crew.Seek(Next))return TEXT("busy");
     AlignTo=Next;LookTime=0.;return {};

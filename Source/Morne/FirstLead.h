@@ -22,6 +22,53 @@ struct FFirstLead
     }
 };
 
+// The second bearing needs both photographs laid on the dial. Without it the
+// marked course ends at the cut, and following it again there goes nowhere.
+// Lead to whatever is missing instead.
+struct FLaunchLead
+{
+    enum class ENext {Out,Home,Stop,Case,Wheel,Rail};
+    int Prints=0;
+    bool Charted=false,DialSeen=false;
+    bool AtCut=false,AtBerth=false;
+    bool Sent=false; // turned back at the cut for a photograph
+    constexpr bool Short() const {return Sent && Prints<2;}
+    constexpr ENext Helm() const
+    {
+        if(Charted)return ENext::Out;
+        // An interrupted trip home is still a trip home.
+        if(Short())return AtBerth?ENext::Stop:ENext::Home;
+        if(AtCut)return Prints<2?ENext::Home:ENext::Stop;
+        return ENext::Out;
+    }
+    constexpr ENext Deck() const
+    {
+        if(!Charted && Prints>=2)return ENext::Case;
+        if(Short())return AtBerth?ENext::Rail:ENext::Wheel;
+        return DialSeen?ENext::Wheel:ENext::Case;
+    }
+};
+
+// From the ladder to the first tripod, in centimetres. The straight line runs
+// through water too deep to wade. Go up the beach in line with the ladder, then
+// along the berm: the walk to the boat, the other way round.
+struct FStrandWalk
+{
+    static constexpr double Berm=286.,Dry=190.,Clear=255.;
+    struct FTo {double X,Y;};
+    static constexpr FTo Next(double X,double Y,double Ladder,FTo Tripod)
+    {
+        const double Along=Tripod.X>X?Tripod.X-X:X-Tripod.X;
+        if(Along<Clear)return Tripod;
+        const double Off=X>Ladder?X-Ladder:Ladder-X;
+        if(Y<Dry)return {Off<Clear?Ladder:X,Berm};
+        if(Along>900.)return {Tripod.X,Berm};
+        // The camera is worked from the landward side. Come round to it, or
+        // the last step is into the legs.
+        return {Tripod.X+(X>Tripod.X?200.:-200.),Tripod.Y};
+    }
+};
+
 // A frame may stand for this much of the game's time. Past it the world slows
 // down rather than leap. Lifting the screen gives up above a tenth of a second,
 // so stay under that in double precision too.
