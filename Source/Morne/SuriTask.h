@@ -142,6 +142,9 @@ public:
         if(!std::isfinite(Clock))Clock=0.;
         const double T=Cycle(Clock);
         double W[11];Curve(T,W);
+        const double Ease=std::clamp((.50-W[7])/.10,0.,1.),Idle=Ease*Ease*(3.-2.*Ease);
+        // Curled fingers stand on their tips, so the palm rides higher.
+        W[2]+=.0168*Idle;
         const Q Hand=Quat(W+3);
         const double Breath=std::sin(1.51*Clock),Sway=std::sin(.43*Clock+.6);
         const V Spine={W[10]+.5*Sway,W[8]+.35*Breath,W[9]};
@@ -159,9 +162,13 @@ public:
         const V Ball=At(W);
         Arm(P,1,Back,Chest,Ball-Hand.Apply(At(K::Palm)),Hand,28.);
         Arm(P,0,Back,Chest,At(K::Rest),Quat(K::RestTurn),20.);
+        // With nothing to take, the fingers hang half closed, the little one
+        // furthest. They open on the way to the fruit, before the palm is there.
+        constexpr double Hang[]={.82,.98,1.26,1.12};
         for(int I=0;I<15;++I)
         {
-            P.Turn[24+2*I]=Out(At(K::Right[I])*W[7]);
+            const double Loose=I<12?Hang[I/3]*(1.+.035*std::sin(.71*Clock+.8*(I/3))):W[7];
+            P.Turn[24+2*I]=Out(At(K::Right[I])*(W[7]+(Loose-W[7])*Idle));
             P.Turn[23+2*I]=Out(At(K::Left[I])*(1.+.03*Breath));
         }
         P.Root={K::Station[0],K::Station[1],K::Station[2]};P.Yaw=-90.;

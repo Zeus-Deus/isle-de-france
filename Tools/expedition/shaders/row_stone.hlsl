@@ -85,7 +85,17 @@ float limit=exp(-pow(abs(edge-climb+.02)/.022,2.))*smoothstep(.36,.60,tide.b+.3*
 float inside=step(26.7,plan.x)*step(plan.x,57.6);
 float near=min(plan.y-lerp(-12.934,-15.46,inside),lerp(-10.79,-9.489,inside)-plan.y);
 float skirt=(1.-smoothstep(.02,.16+.34*soak.b+.20*(tide.r-.5),near+.12*(tide.g-.5)))*saturate(face.z)*step(p.z,.36);
-damp=max(damp,.85*skirt);
+// The porter carries water along the middle of the hall (PorterTask.h) and
+// not all of it arrives. It gathers where the flags are worn low, with a
+// damp margin round it. Out here a lamp can be seen in it; at the wall none can.
+// A coarse level of the flecks: broad hollows without their specks.
+float4 low=Texture2DSampleLevel(Flecks,FlecksSampler,plan*.045+float2(.13,.71),4.);
+float4 lap=Texture2DSample(Flecks,FlecksSampler,plan*1.7+float2(.41,.09));
+float lane=(1.-smoothstep(.55,1.75,abs(plan.y+12.15)))*smoothstep(42.6,44.2,plan.x)*(1.-smoothstep(52.6,54.4,plan.x))*step(.2,face.z)*step(p.z,.36);
+float hollow=.62*low.b+.38*low.g+.035*(lap.r-.5)-.10*(1.-lane);
+float spill=smoothstep(.5585,.5705,hollow)*step(.01,lane);
+float margin=smoothstep(.522,.560,hollow)*step(.01,lane);
+damp=max(damp,max(.85*skirt,.62*margin));
 float salt=exp(-pow(abs(edge-climb-.065)/.062,2.))*smoothstep(.44,.60,.45*pore.b+.35*pore.g+.20*soak.g)*smoothstep(.45,.62,.6*soak.g+.4*tide.b)*upright*(1.-glazed);
 float grime=max(exp(-max(0.,above)/(.022+.035*ash.g))*upright,.8*exp(-max(0.,near)/.03)*saturate(face.z)*step(p.z,.36));
 // Point and chisel. One hand per course; the slow patches wear it away. The
@@ -125,9 +135,17 @@ pigment=lerp(pigment,float3(.60,.54,.39),dust*.21);
 // Where the ground feeds it faster than it dries a film stands on the
 // stone. It fills the grain and picks up the lamps, in broken patches.
 float film=smoothstep(.42,.78,damp)*smoothstep(.36,.55,.55*soak.b+.45*tide.r+.10*(pore.g-.5))*(1.-salt);
-float smoothness=(1.-.67*glaze-.28*wear)*(1.-.78*film);
+// On the flags it lies in the low places along the wall, and lies level.
+float pool=max(spill,smoothstep(.22,.55,skirt)*smoothstep(.47,.56,.60*soak.b+.30*tide.r+.10*pore.g));
+film=max(film*(1.-saturate(face.z)),pool);
+float lies=smoothstep(.2,.5,face.z);
+float smoothness=(1.-.67*glaze-.28*wear)*(1.-lerp(.80,.985,lies)*film);
 Nrm=normalize(float3((slope*struck*(.92-.58*lime-.74*clay)+.17*grain+.11*(pore.rg-.5))*smoothness,1.));
-Rough=clamp(.75+.19*(rock.a-.52)+.088*(pore.b-.5)-.49*glaze-.188*wear-.083*rub+.071*dust-.30*damp-.27*film+.06*salt,.147,.96);
+// Every flag is laid a little out of true. Standing water is not.
+float3 level=float3(Parameters.TangentToWorld[0].z,Parameters.TangentToWorld[1].z,Parameters.TangentToWorld[2].z);
+Nrm=normalize(lerp(Nrm,level+float3(.006*(lap.rg-.5),0.),film*lies));
+Rough=clamp(.75+.19*(rock.a-.52)+.088*(pore.b-.5)-.49*glaze-.188*wear-.083*rub+.071*dust-.30*damp+.06*salt,.147,.96);
+Rough=lerp(Rough,lerp(.19,.055,lies),film);
 Spec=clamp(.27+.13*glaze+.04*wear+.19*film,.24,.46);
 Cavity=clamp(.93-.16*cracks-.063*max(-face.z,0.)+.075*(pore.g-.5),.55,1.);
 return clamp(pigment*(1.-.085*wear-.18*cracks),.004,.76);
