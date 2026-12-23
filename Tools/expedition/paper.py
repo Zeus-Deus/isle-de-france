@@ -124,7 +124,8 @@ class Paper:
         for j in range(14):
             y=98+j*81;d.ellipse((1015,y,1032,y+22),fill='#765334');d.line((1023,y+1,1024,y+38),fill='#b38d58',width=7)
         self.rule(1110,1150,1953,SOFT,2)
-        self.line(1110,1174,['J FIELD SET   E TURN PAGE   N FOLD','A  /  LOW WATER','ROUTE  /  NOT TO SCALE','NEXT  /  SURVEY LAUNCH'][i],41,'bold',INK if i==0 else SOFT,fit=787)
+        self.line(1110,1174,'J FIELD SET   E TURN PAGE   N FOLD',41,'bold',INK,fit=787)
+        if i:self.line(1110,1217,['','A  /  LOW WATER','ROUTE  /  NOT TO SCALE','NEXT  /  SURVEY LAUNCH'][i],27,'bold',SOFT)
         return self.weather(self.page)
     def route(self):
         path=[(1398,973),(1519,866),(1432,777),(1387,682),(1524,603),(1447,495),(1527,420),(1463,336)]

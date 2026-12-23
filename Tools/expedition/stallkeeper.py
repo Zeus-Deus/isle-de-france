@@ -24,6 +24,7 @@ from baker import Baker, palms
 
 STATURE = .952
 HEAD = 1.055
+UPPER, LOWER = 2.2, .7
 SKIN = np.array([.76, .765, .775])
 SHELL = np.array([58, 104, 101.])
 TRIM = np.array([206, 158, 74.])
@@ -49,6 +50,13 @@ class Keeper(Baker):
         y += np.sign(y)*m*(3.1*g(d, 13, 8)*g(h, -40, 9)+3.6*g(d, 46, 16)*g(h, -84, 22))
         x += m*(-1.8*g(h, -20, 13)*g(d, 0, 8)+2.3*g(h, -68, 9)*g(d, 0, 22)
                 + 2.2*g(h, 17, 8)*g(d, 32, 20)+2.4*g(h, -97, 11)*g(d, 0, 20))
+        # The deep-set lids had closed to five millimetres and hid the iris.
+        # Eight is an old woman's eye, and a blink still meets.
+        ex, ey, ez = self.v[ids].mean(0)
+        across = 1000*(abs(self.v[:, 1])-ey)
+        up = 1000*(self.v[:, 2]-ez)
+        front = head*fade(self.v[:, 0], ex+.006, ex+.012)
+        self.v[:, 2] += .001*front*g(across, 0, 11)*(UPPER*g(up, 3.4, 4.2)-LOWER*g(up, -4.6, 3.4))
         self.eye = self.v[ids].mean(0)
         self.h = self.v[head, 2].max()
         for side, sign in (('l', -1), ('r', 1)):
@@ -393,7 +401,11 @@ def atlas(a, out):
     dark = fade(r, 6.0, 5.6)[..., None]
     tex[area] *= 1-dark*(1-np.array([.60, .56, .60]))
     white = (1-dark)*fade(r, 14, 9)[..., None]
-    tex[area] += (np.array([232, 226, 214])-tex[area])*.78*white
+    # Lids shade the ball from above and at both corners. The iris ends in a
+    # dark ring, which is what is left of an eye across a counter.
+    shade = 1-.34*fade(y-256, 10, -70)-.22*fade(abs(x-256), 85, 165)
+    tex[area] += (np.array([214, 203, 190])*shade[..., None]-tex[area])*.80*white
+    tex[area] *= 1-.55*np.exp(-((r-5.5)/.62)**2)[..., None]
     left, top, w, _ = TILES['wax']
     tex[top-16:top+w+16, left-16:left+w+16] = printed(rng, w+32)
     meta = PngImagePlugin.PngInfo()
