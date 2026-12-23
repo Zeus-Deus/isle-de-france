@@ -27,15 +27,18 @@ struct FFirstLead
 // Lead to whatever is missing instead.
 struct FLaunchLead
 {
-    enum class ENext {Out,Home,Stop,Case,Wheel,Rail};
+    enum class ENext {Out,Home,Stop,Case,Wheel,Rail,Kit};
     int Prints=0;
     bool Charted=false,DialSeen=false;
     bool AtCut=false,AtBerth=false;
     bool Sent=false; // turned back at the cut for a photograph
+    bool AtDive=false;  // lying at the second mark
+    bool InReach=false; // a dive that can be followed from where she lies
+    bool Worn=false;
     constexpr bool Short() const {return Sent && Prints<2;}
     constexpr ENext Helm() const
     {
-        if(Charted)return ENext::Out;
+        if(Charted)return AtDive?ENext::Stop:ENext::Out;
         // An interrupted trip home is still a trip home.
         if(Short())return AtBerth?ENext::Stop:ENext::Home;
         if(AtCut)return Prints<2?ENext::Home:ENext::Stop;
@@ -43,10 +46,16 @@ struct FLaunchLead
     }
     constexpr ENext Deck() const
     {
+        // Dressed too early, over the rail there is nothing to follow. The kit
+        // comes off again, and the wheel is free.
+        if(Worn)return InReach?ENext::Rail:ENext::Kit;
+        if(Charted && AtDive)return ENext::Kit;
         if(!Charted && Prints>=2)return ENext::Case;
         if(Short())return AtBerth?ENext::Rail:ENext::Wheel;
         return DialSeen?ENext::Wheel:ENext::Case;
     }
+    // In the water: down the line, or back to the ladder for what is missing.
+    constexpr bool Dive() const {return Worn && InReach;}
 };
 
 // From the ladder to the first tripod, in centimetres. The straight line runs

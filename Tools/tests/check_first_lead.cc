@@ -47,6 +47,36 @@ int main()
     B Half;Half.Sent=true;Half.DialSeen=true;
     assert(Half.Helm()==N::Home && Half.Deck()==N::Wheel);
     Half.Prints=2;assert(Half.Helm()==N::Out && Half.Deck()==N::Case);
+    // From the cut to the dive by J and E alone, wherever she was stopped on the
+    // way and whether the kit was put on there, or forgotten at the mark.
+    for(bool Early:{false,true})for(bool Wet:{false,true})for(bool Bare:{false,true})
+    {
+        B D;D.Prints=2;D.Charted=D.DialSeen=true;D.Worn=Early;
+        bool Deck=true,Swim=false;int Steps=0;
+        if(Wet){Deck=false;Swim=true;}
+        bool Forgot=Bare;
+        while(!(Swim && D.Dive()))
+        {
+            assert(++Steps<14);
+            if(Swim){Swim=false;Deck=true;continue;}
+            if(!Deck)
+            {
+                const auto To=D.Helm();assert(To==N::Out || To==N::Stop);
+                if(To==N::Out){assert(!D.AtDive);D.AtDive=D.InReach=true;}
+                else {Deck=true;if(Forgot){Forgot=false;Deck=false;Swim=true;}}
+                continue;
+            }
+            const auto To=D.Deck();
+            if(To==N::Kit)D.Worn=!D.Worn;
+            else if(To==N::Wheel){assert(!D.Worn);Deck=false;}
+            else {assert(To==N::Rail && D.InReach);Deck=false;Swim=true;}
+        }
+        assert(D.AtDive);
+        std::printf("kit %s, %s, %s: %d steps to the dive\n",Early?"early":"late",Wet?"in the water":"aboard",Bare?"forgotten":"kept",Steps);
+    }
+    // At the moored boat, or at the reef she cleans, nothing has changed.
+    B Moor;Moor.AtBerth=true;assert(Moor.Deck()==N::Case);Moor.DialSeen=true;assert(Moor.Deck()==N::Wheel);
+    B Reef;Reef.Worn=Reef.InReach=true;assert(Reef.Deck()==N::Rail && Reef.Dive());
     // Up from the ladder, along the berm, and to the tripod, from wherever the
     // walk was picked up. It never heads along the shore while still in the sea.
     for(double X:{4256.,4090.,3530.,1500.,300.,-900.})for(double Y:{-1060.,-778.,-200.,286.,500.})

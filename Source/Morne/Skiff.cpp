@@ -270,6 +270,12 @@ Lemuria::FLaunchLead FSkiff::Lead() const
     L.Prints=W.Field->Log().Count();L.Charted=Crew.Bearing;L.DialSeen=Film>0.;L.Sent=Sent;
     L.AtCut=std::hypot(H.X-FRoute::CutX,H.Y-FRoute::CutY)<8.;
     L.AtBerth=std::hypot(H.X-FRoute::HomeX,H.Y-FRoute::HomeY)<5.;
+    // A little inside the limits the swimmer is held to, who drops to port.
+    using FReef=Lemuria::FCleaning;
+    const auto Mark=Lemuria::FWeir::Berth(),From=Lemuria::FWeir::Local(H.X,H.Y);
+    L.AtDive=std::hypot(H.X-Mark.X,H.Y-Mark.Y)<5.;
+    L.InReach=(From.X> -45. && From.X<10. && std::abs(From.Y)<29.) || std::hypot(H.X-FReef::ReefX,H.Y-FReef::ReefY)<80.;
+    L.Worn=Crew.Kit.Worn();
     return L;
 }
 FString FSkiff::Follow(const FString& Target)
@@ -286,9 +292,18 @@ FString FSkiff::Follow(const FString& Target)
         if(Lemuria::FRefuge::Near(Swimmer) && Target!=TEXT("reef") &&
            (!Home || Court.Inside || Lemuria::FWeir::Local(Swimmer.X,Swimmer.Y).X> -14.))
         {
-            if(!Swimmer.Equipped)return TEXT("no_kit");
-            if(!Court.Guide(Swimmer,Home,Shelf.Branch))return TEXT("out_of_reach");
-            ToRail=ToReef=false;SwimLook=true;LastGaze=W.Aim;return {};
+            if(Swimmer.Equipped && Court.Guide(Swimmer,Home,Shelf.Branch))
+            {
+                ToRail=ToReef=false;SwimLook=true;LastGaze=W.Aim;return {};
+            }
+            // In open water the ladder is still there: for the kit, or for air.
+            const bool Open=!Court.Inside && Lemuria::FWeir::Local(Swimmer.X,Swimmer.Y).X< -14.;
+            if(Target!=TEXT("inland") || !Open || !ClearDrop())return Swimmer.Equipped?TEXT("out_of_reach"):TEXT("no_kit");
+            Cancel();ToRail=true;SwimLook=true;LastGaze=W.Aim;return {};
+        }
+        if(Target==TEXT("inland") && !Lead().InReach && ClearDrop())
+        {
+            Cancel();ToRail=true;SwimLook=true;LastGaze=W.Aim;return {};
         }
         if(!Home && FMath::Square(Swimmer.X-Lemuria::FCleaning::ReefX)+FMath::Square(Swimmer.Y-Lemuria::FCleaning::ReefY)>FMath::Square(85.))return TEXT("out_of_reach");
         Cancel();ToRail=Home;ToReef=!Home;SwimLook=true;LastGaze=W.Aim;return {};
@@ -327,7 +342,7 @@ FString FSkiff::Follow(const FString& Target)
     if(Target==TEXT("inland"))
     {
         const auto To=Lead().Deck();
-        Next=Crew.Kit.Worn() || To==ENext::Rail?EStop::Rail:To==ENext::Wheel?EStop::Wheel:EStop::Case;
+        Next=To==ENext::Kit?EStop::Bottle:To==ENext::Rail?EStop::Rail:To==ENext::Wheel?EStop::Wheel:EStop::Case;
     }
     if(Next==EStop::None)return TEXT("unknown_target");
     if(!Crew.Seek(Next))return TEXT("busy");
