@@ -177,6 +177,27 @@ class Hand:
             piv = [self.J(f'{name}_0{k}') for k in (1, 2, 3)]
             ends = (piv[1], piv[2], piv[2]+(piv[2]-piv[1])*.8)
             axes = [unit(np.cross(e-a, self.P)) for a, e in zip(piv, ends)]
+            if name == 'thumb' and step < 1:
+                # It goes over the near edge and hangs down her side of it.
+                best = None
+                for swing in range(-50, 51, 5):
+                    for bend in range(-20, 61, 5):
+                        for tip in (0, 8, 16, 24):
+                            root = (R.from_rotvec(self.P*swing, degrees=True)*R.from_rotvec(axes[0]*bend, degrees=True)).as_rotvec(degrees=True)
+                            turns = [root, axes[1]*tip, axes[2]*tip*.7]
+                            q = [turn.apply(k-self.wrist)+at for k in self.digit(name, turns)]
+                            near_ = np.array([depth(k).min() for k in q])
+                            if near_.min() < .0002:
+                                continue
+                            low = q[2][:, 2].mean()-LIP
+                            cost = near_[2]*2+max(0, low+.012)*3+(abs(swing)+abs(bend-10))*.00018+tip*.0001
+                            if best is None or cost < best[0]:
+                                best = cost, turns, near_, (swing, bend, tip, round(low*1000))
+                if best:
+                    print('thumb over the edge', best[3])
+                    gaps.append(best[2])
+                    keys += best[1]
+                    continue
             place = lambda g: [turn.apply(q-self.wrist)+at for q in self.digit(name, np.array(axes)*g[:, None])]
             most = np.array([38, 30, 34.]) if name == 'thumb' else np.array([72, 46, 38.])
             angle = np.zeros(3) if name == 'thumb' else np.array([-14., 4., 3.])

@@ -23,12 +23,22 @@ assert p[:, 2].max() < laid[:, 4].min()-.0005, 'water over the flags'
 f = p[t]
 n = np.cross(f[:, 1]-f[:, 0], f[:, 2]-f[:, 0])
 assert (n[:, 2] > 0).all(), 'the water faces the ground'
-mid = p.reshape(-1, 4, 3).mean(1)
+span = 2*len(spill.ACROSS)
+mid = p.reshape(-1, 2*span, 3).mean(1)
 gap = np.min([np.maximum(np.maximum(x-mid[:, 0], mid[:, 0]-X), np.maximum(y-mid[:, 1], mid[:, 1]-Y))
-              for x, X, y, Y, _ in laid], axis=0)
+              for x, X, y, Y, *_ in laid], axis=0)
 assert (gap > .0005).all(), 'water laid on a stone, not between two'
 near = np.max([wet(mid[:, 0]+a, mid[:, 1]+b) for a in (-.016, 0, .016) for b in (-.016, 0, .016)], axis=0)
 assert (near > 0).all(), 'water in a joint with no pool beside it'
+# Dark in the gap, and the colour of the stones where it runs out under them.
+hue = v[:, 14:17].astype(float).reshape(-1, span, 3)
+assert (hue[:, span//2-1:span//2+1].max(2) < .02).all(), 'the gap is filled with something pale'
+assert (np.diff(hue.mean(2)[:, span//2:], axis=1) >= 0).all() and (np.diff(hue.mean(2)[:, :span//2], axis=1) <= 0).all(), 'a stripe in the water'
+for s in laid[(laid[:, 0] > 50) & (laid[:, 1] < 56)]:
+    q = p.reshape(-1, span, 3)[:, [0, -1]].reshape(-1, 3)
+    k = (q[:, 0] > s[0]) & (q[:, 0] < s[1]) & (q[:, 1] > s[2]) & (q[:, 1] < s[3])
+    tone = hue[:, [0, -1]].reshape(-1, 3)[k]
+    assert not k.any() or abs(tone-s[5:8]).max() < .004 or (abs(tone-s[5:8]).max(1) < .004).mean() > .9, ('water of another colour than its stone', s)
 # The two recipes share their numbers; neither may drift alone.
 code = (root/'Tools/expedition/shaders/row_stone.hlsl').read_text()
 for s in ('(plan-float2(42.,-14.5))/float2(13.,4.7)', 'plan*1.7+float2(.41,.09)',

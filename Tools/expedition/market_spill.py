@@ -18,6 +18,10 @@ from cistern import Yard
 # Under the lowest arris (.3178) and over the shoulder of the joint.
 LEVEL, SUNK, HALF = .3174, .0125, .0125
 STEP = .015
+# Across a joint, from the gap outwards: how much of the stone's own colour is
+# seen through the water. Its shoulders lie a few millimetres under; the gap is
+# as dark flooded as it is dry. One colour all the way over read as mortar.
+ACROSS = ((.0037, .035), (.0046, .16), (.0074, .62), (.0104, .97), (HALF, 1.))
 # The baked map: hall metres it covers, texels, and hollow = EDGE at half grey.
 AT, SIZE, TEXELS, EDGE, RANGE = (42., -14.5), (13., 4.7), (1024, 512), .5585, .16
 
@@ -59,12 +63,12 @@ class Pools:
 
 
 def flags(bay=2):
-    """The stones of one bay as they were laid: x, X, y, Y, top."""
+    """The stones of one bay as they were laid: x, X, y, Y, top, colour."""
     g, laid, real = Yard(7721+bay*31), [], glass_row.cut
 
-    def note(g, x, X, y, Y, z, Z, *a, **k):
-        laid.append((x, X, y, Y, Z))
-        return real(g, x, X, y, Y, z, Z, *a, **k)
+    def note(g, x, X, y, Y, z, Z, mat, *a, **k):
+        laid.append((x, X, y, Y, Z, *mat))
+        return real(g, x, X, y, Y, z, Z, mat, *a, **k)
     glass_row.cut = note
     try:
         for x, X, y, Y, h, H, market in glass_row.zones(*glass_row.BAYS[bay-1:bay+1]):
@@ -96,31 +100,42 @@ def seams(laid):
     return out
 
 
+def beside(laid, line, side):
+    """Colour of the stone on one side of each point along a joint."""
+    q = line+side
+    out = np.maximum(np.maximum(laid[:, 0]-q[:, None, 0], q[:, None, 0]-laid[:, 1]),
+                     np.maximum(laid[:, 2]-q[:, None, 1], q[:, None, 1]-laid[:, 3]))
+    return laid[out.argmin(1), 5:9]
+
+
 def build(lib, patch):
     grey = basin(patch)
     Image.fromarray(np.repeat(grey[..., None], 3, 2)).save(lib.d/'T_MarketSpill.png')
     lib.texture('T_MarketSpill', 'cascade')
     wet = Pools(patch, grey)
-    P, T, n = [], [], 0
-    for a, b in seams(flags()):
+    P, T, C, n, laid = [], [], [], 0, flags()
+    span = len(ACROSS)*2
+    for a, b in seams(laid):
         a, b = np.array(a), np.array(b)
         length = np.linalg.norm(b-a)
         m = max(2, int(np.ceil(length/STEP))+1)
         s = np.linspace(0, 1, m)[:, None]
         line = a+(b-a)*s
-        side = np.array([-(b-a)[1], (b-a)[0]])/length*HALF
+        side = np.array([-(b-a)[1], (b-a)[0]])/length
+        left, right = beside(laid, line, -side*.03), beside(laid, line, side*.03)
+        offs = [-w for w, _ in ACROSS[::-1]]+[w for w, _ in ACROSS]
+        tone = [(left, s) for _, s in ACROSS[::-1]]+[(right, s) for _, s in ACROSS]
         w = wet(line[:, 0], line[:, 1])
         near = np.maximum(w, np.maximum(np.r_[0, w[:-1]], np.r_[w[1:], 0]))
         z = np.where(w > .5, LEVEL, LEVEL-SUNK*(1-np.clip(w*2, 0, 1)))
         for i in np.flatnonzero((near[:-1] > .02) & (near[1:] > .02) & ((w[:-1] > .02) | (w[1:] > .02))):
-            q = [np.r_[line[i]-side, z[i]], np.r_[line[i+1]-side, z[i+1]], np.r_[line[i+1]+side, z[i+1]], np.r_[line[i]+side, z[i]]]
-            P += q
-            T += [[n, n+1, n+2], [n, n+2, n+3]]
-            n += 4
-    p, t = np.array(P), np.array(T)
+            for k in (i, i+1):
+                P += [np.r_[line[k]+side*o, z[k]] for o in offs]
+                C += [np.r_[c[k][:3]*s, c[k][3]] for c, s in tone]
+            for j in range(span-1):
+                T += [[n+j, n+span+j, n+span+j+1], [n+j, n+span+j+1, n+j+1]]
+            n += 2*span
+    p, t, c = np.array(P), np.array(T), np.array(C)
     assert len(t), 'no pool crosses a joint'
-    # Deeper here than on the stone, and open joints are dark: the bed shows
-    # through as a dark line. In the colour of the flags it read as mortar.
-    c = np.tile([.026, .024, .020, .1], (len(p), 1))
     lib.add('SM_MarketSpill', 'M_RowStone', p, t, uv=p[:, :2], c=c, n=np.tile([0., 0., 1.], (len(p), 1)))
     return p, t
