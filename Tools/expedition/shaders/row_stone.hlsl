@@ -145,7 +145,11 @@ Nrm=normalize(float3((slope*struck*(.92-.58*lime-.74*clay)+.17*grain+.11*(pore.r
 float3 level=float3(Parameters.TangentToWorld[0].z,Parameters.TangentToWorld[1].z,Parameters.TangentToWorld[2].z);
 Nrm=normalize(lerp(Nrm,level+float3(.006*(lap.rg-.5),0.),film*lies));
 Rough=clamp(.75+.19*(rock.a-.52)+.088*(pore.b-.5)-.49*glaze-.188*wear-.083*rub+.071*dust-.30*damp+.06*salt,.147,.96);
-Rough=lerp(Rough,lerp(.19,.055,lies),film);
+Rough=lerp(Rough,lerp(.19,.022,lies),film);
 Spec=clamp(.27+.13*glaze+.04*wear+.19*film,.24,.46);
+// Standing water returns two parts in a hundred, half of what the wet wall
+// does here. Any more lays the lit ceiling over the stone like mist.
+Spec=lerp(Spec,.25,film*lies);
+pigment*=1.-.34*film*lies;
 Cavity=clamp(.93-.16*cracks-.063*max(-face.z,0.)+.075*(pore.g-.5),.55,1.);
 return clamp(pigment*(1.-.085*wear-.18*cracks),.004,.76);
