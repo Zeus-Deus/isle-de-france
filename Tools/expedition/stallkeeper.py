@@ -295,7 +295,7 @@ def weigh(a):
             # over the joint and sat there like a ball.
             side_y = np.sign(S[1])*p[:, 1]*STATURE
             press = np.interp(side_y, [.120, .135, .150, .165, .180, .195, .210, .225, .240],
-                              [1., .88, .82, .75, .70, .72, .81, .92, 1.])
+                              [1., .80, .66, .54, .48, .52, .66, .85, 1.])
             rise = np.maximum(0, p[:, 2]-S[2]+.021)
             p[:, 2] -= rise*(1-press)*(s == 2)*fade(p[:, 0], -.17, -.13)
         # Her neck fills the collar behind as well as in front.
@@ -404,7 +404,7 @@ def atlas(a, out):
     # Lids shade the ball from above and at both corners. The iris ends in a
     # dark ring, which is what is left of an eye across a counter.
     shade = 1-.34*fade(y-256, 10, -70)-.22*fade(abs(x-256), 85, 165)
-    tex[area] += (np.array([214, 203, 190])*shade[..., None]-tex[area])*.80*white
+    tex[area] += (np.array([178, 163, 149])*shade[..., None]-tex[area])*.84*white
     tex[area] *= 1-.55*np.exp(-((r-5.5)/.62)**2)[..., None]
     left, top, w, _ = TILES['wax']
     tex[top-16:top+w+16, left-16:left+w+16] = printed(rng, w+32)

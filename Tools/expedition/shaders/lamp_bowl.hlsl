@@ -15,8 +15,9 @@ float path=(.95+.75*wet)/(.30+.70*face);
 float3 through=exp(-path*float3(.10,.62,2.10));
 float line1=exp(-pow((up-.625)/.022,2.));
 float3 amber=through*(20.+30.*up+46.*near*(.35+.65*up))+float3(30.,15.,3.5)*line1;
-// Opal scatters: it is lit all through, most by the flames, least at the foot.
-float3 opal=lerp(float3(.80,.92,1.),float3(.97,.99,1.),up)*(23.+17.*up+34.*near*(.25+.75*up))*(.66+.34*face);
+// Opal scatters: it is lit all through, most by the flames, least at the
+// foot. Deep milk turns blue, so it darkens in colour and not to grey.
+float3 opal=lerp(float3(.56,.80,1.),float3(.95,.99,1.),smoothstep(0.,.8,up))*(27.+14.*up+48.*near*(.22+.78*up))*(.68+.32*face);
 float3 body=lerp(opal,amber,oil);
 // Polished outside. It shows the dim hall and the next lamp either way along.
 float3 back=reflect(-eye,n);

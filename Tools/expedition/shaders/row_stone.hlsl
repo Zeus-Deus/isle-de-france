@@ -122,9 +122,12 @@ pigment*=1.-.62*grime;
 float flour=(1.-smoothstep(1.4,3.9,length(plan-float2(97.73,-14.45))))*saturate(face.z);
 float dust=smoothstep(.44,.77,.56*ash.r+.44*pore.g)*flour;
 pigment=lerp(pigment,float3(.60,.54,.39),dust*.21);
-float smoothness=1.-.67*glaze-.28*wear;
+// Where the ground feeds it faster than it dries a film stands on the
+// stone. It fills the grain and picks up the lamps, in broken patches.
+float film=smoothstep(.42,.78,damp)*smoothstep(.36,.55,.55*soak.b+.45*tide.r+.10*(pore.g-.5))*(1.-salt);
+float smoothness=(1.-.67*glaze-.28*wear)*(1.-.78*film);
 Nrm=normalize(float3((slope*struck*(.92-.58*lime-.74*clay)+.17*grain+.11*(pore.rg-.5))*smoothness,1.));
-Rough=clamp(.75+.19*(rock.a-.52)+.088*(pore.b-.5)-.49*glaze-.188*wear-.083*rub+.071*dust-.30*damp+.06*salt,.147,.96);
-Spec=clamp(.27+.13*glaze+.04*wear,.24,.46);
+Rough=clamp(.75+.19*(rock.a-.52)+.088*(pore.b-.5)-.49*glaze-.188*wear-.083*rub+.071*dust-.30*damp-.27*film+.06*salt,.147,.96);
+Spec=clamp(.27+.13*glaze+.04*wear+.19*film,.24,.46);
 Cavity=clamp(.93-.16*cracks-.063*max(-face.z,0.)+.075*(pore.g-.5),.55,1.);
 return clamp(pigment*(1.-.085*wear-.18*cracks),.004,.76);

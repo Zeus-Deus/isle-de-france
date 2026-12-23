@@ -82,7 +82,7 @@ for b, oil in zip(bays, warm):
         wet = 1-np.clip((up-.60)/.04, 0, 1)
         lit = np.exp(-.10*(.95+.75*wet))*(20+30*up+46*near*(.35+.65*up))
     else:
-        lit = 23+17*up+34*near*(.25+.75*up)
+        lit = 27+14*up+48*near*(.22+.78*up)
     print('lamp %.2f: glass %.0f to %.0f' % (b[0], lit.min(), lit.max()))
     # Round the bowl at one height: lobes under the wicks leave a dark stripe.
     spot = q[k][~fire]

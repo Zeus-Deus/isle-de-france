@@ -166,4 +166,5 @@ Read [the direction and release sequence](LEMURIA.md) first. Entries describe ve
 - Suri's lids had closed to five millimetres and hid most of the iris. They open to seven, and the iris has a dark rim, so across a counter there is white, dark and white again.
 - One game in this round stopped answering at the outer gate while the graphics driver was refusing memory to a shared card, and the station reopened it on the saved book. A second trip on the same build passed the gate. The cause has not been proved.
 - The damp had been stopping on the lowest course, which is dark stone and hid it. Its edge now stands on the pale blocks above, with a thin drying line and broken salts, and it can be seen from down the hall.
-- Still wrong: the wet stone has no sheen, and in places the staining stops at a joint. The opal still reads more as china than glass and Suri's sleeve caps look padded up close.
+- The gas bowls keep their light at the lip and turn blue towards the foot, as milk glass does. Suri's sleeve caps lie flatter and the whites of her eyes are quieter.
+- Still wrong: a film of water was added to the wettest stone and can't be seen. It leaves the surface about three times as rough as standing water. In places the staining stops at a joint. The gas bowls need a brighter edge under the rim, and Suri's hand hovers over the fruit more than it holds it.
