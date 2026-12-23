@@ -88,13 +88,13 @@ float skirt=(1.-smoothstep(.02,.16+.34*soak.b+.20*(tide.r-.5),near+.12*(tide.g-.
 // The porter carries water along the middle of the hall (PorterTask.h) and
 // not all of it arrives. It gathers where the flags are worn low, with a
 // damp margin round it. Out here a lamp can be seen in it; at the wall none can.
-// A coarse level of the flecks: broad hollows without their specks.
-float4 low=Texture2DSampleLevel(Flecks,FlecksSampler,plan*.045+float2(.13,.71),4.);
+// market_spill.py bakes the hollows and closes the joints from the same map.
+float pond=Texture2DSample(Spill,SpillSampler,clamp((plan-float2(42.,-14.5))/float2(13.,4.7),0.,.9999)).r;
 float4 lap=Texture2DSample(Flecks,FlecksSampler,plan*1.7+float2(.41,.09));
-float lane=(1.-smoothstep(.55,1.75,abs(plan.y+12.15)))*smoothstep(42.6,44.2,plan.x)*(1.-smoothstep(52.6,54.4,plan.x))*step(.2,face.z)*step(p.z,.36);
-float hollow=.62*low.b+.38*low.g+.035*(lap.r-.5)-.10*(1.-lane);
-float spill=smoothstep(.5585,.5705,hollow)*step(.01,lane);
-float margin=smoothstep(.522,.560,hollow)*step(.01,lane);
+float lane=step(42.,plan.x)*step(plan.x,55.)*step(-14.5,plan.y)*step(plan.y,-9.8)*step(.2,face.z)*step(p.z,.36);
+float hollow=.5585+.16*(pond-.5)+.035*(lap.r-.5);
+float spill=smoothstep(.5585,.5705,hollow)*lane;
+float margin=smoothstep(.522,.560,hollow)*lane;
 damp=max(damp,max(.85*skirt,.62*margin));
 float salt=exp(-pow(abs(edge-climb-.065)/.062,2.))*smoothstep(.44,.60,.45*pore.b+.35*pore.g+.20*soak.g)*smoothstep(.45,.62,.6*soak.g+.4*tide.b)*upright*(1.-glazed);
 float grime=max(exp(-max(0.,above)/(.022+.035*ash.g))*upright,.8*exp(-max(0.,near)/.03)*saturate(face.z)*step(p.z,.36));

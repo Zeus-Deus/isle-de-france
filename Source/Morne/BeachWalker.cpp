@@ -115,7 +115,7 @@ void ABeachWalker::BeginPlay()
             if(Expedition){C->SetMobility(EComponentMobility::Movable);C->SetWorldScale3D(FVector(7.5));}
             Sky=C->CreateDynamicMaterialInstance(0);
         }
-        if (Name==TEXT("SM_Sea")) Water=C->CreateDynamicMaterialInstance(0,Outer);
+        if (Name==TEXT("SM_Sea")) {Water=C->CreateDynamicMaterialInstance(0,Outer);SeaSkin=C;}
         if (Name==TEXT("SM_Sea") && FParse::Param(FCommandLine::Get(),TEXT("MorneExposeBed"))) C->SetVisibility(false);
     }
     // Diagnostic-only masks separate the two species in the same frustum.

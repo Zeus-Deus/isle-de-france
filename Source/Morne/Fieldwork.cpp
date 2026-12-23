@@ -23,6 +23,8 @@
 #include "Misc/FileHelper.h"
 #include "Misc/Parse.h"
 #include "Misc/Paths.h"
+#include "Components/DirectionalLightComponent.h"
+#include "Engine/DirectionalLight.h"
 
 namespace
 {
@@ -201,6 +203,7 @@ bool FFieldwork::Prepare()
             FarWater->SetVisibleInRayTracing(false);FarWater->SetCastShadow(false);
             FarWater->SetMaterial(0,W.Water);
             FarWater->SetHiddenInGame(FParse::Param(FCommandLine::Get(),TEXT("MorneExposeBed")));
+            FarSea.Add(FarWater);
         }
         for(const TCHAR* Form:{TEXT("SM_OuterBank"),TEXT("SM_Spit")})
         {
@@ -212,11 +215,19 @@ bool FFieldwork::Prepare()
     OpenFile();Reset();return true;
 }
 
-void FFieldwork::KeepOutside(bool Indoors)
+void FFieldwork::KeepOutside(bool Indoors,bool Deep)
 {
     // The distant bed is a 22 m lattice. One of its facets passes above the
     // paving at the back of the market, a room with no opening to the sea.
     if(FarBed && FarBed->bHiddenInGame!=Indoors)FarBed->SetHiddenInGame(Indoors);
+    // Past the laundry there is no opening at all, yet the sun's shadow
+    // pages and three sheets of sea were still being drawn every frame.
+    if(Sunless==Deep || FParse::Param(FCommandLine::Get(),TEXT("MorneExposeBed")))return;
+    Sunless=Deep;
+    if(W.SeaSkin)W.SeaSkin->SetHiddenInGame(Deep);
+    for(auto* Sheet:FarSea)Sheet->SetHiddenInGame(Deep);
+    auto* Light=W.Sun?W.Sun->FindComponentByClass<UDirectionalLightComponent>():nullptr;
+    if(Light)Light->SetVisibility(!Deep);
 }
 
 void FFieldwork::OpenFile()

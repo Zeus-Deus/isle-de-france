@@ -33,7 +33,7 @@ public:
     void Controls(float Dt,APlayerController& PC);
     bool Travel(float Dt,FVector& Walk);
     void Pose(float Dt);
-    void KeepOutside(bool Indoors);
+    void KeepOutside(bool Indoors,bool Deep=false);
     void Prewarm(int32 Index);
     bool AtRest() const { return Notes.Open || Notes.AtCamera() || Lean>0.f; }
     bool AtLens() const { return Notes.AtCamera(); }
@@ -60,6 +60,8 @@ private:
     UMaterialInstanceDynamic* Ink=nullptr;
     UStaticMeshComponent* FieldSet=nullptr;
     UStaticMeshComponent* FarBed=nullptr;
+    TArray<UStaticMeshComponent*> FarSea;
+    bool Sunless=false;
     UMaterialInstanceDynamic* Display=nullptr;
     bool Listening=false,Aside=false;
     float Unfold=0,Transit=0;

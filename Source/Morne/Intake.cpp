@@ -652,7 +652,7 @@ void FSkiff::IntakePose(double Dt)
     // The west end has the same chainage as a submerged race. Do not
     // cull the floor and its light when the garden falls behind the turn.
     Works->Freight.DisplayRow(!Preview && Shelf.Branch.OpenRow() && (Row || Show));
-    W.Field->KeepOutside(!Preview && Row);
+    W.Field->KeepOutside(!Preview && Row,!Preview && Row && P.X<99.);
     const bool Visit=Show && !Row && Court.Standing() && P.X>=103.69 && Shelf.Branch.InStreet(P.X,P.Y) &&
                      Swimmer.Z>FWeir::Level+1.12 && MaskLift==1. && !Swimmer.Wet;
     auto& Run=W.Field->StoryState().Shift;

@@ -85,6 +85,7 @@ private:
     UPROPERTY() TObjectPtr<USkyLightComponent> Fill;
     UPROPERTY() TObjectPtr<UExponentialHeightFogComponent> Haze;
     UPROPERTY() TObjectPtr<ADirectionalLight> Sun;
+    UPROPERTY() TObjectPtr<UStaticMeshComponent> SeaSkin;
     UPROPERTY() TObjectPtr<UAudioComponent> Atmos;
     TSharedPtr<FBeachRecorder> Recorder;
     TSharedPtr<FShoreLinear,ESPMode::ThreadSafe> StudyBuffer;

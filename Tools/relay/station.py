@@ -37,7 +37,7 @@ def serve(code,ticket,port,admission=None):
                         self.reset()
                 return 503,None
             return super().describe()
-        def control(self,path,data):
+        def control(self,path,data,session):
             if path in ('/warm','/input','/takeover') and waiting(admission):return 503,None
             if path=='/warm':
                 if data:return 400,None
@@ -47,7 +47,7 @@ def serve(code,ticket,port,admission=None):
                 except Exception:return 503,None
             # Stock transport owns input validation, first-person deltas,
             # audio cursors and the attachment guard on every takeover.
-            return super().control(path,data)
+            return super().control(path,data,session)
 
     class Handler(_Handler):
         def frame(self,data):

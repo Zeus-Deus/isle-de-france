@@ -99,14 +99,15 @@ Run `python3 -B Tools/tests/check_press_attention.py` for the two upper rolls an
 
 In private games at the return bars, `check_ward_mcp.py` covers talking first and `--thread-first`; use `--resume` on each earned result. `check_portage_mcp.py` uses `--case install` on a sealed entry and `--case fitted` on the saved result, or `--case paired` on a named entry. Try omitting one hand or the fan in separate disposable copies with `--case missing`. With stream timing active, release before and after transfer and try backing up during a knock. Look down until the load covers the button, then over the rim from the same spot. Check both landings with the player camera and get back to the boat.
 
-For **Glass Row's market**, fit the two people first, then write the stalls, lamps, water, case lid and lifebuoy together. `FITTED` is the directory holding the MPFB `scaffold` checked by `check_worker_sources.py`. The three outputs must be new or empty.
+For **Glass Row's market**, fit the two people first, then write the stalls, lamps, water, case lid and lifebuoy together. `FITTED` is the directory holding the MPFB `scaffold` checked by `check_worker_sources.py`. The three outputs must be new or empty. `T_Patch.png` from the coast preparation decides where water lies on the floor.
 
 ```sh
 Tools/.venv/bin/python -B Tools/expedition/stallkeeper.py "$FITTED" "$SURI"
 Tools/.venv/bin/python -B Tools/expedition/porter.py "$FITTED" "$TAVI"
-Tools/.venv/bin/python -B Tools/expedition/market.py "$MARKET" "$SURI" "$TAVI"
+Tools/.venv/bin/python -B Tools/expedition/market.py "$MARKET" "$SURI" "$TAVI" "$ART/compiled"
 Tools/.venv/bin/python -B Tools/tests/check_market_stock.py "$MARKET"
 Tools/.venv/bin/python -B Tools/tests/check_market_finish.py "$MARKET"
+Tools/.venv/bin/python -B Tools/tests/check_market_spill.py "$MARKET" "$ART/compiled/T_Patch.png"
 ```
 
 `check_porter_way.cc` walks a visitor into the water carrier's lane. `check_swim_off.cc` and `check_tow_escape.cc` look for places in the shallows that a swimmer can't leave; they take `Slip.hgt`, `Cap.hgt` and, for the first, `Rocks.hgt` from `Content/Field`. `M_MarketFlame` is additive and its mesh opts out of ray tracing. The heavy market meshes need the distant proxy in `ShoreWorkshop.cpp`, or the engine's resident geometry warning comes back.
