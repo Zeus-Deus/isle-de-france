@@ -112,8 +112,14 @@ bool FFreightWorks::OpenRow(FPiece Piece,const FTransform& Frame)
         const auto Ahead=S.Quarter?FVector(-.074,0.,0.):FVector(0.,.074,0.);
         if(!Return(FVector(Beam.X,Beam.Y,Beam.Z)+Ahead,S.Range,S.Candle*Day,5.5f,!S.Quarter))return Refuse();
     }
+    // In the market the lamp itself hangs there, a bowl seven centimetres in
+    // radius. A larger source smears its light over the wet floor like mist.
+    const auto Hung=[](const auto& B){return B.X>26.7 && B.X<57.6;};
     for(const auto& B:Lemuria::FRowLight::Bays)
-        if(!Return(FVector(B.X,B.Y,B.Z),B.Range,B.Candle,24.f,B.Warm))return Refuse();
+    {
+        if(!Return(FVector(B.X,B.Y,B.Z),B.Range,B.Candle,Hung(B)?7.f:24.f,B.Warm))return Refuse();
+        if(Hung(B))Lamps.Last()->SetSoftSourceRadius(0.f);
+    }
     // The hood hangs a hand above a source that has to reach the floor. Lit by
     // that it is a white disc, so the metal answers to its own small flame.
     const auto OnMetal=[&](double PX,double PY,double PZ,double Lumens,bool Warm)
@@ -124,7 +130,7 @@ bool FFreightWorks::OpenRow(FPiece Piece,const FTransform& Frame)
         return true;
     };
     for(const auto& B:Lemuria::FRowLight::Bays)
-        if(B.X>26.7 && B.X<57.6 && !OnMetal(B.X,B.Y,B.Z+.012,B.Warm?52.:44.,B.Warm))return Refuse();
+        if(Hung(B) && !OnMetal(B.X,B.Y,B.Z+.012,B.Warm?52.:44.,B.Warm))return Refuse();
     for(const auto& B:Lemuria::FRowLight::Stalls)
         if(!OnMetal(B.X,B.Y,B.Z+.012,20.,true))return Refuse();
     for(const auto& B:Lemuria::FRowLight::Stalls)
@@ -147,6 +153,13 @@ bool FFreightWorks::OpenRow(FPiece Piece,const FTransform& Frame)
     if(auto* Hoods=Dress(TEXT("SM_MarketHood"),TEXT("M_SurveyMetal")))
     {
         Hoods->SetCastShadow(false);Hoods->SetLightingChannels(false,true,false);
+    }
+    // The hoods keep it off the ceiling, which the water would mirror. Only
+    // their shadow is wanted: drawn and lit they are part of the fittings.
+    if(auto* Shade=Dress(TEXT("SM_LampShade"),TEXT("M_SurveyMetal")))
+    {
+        Shade->SetCastHiddenShadow(true);Shade->SetVisibility(false);
+        Shade->SetVisibleInRayTracing(false);Shade->SetAffectDistanceFieldLighting(false);
     }
     // They give the light; none of it falls on them.
     for(auto* Lit:{Dress(TEXT("SM_MarketGlow"),TEXT("M_MarketBowl")),Dress(TEXT("SM_MarketFire"),TEXT("M_MarketFlame"))})

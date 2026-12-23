@@ -169,7 +169,7 @@ public:
         {
             const double Loose=I<12?Hang[I/3]*(1.+.035*std::sin(.71*Clock+.8*(I/3))):W[7];
             P.Turn[24+2*I]=Out(At(K::Right[I])*(W[7]+(Loose-W[7])*Idle));
-            P.Turn[23+2*I]=Out(At(K::Left[I])*(1.+.03*Breath));
+            P.Turn[23+2*I]=Out(At(K::Left[I])*(1.-.006*(1.+Breath)));
         }
         P.Root={K::Station[0],K::Station[1],K::Station[2]};P.Yaw=-90.;
         // Offset moves the pelvis, not the feet: carry it in the root and

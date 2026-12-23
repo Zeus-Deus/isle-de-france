@@ -111,6 +111,13 @@ for b in stalls:
 cpp = (root/'Source/Morne/FreightWorks.cpp').read_text()
 assert all(n in cpp for n in ('SM_MarketStock', 'SM_MarketHood', 'SM_MarketGlow')), 'not mounted'
 assert 'TEXT("SM_MarketFire"),TEXT("M_MarketFlame")' in cpp and 'Lit->SetLightingChannels(false,false,true)' in cpp, 'bleached by their own light'
+# The hoods' shadow: over every hanging lamp, clear of its flame, and never drawn.
+s = load(art/'SM_LampShade.bin')[0][:, :3].astype(float)
+for b in bays:
+    near = s[np.hypot(*(s[:, :2]-b[:2]).T) < .2]
+    assert len(near) and .07 < near[:, 2].min()-b[2] < .08 and near[:, 2].max()-b[2] < .18, ('a lamp without its shade', b)
+assert len(s) == sum((np.hypot(*(s[:, :2]-b[:2]).T) < .2).sum() for b in bays), 'a shade with no lamp under it'
+assert 'Shade->SetCastHiddenShadow(true);Shade->SetVisibility(false);' in cpp, 'the shade is drawn over the hood'
 kinds = {m['name']: m['kind'] for m in json.loads((art/'manifest.json').read_text())['materials']}
 assert kinds['M_MarketFlame'] == 'flame' and kinds['M_MarketBowl'] == 'surface', 'a flame with a hard edge'
 assert 'Flame ? BLEND_Additive' in (root/'Source/MorneWorkshop/ShoreGraph.cpp').read_text(), 'the workshop paints flames solid'

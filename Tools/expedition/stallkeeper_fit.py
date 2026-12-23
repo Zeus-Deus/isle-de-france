@@ -14,6 +14,7 @@ from market_stock import GUAVA, piles
 
 STATION = np.array([41.54, -10.415, .32])
 LIP = 1.270-.32
+LEDGE = (.2555, .3295)     # near and far edge of that lip, ahead of her station
 RADIUS = GUAVA*.955
 DIGITS = ('index', 'middle', 'pinky', 'ring', 'thumb')      # rig order
 
@@ -158,11 +159,51 @@ class Hand:
         q = q[(q[:, 0]+x > .252) & (q[:, 0]+x < .340)]
         return z-q[:, 2].min()
 
+    def drape(self, turn, across, near, step=.25):
+        """Hold the edge of the counter: the palm comes to its near corner,
+        then each finger folds link by link until it lies along the stone."""
+        def depth(q):
+            # Outside distance to the lip; it runs on past either side of her.
+            e = np.stack((np.maximum(LEDGE[0]-q[:, 0], q[:, 0]-LEDGE[1]), q[:, 2]-LIP), 1)
+            return np.hypot(*np.maximum(e, 0).T)+np.minimum(e.max(1), 0)
+        palm = turn.apply(self.d['p'][self.hand].astype(float)-self.wrist)
+        lo, hi = LIP-.14, LIP+.10
+        for _ in range(40):
+            mid = .5*(lo+hi)
+            lo, hi = (lo, mid) if depth(palm+[near, across, mid]).min() > .0002 else (mid, hi)
+        at = np.array([near, across, hi])
+        keys, gaps = [], []
+        for name in DIGITS:
+            piv = [self.J(f'{name}_0{k}') for k in (1, 2, 3)]
+            ends = (piv[1], piv[2], piv[2]+(piv[2]-piv[1])*.8)
+            axes = [unit(np.cross(e-a, self.P)) for a, e in zip(piv, ends)]
+            place = lambda g: [turn.apply(q-self.wrist)+at for q in self.digit(name, np.array(axes)*g[:, None])]
+            most = np.array([38, 30, 34.]) if name == 'thumb' else np.array([72, 46, 38.])
+            angle = np.zeros(3) if name == 'thumb' else np.array([-14., 4., 3.])
+            # Start clear of the stone: lift the root of the digit until it is.
+            while min(depth(q).min() for q in place(angle)) < .0002 and angle[0] > -46:
+                angle = angle-[1., .2, .1]
+            free = np.ones(3, bool)
+            while free.any():
+                trial = np.minimum(angle+np.array([1., .34, .24])*step*free, most)
+                k = np.array([depth(q).min() for q in place(trial)]) < .0002
+                if k.any():
+                    k = np.flatnonzero(k).max()+1
+                    if not free[:k].any():
+                        break
+                    free[:k] = False
+                    continue
+                if np.allclose(trial, angle):
+                    break
+                angle = trial
+            gaps.append([depth(q).min() for q in place(angle)])
+            keys += list(np.array(axes)*angle[:, None])
+        return at, np.array(keys), np.array(gaps)
+
 
 def solve(d):
     left, right = Hand(d, 'l'), Hand(d, 'r')
     G, grip, gap = right.grip(RADIUS)
-    _, other, _ = left.grip(RADIUS)
     print('grip gaps mm', (gap*1000).round(2), 'centre', G.round(4))
     assert gap.max() < .004 and (gap < .001).sum() >= 4, gap
     a, b = piles()
@@ -214,10 +255,22 @@ def solve(d):
     for i in range(1, len(K)):
         if K[i, 4:8]@K[i-1, 4:8] < 0:
             K[i, 4:8] *= -1
-    lf = left.aim((1, -.10, -.10), (0, 0, -1))
-    zl = left.rest(lf, other, .36, x0, LIP)
-    return dict(G=G, right=grip, left=other*.36, keys=K, take=take, put=put,
-                rest=np.array([x0, -.205, zl]), turn=lf.as_quat())
+    best = None
+    seats = [(r, n) for r in np.arange(6, 41, 8.) for n in np.arange(.150, .212, .012)]
+    for step in (2., .25):
+        if best:
+            seats = [(best[1]+r, best[2]+n) for r in (-4, 0, 4) for n in (-.006, 0, .006)]
+            best = None
+        for rise, near in seats:
+            a = np.radians(rise)
+            lf = left.aim((np.cos(a), .16, np.sin(a)), (np.sin(a), 0, -np.cos(a)))
+            at, keys, gaps = left.drape(lf, -.185, near, step)
+            cost = gaps[:4].min(1).sum()*4+gaps[:4].sum()+abs(rise-18)*.0025+max(0, .0002-gaps.min())*50
+            if best is None or cost < best[0]:
+                best = cost, rise, near, at, keys, gaps, lf
+    _, rise, near, at, keys, gaps, lf = best
+    print('left hand on the edge: rise', rise, 'wrist', at.round(3), 'gaps mm by link', (gaps*1000).round(1).tolist())
+    return dict(G=G, right=grip, left=keys, keys=K, take=take, put=put, rest=at, turn=lf.as_quat())
 
 
 def header(s, d):

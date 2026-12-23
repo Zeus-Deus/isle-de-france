@@ -621,14 +621,23 @@ def glass(glow, start, oil, wicks):
         c[:] = np.r_[(1., .43, .09) if oil else (.80, .92, 1.), .22]
 
 
+HOOD = [(0, .172), (.004, .176), (.03, .148), (.062, .082), (.078, .03), (.094, .022), (.094, .012),
+        (.070, .024), (.054, .074), (.024, .142), (.002, .166)]
+
+
+def shades(k):
+    """The seven pendant hoods alone, never drawn, only to throw their shadow.
+    With the fittings in it the rim and wires lay a ring across the floor."""
+    for x, y, z in LAMPS:
+        turned(k, (x, y, z+.075), Z, HOOD, IRON, 36, True)
+
+
 def pendants(k, glow, fire):
-    # Written as its own piece: a thin raised hood must not black out the vault.
     for i, (x, y, z) in enumerate(LAMPS):
         rod(k, (x, y, z+.15), (x, y, CEILING+.02), .0075, IRON, 10)
         turned(k, (x, y, CEILING-.026), Z, [(0, .018), (.004, .05), (.02, .06), (.03, .06)], IRON, 22)
         # Beaten hood above the source, open below; it never shades the floor.
-        turned(k, (x, y, z+.075), Z, [(0, .172), (.004, .176), (.03, .148), (.062, .082), (.078, .03), (.094, .022), (.094, .012),
-                                      (.070, .024), (.054, .074), (.024, .142), (.002, .166)], (COPPER, IRON)[i % 2], 36, True)
+        turned(k, (x, y, z+.075), Z, HOOD, (COPPER, IRON)[i % 2], 36, True)
         for a in np.arange(3)*2.0944+.4:
             c, s = np.cos(a), np.sin(a)
             rod(k, (x+.1*c, y+.1*s, z+.105), (x+.0725*c, y+.0725*s, z-.034), .003, IRON, 6)
@@ -685,6 +694,9 @@ def build(lib):
     stock.write(lib, 'SM_MarketStock')
     awnings(lib, canvas)
     hoods.write(lib, 'SM_MarketHood')
+    shade = Smooth()
+    shades(shade)
+    shade.write(lib, 'SM_LampShade')
     loose = Smooth()
     guava(loose, np.zeros(3), .97*GUAVA/.060, np.random.default_rng(640))
     loose.write(lib, 'SM_Guava')
