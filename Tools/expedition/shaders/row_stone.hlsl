@@ -109,7 +109,7 @@ float2 rise=float2(Texture2DSample(Spill,SpillSampler,seat+float2(texel.x,0.)).r
 // holds the water higher in some places than in others.
 float foot=fwidth(plan.x)+fwidth(plan.y);
 float reachIn=max(.0066,1.2*foot);
-float bend=exp(-pow((shore-.0062)/reachIn,2.))*(.0066/reachIn)*saturate(1.3-foot/.022)*smoothstep(.30,.68,.6*lap.b+.4*tide.g)*lane;
+float bend=exp(-pow((shore-.0062)/reachIn,2.))*(.0066/reachIn)*saturate(1.3-foot/.022)*lerp(.35,1.,smoothstep(.15,.85,.6*lap.b+.4*tide.g))*lane;
 float2 inward=rise/max(length(rise),.001);
 float2 lean=.24*bend*float2(-.92718385*inward.x+.37460659*inward.y,-.37460659*inward.x-.92718385*inward.y);
 float salt=exp(-pow(abs(edge-climb-.065)/.062,2.))*smoothstep(.44,.60,.45*pore.b+.35*pore.g+.20*soak.g)*smoothstep(.45,.62,.6*soak.g+.4*tide.b)*upright*(1.-glazed);
@@ -168,8 +168,10 @@ Spec=clamp(.27+.13*glaze+.04*wear+.19*film,.24,.46);
 // Standing water returns two parts in a hundred, half of what the wet wall
 // does here. Any more lays the lit ceiling over the stone like mist.
 Spec=lerp(Spec,.25,film*lies);
-// The bend is no mirror: a lamp runs along it as a soft glint.
+// The bend is no mirror: a lamp runs along it as a soft glint. Its image dies
+// away over the last centimetre and a half instead of being torn off there.
 Rough=max(Rough,.21*saturate(1.6*bend));
+Rough=max(Rough,.16*(1.-smoothstep(.002,.016,shore))*film*lies*lane);
 // Clear water is no darker than the soaked stone round it. Only the depth of
 // a joint or a hollow takes a little more.
 pigment*=1.-.10*film*lies;

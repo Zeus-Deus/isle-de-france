@@ -68,6 +68,6 @@ services:
         r.Lumen.ScreenProbeGather.DownsampleFactor 24,r.Lumen.ScreenProbeGather.RadianceCache.ProbeResolution 16,
         r.Lumen.ScreenProbeGather.RadianceCache.NumProbesToTraceBudget 100,r.LumenScene.Radiosity.ProbeSpacing 8,
         r.VolumetricFog.GridPixelSize 12,r.Lumen.ScreenProbeGather.ShortRangeAO.DownsampleFactor 2,
-        r.Shadow.Virtual.SMRT.RayCountDirectional 4,r.Shadow.Virtual.SMRT.RayCountLocal 4,
+        r.Shadow.Virtual.SMRT.RayCountDirectional 4,r.Shadow.Virtual.SMRT.RayCountLocal 16,
         r.Nanite.Culling.TwoPass 0,r.Nanite.MaxPixelsPerEdge 2,r.Nanite.DicingRate 3,
         r.Water.SingleLayer.Reflection.DownsampleFactor 2,r.Water.SingleLayer.Reflection.Denoising 1
