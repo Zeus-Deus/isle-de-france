@@ -242,6 +242,8 @@ FString FSkiff::Use()
     }
     if(Crew.State!=EState::Deck)return TEXT("under_load");
     if(Crew.Kit.Busy())return TEXT("under_load");
+    if(Crew.Dressed() && Lead().Deck()==Lemuria::FLaunchLead::ENext::Rail)
+        return Crew.Destination==EStop::Rail?FString():Follow(TEXT("rail"));
     if(Faces(FVector(-80.2,43.,86.),.48) && Crew.Dress())
     {
         Enter=W.Aim;UE_LOG(LogTemp,Display,TEXT("LEMURIA cylinder change %.2f"),Crew.Kit.Aim);return {};

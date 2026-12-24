@@ -23,6 +23,7 @@ struct FCrew
     double FromX=0.,FromY=0.,Stall=0.;
     double Latches=0.,Lid=0.,Draw=0.,CaseTime=0.,CaseTarget=0.;
     bool Up=true,Bearing=false,HasPair=false,OpenWater=false;
+    bool Fresh=false; // the kit has just gone on, and nobody has left the rack
     int Touch=0,Landings=0;
     bool On() const {return State!=EState::Strand;}
     bool Running() const {return State==EState::Helm;}
@@ -122,8 +123,12 @@ struct FCrew
     {
         if(State!=EState::Deck || Reading() || Kit.Busy())return false;
         if(Kit.Worn() && Stop!=EStop::Bottle && Stop!=EStop::Rail)return false;
+        if(Stop==EStop::Bottle)Fresh=false;
         Destination=Stop;Stall=0.;return true;
     }
+    // Dressing ends facing the rack, where the same key would undo it all. It
+    // comes off for somebody who asks for the rack, or leaves and comes back.
+    bool Dressed() const {return State==EState::Deck && Fresh && Kit.Worn();}
     bool Dress()
     {
         if(State!=EState::Deck || Reading() || Kit.Busy() || Fold>0.)return false;
@@ -242,7 +247,7 @@ struct FCrew
         if(State==EState::Ladder)Climb();
         else if(State==EState::Deck)
         {
-            if(Kit.Busy())Kit.Advance(X,Y,Dt);
+            if(Kit.Busy()){Kit.Advance(X,Y,Dt);Fresh=Kit.Worn();}
             else if(Reading())
             {
                 Inspect(Dt);
@@ -252,6 +257,8 @@ struct FCrew
             else Stroll(Dt,Forward,Right);
         }
         else if(Operating())Power(Chart,Dt,Time,Forward,Right);
+        const auto Rack=Kit.Action().Waist;
+        if(State!=EState::Deck || Range(Rack.X,Rack.Y)>24.)Fresh=false;
         const double Travel=std::hypot(X-OldX,Y-OldY);
         Walk=Travel/Dt;Path+=Travel;
         if(Walking())
