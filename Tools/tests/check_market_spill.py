@@ -7,6 +7,7 @@ import sys
 
 import numpy as np
 from PIL import Image
+from scipy.ndimage import binary_erosion, label
 
 root = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(root/'Tools/expedition'))
@@ -42,9 +43,18 @@ for s in laid[(laid[:, 0] > 50) & (laid[:, 1] < 56)]:
 # The two recipes share their numbers; neither may drift alone.
 code = (root/'Tools/expedition/shaders/row_stone.hlsl').read_text()
 for s in ('(plan-float2(42.,-14.5))/float2(13.,4.7)', 'plan*1.7+float2(.41,.09)',
-          '.5585+.16*(pond-.5)+.035*(lap.r-.5)', 'smoothstep(.5585,.5705,hollow)'):
+          'shore=.24*(pond-.5)+.022*(lap.r-.5)', 'smoothstep(0.,.004,shore)*lane'):
     assert s in code, ('the shader pools somewhere else now', s)
-assert (spill.AT, spill.SIZE, spill.EDGE, spill.RANGE) == ((42., -14.5), (13., 4.7), .5585, .16)
+assert (spill.AT, spill.SIZE, spill.REACH, spill.BRINK, spill.LAP) == ((42., -14.5), (13., 4.7), .24, .004, .022)
+# A few whole pools with round outlines, not a scatter of ragged ones.
+x, y = np.meshgrid(np.arange(42, 55, .01), np.arange(-14.4, -9.9, .01))
+deep = wet(x, y) > .5
+piece, count = label(deep)
+area = np.bincount(piece.ravel())[1:]*1e-4
+edge = np.array([(m & ~binary_erosion(m)).sum()*.01 for m in (piece == i+1 for i in range(count))])
+print('pools', area.round(2), 'edge over a circle\'s', (edge/(2*np.sqrt(np.pi*area))).round(2))
+assert 3 <= count <= 9 and 1.2 < area.sum() < 2.6 and area.min() > .02, 'a scatter of drops'
+assert (edge < 1.45*2*np.sqrt(np.pi*area)).all(), 'a ragged stain'
 # Every joint a pool crosses is closed, along the courses as well as across.
 open_, all_ = 0, 0
 for a, b in spill.seams(laid):

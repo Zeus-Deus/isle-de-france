@@ -10,7 +10,7 @@ rule. At the edge of a pool it sinks into the joint and is gone.
 """
 import numpy as np
 from PIL import Image
-from scipy.ndimage import map_coordinates
+from scipy.ndimage import distance_transform_edt, gaussian_filter, label, map_coordinates, zoom
 
 import glass_row
 from cistern import Yard
@@ -22,8 +22,13 @@ STEP = .015
 # seen through the water. Its shoulders lie a few millimetres under; the gap is
 # as dark flooded as it is dry. One colour all the way over read as mortar.
 ACROSS = ((.0037, .035), (.0046, .16), (.0074, .62), (.0104, .97), (HALF, 1.))
-# The baked map: hall metres it covers, texels, and hollow = EDGE at half grey.
-AT, SIZE, TEXELS, EDGE, RANGE = (42., -14.5), (13., 4.7), (1024, 512), .5585, .16
+# The baked map: hall metres it covers, texels, and how low a flag must lie to
+# hold water. Its grey is the distance to the waterline, half grey on the line,
+# over REACH metres. Spilt water draws itself into a few round shapes with an
+# edge millimetres wide. Cut straight from the noise it was twenty ragged
+# pieces that faded out over a hand's breadth, which is a stain.
+AT, SIZE, TEXELS, EDGE, REACH = (42., -14.5), (13., 4.7), (1024, 512), .5615, .24
+ROUND, LEAST, BRINK, LAP = .060, .03, .004, .022
 
 
 def _step(a, b, x):
@@ -46,8 +51,16 @@ def basin(patch):
     lane = (1-_step(.55, 1.75, abs(y+12.15)))*_step(42.6, 44.2, x)*(1-_step(52.6, 54.4, x))
     u, v = x*.045+.13, y*.045+.71
     hollow = .62*tap(low, u, v, 2)+.38*tap(low, u, v, 1)-.10*(1-lane)
-    grey = np.clip((hollow-EDGE)/RANGE+.5, 0, 1)*(lane > .01)
-    return np.round(255*grey).astype('uint8')
+    cell = SIZE[1]/TEXELS[1], SIZE[0]/TEXELS[0]
+    hollow = gaussian_filter(hollow, (ROUND/cell[0], ROUND/cell[1]), mode='nearest')
+    fine = zoom(hollow, 4, order=1, grid_mode=True, mode='nearest') > EDGE
+    piece, _ = label(fine)
+    area = np.bincount(piece.ravel())*cell[0]*cell[1]/16
+    fine &= area[piece] > LEAST
+    small = cell[0]/4, cell[1]/4
+    out = distance_transform_edt(fine, small)-distance_transform_edt(~fine, small)
+    out = out.reshape(TEXELS[1], 4, TEXELS[0], 4).mean((1, 3))
+    return np.round(255*np.clip(out/REACH+.5, 0, 1)).astype('uint8')
 
 
 class Pools:
@@ -58,8 +71,7 @@ class Pools:
 
     def __call__(self, x, y):
         pond = tap(self.grey, np.clip((x-AT[0])/SIZE[0], 0, .9999), np.clip((y-AT[1])/SIZE[1], 0, .9999))
-        hollow = EDGE+RANGE*(pond-.5)+.035*(tap(self.full, x*1.7+.41, y*1.7+.09)-.5)
-        return _step(EDGE, EDGE+.012, hollow)
+        return _step(0, BRINK, REACH*(pond-.5)+LAP*(tap(self.full, x*1.7+.41, y*1.7+.09)-.5))
 
 
 def flags(bay=2):
