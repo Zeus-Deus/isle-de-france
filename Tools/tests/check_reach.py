@@ -15,12 +15,13 @@ assert block['inputs']['Reach'] == 'S:1', 'the bent ray runs through whatever is
 steps, power = re.search(r'pow\(float\(stepIdx\)/(\d+)\.,([\d.]+)\)', code).groups()
 steps, power = int(steps), float(power)
 halves = int(re.search(r'halfIdx<(\d+)', code).group(1))
-thick = float(re.search(r'metGap<(\.\d+)\)stopAt=to', code).group(1))
+thick = float(re.search(r'metGap<(\.\d+) && metSeen>surfV\.z\)stopAt=to', code).group(1))
 slack = float(re.search(r'bool within=lastGap>(\.\d+);', code).group(1))
 assert '(1.-liftFilm)*BendRay*permit*ownThick;' in code, 'the engine halves the shift over a limb'
 # A shift carried out in part lands beside what was searched for.
 low, high = map(float, re.search(r'max\(1\.-smoothstep\(8\.,21\.,-edge\),1\.-smoothstep\(([\d.]+),([\d.]+),length\(surfaceHit\)\)\)', code).groups())
 assert low >= 1.2, 'the bending is faded within reach of the hands'
+assert code.count('ap=rayAt.z-seen;') == 2, 'skin nearer than the water is taken for clear water, and its rim is drawn'
 assert 'floor(ViewportUVToBufferUV(uv)*' in code, 'blended depth is a false wall round every finger'
 
 # The same search in a slice: camera at 0, water .18 down, sand 1.2 down, and

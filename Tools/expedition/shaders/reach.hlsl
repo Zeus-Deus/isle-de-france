@@ -20,25 +20,25 @@ float ownThick=1.;
         float part=pow(float(stepIdx)/18.,1.5);
         float3 rayAt=lerp(surfV,bedV,part);
         float seen=SEEN_AT(RAY_UV(rayAt));
-        // Nearer than the water itself is a hand held above it. The engine
-        // already refuses those samples.
-        lastGap=seen>surfV.z?rayAt.z-seen:-1.;
+        // Nearer than this water counts as in the way too. The engine refuses
+        // such a sample, but not the rim of it, and draws that as loose skin.
+        lastGap=rayAt.z-seen;
         bool within=lastGap>.004;
         [branch] if(within && !behind)
         {
             // Halve the last step to find the edge.
-            float from=clearTo,to=part,metGap=lastGap;
+            float from=clearTo,to=part,metGap=lastGap,metSeen=seen;
             [loop] for(int halfIdx=0;halfIdx<4;++halfIdx)
             {
                 float halfway=.5*(from+to);
                 rayAt=lerp(surfV,bedV,halfway);
                 seen=SEEN_AT(RAY_UV(rayAt));
-                float gap=seen>surfV.z?rayAt.z-seen:-1.;
-                if(gap>.004){to=halfway;metGap=gap;}else from=halfway;
+                float gap=rayAt.z-seen;
+                if(gap>.004){to=halfway;metGap=gap;metSeen=seen;}else from=halfway;
             }
             // Just inside is a finger. Deeper, the ray went by behind it and
             // may still meet the next one, or come out beyond.
-            if(metGap<.014)stopAt=to;
+            if(metGap<.014 && metSeen>surfV.z)stopAt=to;
             else if(slipAt<0.)slipAt=from;
         }
         behind=within;
