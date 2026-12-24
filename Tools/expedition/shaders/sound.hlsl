@@ -153,4 +153,10 @@ float eyeOver=-surfaceHit.z;
 float swimmersReach=saturate(20.*eyeOver)*(1.-smoothstep(.36,.85,eyeOver))*(1.-smoothstep(.7,2.6,length(surfaceHit)));
 Rough=max(Rough,SoftNear*swimmersReach);
 Spec*=1.-FaintNear*swimmersReach;
+// The engine scatters sunlight once, so water in a shadow has only the sky and
+// turns to flat ink. Light also wanders in sideways from the lit sea around
+// it. Add that wandering light everywhere; in the sun it is a small part.
+float3 dims=max(1.e-5,Scatter+Absorb);
+float3 wander=(Scatter/dims)*(1.-exp(-200.*max(depth,atSea*realDepth)*dims));
+Glow+=ShadeFill*SolarGain*float3(520.,508.,476.)*wander*saturate(1.-foam)*saturate(1.-wakeSkin);
 return lerp(column,float3(.87,.916,.928),sqrt(foam));

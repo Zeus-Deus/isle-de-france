@@ -165,6 +165,7 @@ def sea(lib):
         node['inputs']['Reach']='S:1'
         node['inputs']['SoftNear']='S:.52'
         node['inputs']['FaintNear']='S:.45'
+        node['inputs']['ShadeFill']='S:1.5'
         code=fitted(code,'float2 projected=bedV.xy/max(.06,bedV.z)-surfV.xy/max(.06,surfV.z);',read('reach'))
         # The bending fades out offshore, where only a far view needs it to.
         # Beside a swimmer a half-carried shift lands beside what was searched
