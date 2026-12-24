@@ -5,6 +5,7 @@
 #include "Wheelwash.h"
 #include "Footing.h"
 #include "Swimmer.h"
+#include "Homing.h"
 #include "Refuge.h"
 #include "WorkLight.h"
 #include "ContactDial.h"
@@ -199,6 +200,10 @@ private:
     void StandShadow();
     double AirLeft=1.;
     bool ToRail=false,ToReef=false,SwimLook=false;
+    bool ToLadder=false; // afloat off the beach, on the way to the moored launch
+    bool FarSide=false;  // on foot on her far side: the ladder is behind the hull
+    bool Behind(const FVector& Point) const;
+    Lemuria::FHoming Homing;
     FRotator LastGaze=FRotator::ZeroRotator;
     EStop AlignTo=EStop::None;
     double LookTime=0.;

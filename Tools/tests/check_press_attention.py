@@ -94,7 +94,7 @@ struct Book {
     FExpeditionState& StoryState(){return state;}
     void PersistStory(){++writes;}
     bool indoors=false;
-    void KeepOutside(bool in){indoors=in;}
+    void KeepOutside(bool in,bool=false){indoors=in;}
 };
 struct Pawn {
     Book* Field;
@@ -144,7 +144,7 @@ struct FSkiff {
     Book book; Pawn W{}; Room room,*Works=&room; Component* Beam=&room.paper;
     FOverhang Shelf; FRefuge Court; FSwimmer Swimmer; FDryGarden DryGardenLogic;
     FKnock Knock; FWardDesk WardDesk; FPortage SpareCarry;
-    bool ToBoat=false,ToRail=false,ToReef=false,Inspecting=false,GardenShown=true,Goods=false;
+    bool ToBoat=false,ToRail=false,ToReef=false,ToLadder=false,FarSide=false,Inspecting=false,GardenShown=true,Goods=false;
     double LookTime=0.,MaskLift=1.,LiftGauge=0.;
     struct {void Cancel(){} void Suspend(){}} Crew;
     void CheckDepth(bool b){Inspecting=b;}

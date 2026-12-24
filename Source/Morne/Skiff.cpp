@@ -83,7 +83,7 @@ void FSkiff::Reset()
     Receiver={};ResponseFrame=-1;
     if(W.Sound)W.Sound->EndResponse();
     Swimmer=Lemuria::FSwimmer();Aquatic=RiseEase=WaterAudio=0.;WaterLens(false);Visor(9.);
-    ToRail=ToReef=false;AirLeft=1.;LookTime=0.;Fins(false);StandShadow();DiveOff();
+    ToRail=ToReef=ToLadder=false;AirLeft=1.;LookTime=0.;Fins(false);StandShadow();DiveOff();
     Crew=FDriver();ToBoat=InPreview=Released=WasAboard=Sent=false;SeaCheck=DeckFoot=0;
     OffHold=Roof=Grip=Pencil=Film=Card=Telltale=Turn=TrailPeak=Lifting=0.;PreviousYaw=Crew.Hull.Yaw;Wash.Reset();
     Stance=90.;CastOff=0.;Uploaded=0;
@@ -97,7 +97,7 @@ void FSkiff::Reset()
 void FSkiff::Suspend(){Cancel();Crew.Suspend();Swimmer.Rest();CheckDepth(false);}
 void FSkiff::Cancel()
 {
-    ToBoat=ToRail=ToReef=false;LookTime=0.;Crew.Cancel();Court.Cancel();DryGardenLogic.Abort();
+    ToBoat=ToRail=ToReef=false;ToLadder=FarSide=false;LookTime=0.;Crew.Cancel();Court.Cancel();DryGardenLogic.Abort();
     if(W.Field)Knock.Cancel(W.Field->StoryState().Shift.Ledger);
     WardDesk.Cancel();CancelCopy();SpareCarry.Cancel();
 }
@@ -290,6 +290,13 @@ FString FSkiff::Follow(const FString& Target)
         if(SpareCarry.Occupied())return TEXT("under_load");
         if(DryGardenLogic.Busy() || Knock.Busy() || WardDesk.Busy() || Copying())return TEXT("busy");
         if(!Home && Target!=TEXT("reef") && Target!=TEXT("inland"))return TEXT("unknown_target");
+        if((Home || Target==TEXT("inland")) && !Swimmer.Equipped && Lead().AtBerth && !ClearDrop())
+        {
+            // At her mooring the ladder stands on the sand. Swim until there
+            // is footing by it, and wade the rest.
+            if(!Homing.Ready(Crew.Hull))Homing.Plan(Chart,Crew.Hull);
+            Cancel();ToLadder=true;SwimLook=true;LastGaze=W.Aim;return {};
+        }
         if(Home && !ClearDrop())return TEXT("shallow");
         if(Lemuria::FRefuge::Near(Swimmer) && Target!=TEXT("reef") &&
            (!Home || Court.Inside || Lemuria::FWeir::Local(Swimmer.X,Swimmer.Y).X> -14.))
@@ -315,7 +322,10 @@ FString FSkiff::Follow(const FString& Target)
         if(Target!=TEXT("boat") && Target!=TEXT("inland"))return TEXT("unknown_target");
         const auto Point=W.GetActorLocation();
         if(Point.Y>1760. || FVector::Dist2D(Point,Waterline().GetLocation())>6350.)return TEXT("out_of_reach");
-        W.Field->StopSteering();W.Touring=false;ToBoat=true;OffHold=0.;return {};
+        W.Field->StopSteering();W.Touring=false;ToBoat=true;OffHold=0.;
+        FarSide=Behind(Point);
+        if(FarSide && !Homing.Ready(Crew.Hull))Homing.Plan(Chart,Crew.Hull);
+        return {};
     }
     if(Crew.Operating())
     {
@@ -352,7 +362,7 @@ FString FSkiff::Follow(const FString& Target)
 }
 FString FSkiff::Route() const
 {
-    if(ToBoat)return TEXT("boat");
+    if(ToBoat || ToLadder)return TEXT("boat");
     if(ToRail)return TEXT("rail");
     if(ToReef)return TEXT("reef");
     if(Court.Following())return Court.Reverse?TEXT("return"):TEXT("line");
@@ -368,6 +378,15 @@ FString FSkiff::Route() const
         default:return {};
     }
 }
+bool FSkiff::Behind(const FVector& Point) const
+{
+    if(Point.Y> -340. || !Lead().AtBerth)return false;
+    const auto Foot=Waterline().TransformPosition(FVector(-52.,-181.,0.));
+    const auto Way=FVector(Foot.X-Point.X,Foot.Y-Point.Y,0.);
+    const int32 Steps=FMath::CeilToInt(Way.Size()/9.);
+    for(int32 I=1;I<Steps;++I)if(!Allows(Point+Way*(double(I)/Steps)))return true;
+    return false;
+}
 bool FSkiff::PilotOnFoot(float Dt,const FVector& Walk)
 {
     if(!ToBoat)return false;
@@ -376,8 +395,14 @@ bool FSkiff::PilotOnFoot(float Dt,const FVector& Walk)
     auto Target=Sea.TransformPosition(FVector(-52.,-181.,0.));
     // From the grove, stay on the berm until abreast of the motor.
     if(FMath::Abs(P.X-Target.X)>255. && P.Y> -80.)Target=FVector(Target.X,286.,0.);
+    if(FarSide && Homing.Near(.01*P.X,.01*P.Y))FarSide=false;
+    if(FarSide)
+    {
+        const auto Way=Homing.Toward(.01*P.X,.01*P.Y);
+        Target=FVector(P.X+120.*Way.X,P.Y+120.*Way.Y,0.);
+    }
     const FVector Delta=Target-P;const double Gap=Delta.Size2D();
-    const bool End=Target.Y< -140.;
+    const bool End=Target.Y< -140. && !FarSide;
     const double Align=End?1.-FMath::SmoothStep(33.,219.,Gap):0.;
     const double Heading=Delta.Rotation().Yaw;
     const double Yaw=Gap<35. && End?Sea.Rotator().Yaw+90.:Heading+FMath::FindDeltaAngleDegrees(Heading,Sea.Rotator().Yaw+90.)*Align;

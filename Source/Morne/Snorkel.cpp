@@ -92,14 +92,21 @@ bool FSkiff::SwimStep(float Dt,FVector Walk,bool Down,bool Up)
         Walk=FVector::ZeroVector;Down=Up=false;Swimmer.Rest();
     }
     if(SpareCarry.Occupied())Down=Up=false;
+    const bool Wade=!Swimming() && ToBoat && FarSide && Walk.IsNearlyZero(.13);
+    if(Wade)
+    {
+        // Round the launch it gets too deep to walk. Let the water take over.
+        const auto Way=Homing.Toward(.01*P.X,.01*P.Y);Walk=FVector(Way.X,Way.Y,0.);
+    }
     if(!Swimming())
     {
-        if(!Here || ToBoat || P.Y> -340. || W.Ground> -91.f || W.Field->AtRest() || Walk.IsNearlyZero(.05))return false;
+        if(!Here || (ToBoat && !Wade) || P.Y> -340. || W.Ground> -91.f || W.Field->AtRest() || Walk.IsNearlyZero(.05))return false;
         const double Depth=Chart.Depth(P.X*.01,P.Y*.01);
         if(Depth<1.071 && W.Ground> -109.f)return false;
         const double Level=Wave(P.X*.01,P.Y*.01,W.GetWorld()->GetTimeSeconds());
         if(!Swimmer.Enter(P.X*.01,P.Y*.01,W.Eye.Z*.01,Depth,false,Level))return false;
         W.Field->StopSteering();W.Touring=false;TrimYaw=W.Aim.Yaw;Aquatic=RiseEase=0.;
+        if(Wade){ToLadder=SwimLook=true;LastGaze=W.Aim;Walk=FVector::ZeroVector;}
         W.Pace=0.f;W.FlatVelocity=FVector::ZeroVector;
         UE_LOG(LogTemp,Display,TEXT("LEMURIA lifted from the sand %.3f m"),Depth);
     }
@@ -108,7 +115,19 @@ bool FSkiff::SwimStep(float Dt,FVector Walk,bool Down,bool Up)
     auto& S=Swimmer;
     const bool Before=S.Wet;
     const double Now=W.GetWorld()->GetTimeSeconds();
-    if(!Walk.IsNearlyZero(.09))ToRail=ToReef=false;
+    if(!Walk.IsNearlyZero(.09))ToRail=ToReef=ToLadder=false;
+    if(ToLadder)
+    {
+        const auto Stroke=Homing.Toward(S.X,S.Y);
+        Walk=FVector(Stroke.X,Stroke.Y,0.);Up=true;
+        if(!W.Aim.Equals(LastGaze,.01))SwimLook=false;
+        if(SwimLook && !Stroke.Arrived)
+        {
+            W.Aim.Yaw+=FMath::Clamp(FMath::FindDeltaAngleDegrees(W.Aim.Yaw,Walk.Rotation().Yaw)*3.1,-74.,74.)*Dt;
+            W.Aim.Pitch+=FMath::Clamp((-9.-W.Aim.Pitch)*3.2,-71.,71.)*Dt;
+            LastGaze=W.Aim;
+        }
+    }
     if(ToRail || ToReef)
     {
         const auto Stroke=Lemuria::FTow::Line(Crew.Hull,S.X,S.Y,ToRail,Lemuria::FCleaning::ReefX,Lemuria::FCleaning::ReefY);
@@ -140,7 +159,8 @@ bool FSkiff::SwimStep(float Dt,FVector Walk,bool Down,bool Up)
         if(!Allows(FVector(X,Y,Eye)*100.))return -1.;
         return FMath::Min(Chart.SwimDepth(S.X,S.Y,X,Y,S.Wet),Garden.Depth(Chart,X,Y));
     };
-    S.ShoreFooting=Chart.Sand(S.X,S.Y)<.92;
+    // On the way to the ladder, stay afloat until the rest is a clear wade.
+    S.ShoreFooting=Chart.Sand(S.X,S.Y)<.92 && (!ToLadder || Homing.Near(S.X,S.Y));
     if(Court.Inside || Court.Following() || Lemuria::FRefuge::Near(S))
     {
         const double PreviousHead=Court.Gate.Head;
@@ -164,6 +184,7 @@ bool FSkiff::SwimStep(float Dt,FVector Walk,bool Down,bool Up)
             Ground.Z=Z;W.SetActorLocation(Ground);W.Ground=Z;W.Pace=0.f;W.Stride=0.f;
             for(auto& Foot:W.Feet)Foot=ABeachWalker::FFoot();
             HideGrips();Fins(false);StandShadow();DiveOff();ToRail=ToReef=false;RiseEase=.56;
+            if(ToLadder){ToLadder=false;ToBoat=true;OffHold=0.;}
             UE_LOG(LogTemp,Display,TEXT("LEMURIA found the sand %.3f m"),-.01*Z);
             return true;
         }
