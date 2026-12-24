@@ -17,4 +17,10 @@ assert 'Rising.Busy())W.Eye.Z=W.GetActorLocation().Z+W.Height-3.*' in skiff, 'th
 for text, where in ((skiff, 'Reset'), (skiff, 'Plunge')):
     part = text.split('FSkiff::%s()' % where, 1)[1][:2600]
     assert 'Rising.Stop();W.Shift=FVector::ZeroVector;' in part, where+' leaves the body off its root'
+pose = skiff.split('void FSkiff::Pose(', 1)[1]
+assert pose.index('Rising.Busy())W.Eye.Z=') < pose.index('RisePose();') < pose.index('OutfitPose();'), 'limbs placed from another eye'
+way = skiff.split('void FSkiff::RisePose()', 1)[1].split('void FSkiff::Rise(', 1)[0]
+assert 'if(!RiseArms)return;' in way and way.count('Part->SetHiddenInGame(true)') == 2, 'two pairs of arms are left on'
+assert 'if(On() || Swimming()){RiseArms=false;return;}' in way, 'the swimming arms blink out'
+assert 'LowHip=Keep(W.Body[6])' in skiff.split('void FSkiff::GetUp(', 1)[1], 'nothing to come from'
 print('Body and eyes leave the water together.')

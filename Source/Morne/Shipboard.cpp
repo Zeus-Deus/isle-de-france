@@ -50,7 +50,7 @@ void FSkiff::Sleeve(int32 Id,UStaticMeshComponent* Hand,const FVector& Shoulder,
     for(auto* Part:{Arm.Forearm,Arm.Sleeve,Hand})Part->SetHiddenInGame(!W.VisibleArms);
     Hand->SetWorldTransform(Target);
     const FVector Elbow=AtJoint(Wrist,Shoulder,Pole,27.5,32.4);
-    const auto Across=Swimming()?FRotator(0.,TrimYaw,0.).Quaternion().GetAxisY():FrameAtSea().GetUnitAxis(EAxis::Y);
+    const auto Across=Swimming() || Rising.Busy()?FRotator(0.,TrimYaw,0.).Quaternion().GetAxisY():FrameAtSea().GetUnitAxis(EAxis::Y);
     Arm.Sleeve->SetWorldLocationAndRotation(Shoulder,FRotationMatrix::MakeFromZY(Shoulder-Elbow,Across).ToQuat());
     Arm.Forearm->SetWorldLocationAndRotation(Wrist,FRotationMatrix::MakeFromZY(Wrist-Elbow,Y).ToQuat());
     ArmSpan=FMath::Max(Span,ArmSpan);

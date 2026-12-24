@@ -424,6 +424,78 @@ void FSkiff::GetUp(const FVector& Head)
     const auto Pose=FRotator(0.,W.Aim.Yaw,0.).Vector()*(9.+21.*W.Crouch+15.*Bow);
     RiseShift=FVector(Head.X-Root.X-Pose.X,Head.Y-Root.Y-Pose.Y,0.).GetClampedToMaxSize2D(45.);
     W.Shift=Rising.Busy()?RiseShift:FVector::ZeroVector;
+    const auto Keep=[&Head](const USceneComponent* Part)
+    {
+        auto Pose=Part->GetComponentTransform();Pose.AddToTranslation(-Head);return Pose;
+    };
+    LowHip=Keep(W.Body[6]);LowYaw=TrimYaw;
+    for(int32 I=0;I<2;++I)
+    {
+        LowShoe[I]=Keep(W.Body[3*I]);LowHand[I]=Keep(Scull[I]);
+        // Which way the joints were bent, for the same two-link solves.
+        const auto Shin=Keep(W.Body[3*I+1]),Upper=Keep(T.Arms[I].Sleeve);
+        const auto Ankle=LowShoe[I].TransformPosition(FVector(0.,0.,10.));
+        const auto Socket=LowHip.GetLocation()+FRotator(0.,LowYaw,0.).Quaternion().GetAxisY()*(I?10.1:-10.1);
+        LowKnee[I]=(Shin.TransformPosition(FVector(0.,0.,49.))-.5*(Ankle+Socket)).GetSafeNormal();
+        LowElbow[I]=(Upper.TransformPosition(FVector(0.,0.,-32.4))-.5*(Upper.GetLocation()+LowHand[I].GetLocation())).GetSafeNormal();
+    }
+}
+void FSkiff::RisePose()
+{
+    // Afloat again, or aboard: those poses own the arms already.
+    if(On() || Swimming()){RiseArms=false;return;}
+    const double Low=Rising.Busy()?Rising.Limbs():0.;
+    if(Low<=0.)
+    {
+        if(!RiseArms)return;
+        RiseArms=false;
+        for(int32 I=0;I<2;++I)
+            for(auto* Part:{T.Arms[I].Forearm,T.Arms[I].Sleeve,Scull[I]})Part->SetHiddenInGame(true);
+        return;
+    }
+    // The walk has just placed the standing body. Come to it from the last
+    // stroke, hip first, and solve both limbs again on the way.
+    const double K=1.-Low;
+    TrimYaw=LowYaw+K*FMath::FindDeltaAngleDegrees(LowYaw,W.Aim.Yaw);
+    const auto Level=FRotator(0.,TrimYaw,0.).Quaternion();
+    const auto Ahead=Level.GetAxisX(),Across=Level.GetAxisY();
+    const auto Stand=W.Body[6]->GetComponentTransform();
+    const auto Hip=FMath::Lerp(W.Eye+LowHip.GetLocation(),Stand.GetLocation(),K);
+    const auto Chest=FQuat::Slerp(LowHip.GetRotation(),W.Body[7]->GetComponentQuat(),K);
+    W.Body[6]->SetWorldLocationAndRotation(Hip,FQuat::Slerp(LowHip.GetRotation(),Stand.GetRotation(),K));
+    RiseArms=true;
+    for(int32 I=0;I<2;++I)
+    {
+        const double Side=I?1.:-1.;
+        const FVector Joint(0.,0.,10.);
+        const auto Planted=W.Body[3*I]->GetComponentTransform();
+        const auto Shoe=FQuat::Slerp(LowShoe[I].GetRotation(),Planted.GetRotation(),K);
+        const auto Socket=Hip+Across*(10.1*Side);
+        auto Ankle=FMath::Lerp(W.Eye+LowShoe[I].TransformPosition(Joint),Planted.TransformPosition(Joint),K);
+        Ankle.Z=FMath::Max(Ankle.Z,FMath::Min(double(W.Ground)+10.,Planted.TransformPosition(Joint).Z));
+        Ankle=Socket+(Ankle-Socket).GetClampedToMaxSize(82.84);
+        const auto Knee=AtJoint(Ankle,Socket,FMath::Lerp(LowKnee[I],Ahead+Across*(.06*Side),K),39.,44.);
+        const auto Shin=FRotationMatrix::MakeFromZY(Knee-Ankle,Across).ToQuat();
+        const auto Thigh=FRotationMatrix::MakeFromZY(Socket-Knee,Across).ToQuat();
+        W.Body[3*I]->SetWorldLocationAndRotation(Ankle-Shoe.RotateVector(Joint),Shoe);
+        W.Body[3*I+1]->SetWorldLocationAndRotation(Knee-Shin.GetAxisZ()*49.,Shin);
+        W.Body[3*I+2]->SetWorldLocationAndRotation(Socket-Thigh.GetAxisZ()*93.,Thigh);
+        // Hidden by now if the notebook is already in the hands.
+        if(W.Body[8+I]->bHiddenInGame)
+        {
+            for(auto* Part:{T.Arms[I].Forearm,T.Arms[I].Sleeve,Scull[I]})Part->SetHiddenInGame(true);
+            continue;
+        }
+        // The walking arm is one piece: its wrist and the run of its fingers.
+        const auto Hanging=W.Body[8+I]->GetComponentTransform();
+        const auto Shoulder=Hip+Chest.RotateVector(FVector(.4,19.67*Side,48.1));
+        const auto Rest=Hanging.TransformPosition(FVector(6.4,0.,-51.5));
+        const auto Fingers=Hanging.TransformVector(FVector(7.4,-2.4,-16.)).GetSafeNormal();
+        auto Wrist=FMath::Lerp(W.Eye+LowHand[I].GetLocation(),Rest,K);
+        Wrist=Shoulder+(Wrist-Shoulder).GetClampedToMaxSize(57.5);
+        const auto Hand=FQuat::Slerp(LowHand[I].GetRotation(),FRotationMatrix::MakeFromZX(Fingers,-Across*Side).ToQuat(),K);
+        Sleeve(I,Scull[I],Shoulder,FTransform(Hand,Wrist,FVector(1.,Side,1.)),FMath::Lerp(LowElbow[I],-Ahead+Across*(.1*Side),K),Hand.GetAxisY());
+    }
 }
 void FSkiff::Rise(float Dt)
 {
@@ -762,6 +834,7 @@ void FSkiff::Pose(float Dt)
     }
     // The walk smooths its eye height, which would trail the chest here.
     if(!Swimming() && Rising.Busy())W.Eye.Z=W.GetActorLocation().Z+W.Height-3.*FMath::SmoothStep(26.,81.,-W.Aim.Pitch);
+    RisePose();
     OutfitPose();ReefPose(Dt);WaterLens(Swimming());
     // The same two pulls that move the mask itself: down from the brow at
     // the rack, and back up on to it in the dry court.

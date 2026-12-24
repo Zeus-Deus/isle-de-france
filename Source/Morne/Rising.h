@@ -8,7 +8,7 @@ namespace Lemuria
 // height, then straightening under the head. Heights in centimetres.
 struct FRising
 {
-    static constexpr double Tall=159.,Drop=51.,Span=.72;
+    static constexpr double Tall=159.,Drop=51.,Span=.72,Loose=.46;
     double Bend=0.,Left=0.;
 
     bool Busy() const {return Left>0.;}
@@ -21,6 +21,12 @@ struct FRising
     // One at the start, nothing once upright.
     double Share() const {const double Q=std::clamp(Left/Span,0.,1.);return Q*Q*(3.-2.*Q);}
     double Crouch() const {return Bend*Share();}
+    // How much of the last stroke is still in the arms and legs. They are
+    // down before the back is straight.
+    double Limbs() const
+    {
+        const double Q=std::clamp((Left-(Span-Loose))/Loose,0.,1.);return Q*Q*(3.-2.*Q);
+    }
     double Eye() const {return Tall-Drop*Crouch();}
 };
 }

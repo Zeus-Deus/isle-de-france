@@ -209,6 +209,12 @@ private:
     FVector RiseShift=FVector::ZeroVector;
     void GetUp(const FVector& Head);
     void Rise(float Dt);
+    // The last swimming pose, from the eyes, and the way out of it.
+    FTransform LowHip,LowShoe[2],LowHand[2];
+    FVector LowKnee[2],LowElbow[2];
+    double LowYaw=0.;
+    bool RiseArms=false;
+    void RisePose();
     FRotator LastGaze=FRotator::ZeroRotator;
     EStop AlignTo=EStop::None;
     double LookTime=0.;
