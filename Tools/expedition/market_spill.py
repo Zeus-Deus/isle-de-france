@@ -27,7 +27,7 @@ ACROSS = ((.0037, .035), (.0046, .16), (.0074, .62), (.0104, .97), (HALF, 1.))
 # over REACH metres. Spilt water draws itself into a few round shapes with an
 # edge millimetres wide. Cut straight from the noise it was twenty ragged
 # pieces that faded out over a hand's breadth, which is a stain.
-AT, SIZE, TEXELS, EDGE, REACH = (42., -14.5), (13., 4.7), (1024, 512), .5615, .24
+AT, SIZE, TEXELS, EDGE, REACH = (42., -14.5), (13., 4.7), (1024, 512), .6002, .24
 ROUND, LEAST, BRINK, LAP = .060, .03, .004, .022
 
 
@@ -49,7 +49,10 @@ def basin(patch):
         low = low.reshape(h//2, 2, w//2, 2, -1).mean((1, 3))
     x, y = np.meshgrid(AT[0]+SIZE[0]*(np.arange(TEXELS[0])+.5)/TEXELS[0], AT[1]+SIZE[1]*(np.arange(TEXELS[1])+.5)/TEXELS[1])
     lane = (1-_step(.55, 1.75, abs(y+12.15)))*_step(42.6, 44.2, x)*(1-_step(52.6, 54.4, x))
-    u, v = x*.045+.13, y*.045+.71
+    # This cut of the wear lays the pools between the lamps and whoever walks
+    # the hall. Water shows little but the lamps, and elsewhere it mirrors bare
+    # ceiling and passes for a stain.
+    u, v = x*.045+.72, y*.045+.50
     hollow = .62*tap(low, u, v, 2)+.38*tap(low, u, v, 1)-.10*(1-lane)
     cell = SIZE[1]/TEXELS[1], SIZE[0]/TEXELS[0]
     hollow = gaussian_filter(hollow, (ROUND/cell[0], ROUND/cell[1]), mode='nearest')

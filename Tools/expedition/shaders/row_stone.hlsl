@@ -97,21 +97,9 @@ float shore=.24*(pond-.5)+.022*(lap.r-.5);
 float spill=smoothstep(0.,.004,shore)*lane;
 // The stone drinks a hand's breadth round it and dries in from the outside.
 float margin=smoothstep(-.085,-.008,shore+.06*(pore.g-.5)+.05*(lap.g-.5))*lane;
-damp=max(damp,max(.85*skirt,.62*margin));
-// Water climbs the stone where it ends. That narrow bend is what catches a
-// lamp from any side and draws the waterline. It leans in toward the pool.
-float2 texel=float2(1./1024.,1./512.);
-float2 seat=clamp((plan-float2(42.,-14.5))/float2(13.,4.7),0.,.9999);
-float2 rise=float2(Texture2DSample(Spill,SpillSampler,seat+float2(texel.x,0.)).r-Texture2DSample(Spill,SpillSampler,seat-float2(texel.x,0.)).r,
-                       Texture2DSample(Spill,SpillSampler,seat+float2(0.,texel.y)).r-Texture2DSample(Spill,SpillSampler,seat-float2(0.,texel.y)).r)/(2.*texel*float2(13.,4.7));
-// Further off than a few metres it is finer than a pixel, and would crawl
-// there as a dotted line. Spread it over the pixel and let it go. The stone
-// holds the water higher in some places than in others.
-float foot=fwidth(plan.x)+fwidth(plan.y);
-float reachIn=max(.0066,1.2*foot);
-float bend=exp(-pow((shore-.0062)/reachIn,2.))*(.0066/reachIn)*saturate(1.3-foot/.022)*lerp(.35,1.,smoothstep(.15,.85,.6*lap.b+.4*tide.g))*lane;
-float2 inward=rise/max(length(rise),.001);
-float2 lean=.24*bend*float2(-.92718385*inward.x+.37460659*inward.y,-.37460659*inward.x-.92718385*inward.y);
+// Dense stone darkens little when it is only splashed. Soaked as deep as the
+// foot of the wall, the whole pool passed for a stain.
+damp=max(damp,max(.85*skirt,.34*margin));
 float salt=exp(-pow(abs(edge-climb-.065)/.062,2.))*smoothstep(.44,.60,.45*pore.b+.35*pore.g+.20*soak.g)*smoothstep(.45,.62,.6*soak.g+.4*tide.b)*upright*(1.-glazed);
 float grime=max(exp(-max(0.,above)/(.022+.035*ash.g))*upright,.8*exp(-max(0.,near)/.03)*saturate(face.z)*step(p.z,.36));
 // Point and chisel. One hand per course; the slow patches wear it away. The
@@ -160,18 +148,17 @@ float smoothness=(1.-.67*glaze-.28*wear)*(1.-lerp(.80,.985,lies)*film);
 Nrm=normalize(float3((slope*struck*(.92-.58*lime-.74*clay)+.17*grain+.11*(pore.rg-.5))*smoothness,1.));
 // Every flag is laid a little out of true. Standing water is not.
 float3 level=float3(Parameters.TangentToWorld[0].z,Parameters.TangentToWorld[1].z,Parameters.TangentToWorld[2].z);
-float3 brim=float3(dot(float3(lean,0.),Parameters.TangentToWorld[0]),dot(float3(lean,0.),Parameters.TangentToWorld[1]),0.);
-Nrm=normalize(lerp(Nrm,level+float3(.004*(lap.rg-.5),0.)+brim,film*lies));
+Nrm=normalize(lerp(Nrm,level+float3(.004*(lap.rg-.5),0.),film*lies));
 Rough=clamp(.75+.19*(rock.a-.52)+.088*(pore.b-.5)-.49*glaze-.188*wear-.083*rub+.071*dust-.30*damp+.06*salt,.147,.96);
 Rough=lerp(Rough,lerp(.19,.022,lies),film);
 Spec=clamp(.27+.13*glaze+.04*wear+.19*film,.24,.46);
 // Standing water returns two parts in a hundred, half of what the wet wall
 // does here. Any more lays the lit ceiling over the stone like mist.
 Spec=lerp(Spec,.25,film*lies);
-// The bend is no mirror: a lamp runs along it as a soft glint. Its image dies
-// away over the last centimetre and a half instead of being torn off there.
-Rough=max(Rough,.21*saturate(1.6*bend));
-Rough=max(Rough,.16*(1.-smoothstep(.002,.016,shore))*film*lies*lane);
+// The film thins to nothing over its last centimetre and a half, and its shine
+// goes with it. Roughened there instead, it caught a lamp from every side and
+// drew a white wire round the pool.
+Spec*=1.-.92*(1.-smoothstep(.002,.016,shore))*smoothstep(-.012,0.,shore)*lane;
 // Clear water is no darker than the soaked stone round it. Only the depth of
 // a joint or a hollow takes a little more.
 pigment*=1.-.10*film*lies;
