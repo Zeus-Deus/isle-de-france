@@ -163,6 +163,8 @@ def sea(lib):
         # a metre down, and froth over them hid the swimmer's own hands.
         code=fitted(code,'float edgeFoam=saturate(rim*lace','eddy*=1.-smoothstep(.32,.74,depth);\nfloat edgeFoam=saturate(rim*lace')
         node['inputs']['Reach']='S:1'
+        node['inputs']['SoftNear']='S:.52'
+        node['inputs']['FaintNear']='S:.45'
         code=fitted(code,'float2 projected=bedV.xy/max(.06,bedV.z)-surfV.xy/max(.06,surfV.z);',read('reach'))
         code=fitted(code,'(1.-liftFilm)*BendRay*permit;','(1.-liftFilm)*BendRay*permit*ownThick;')
         code=fitted(code,'return lerp(column,float3(.87,.916,.928),sqrt(foam));',read('sound'))

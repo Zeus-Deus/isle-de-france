@@ -145,4 +145,12 @@ Glow+=SolarGain*float3(8730.,8610.,8130.)*wakeSkin*(.44+.56*laceTip);
 Rough=lerp(Rough,.49,wakeSkin);
 Scatter+=float3(.00079,.00161,.00155)*wakeLace;
 Alpha=lerp(Alpha,.954,wakeSkin);
+// With the eye a hand's breadth above the water, each ripple mirrors a sliver
+// of sky or of the needle trees, and they cut the hands beneath into rags.
+// Soften and thin the mirror within arm's reach of a swimmer. Standing in
+// the shallows or on deck, or from below, it stays as it was.
+float eyeOver=-surfaceHit.z;
+float swimmersReach=saturate(20.*eyeOver)*(1.-smoothstep(.36,.85,eyeOver))*(1.-smoothstep(.7,2.6,length(surfaceHit)));
+Rough=max(Rough,SoftNear*swimmersReach);
+Spec*=1.-FaintNear*swimmersReach;
 return lerp(column,float3(.87,.916,.928),sqrt(foam));
