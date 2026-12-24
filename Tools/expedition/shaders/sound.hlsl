@@ -3,8 +3,23 @@
 // the plume is uncovered intermittently. There is no view or objective gate.
 float2 chute=xy-float2(-445.,-761.);
 float2 streamUV=float2(chute.x+.231*chute.y,chute.y);
-float4 eddies=Texture2DSample(Films,FilmsSampler,streamUV*float2(.0091,.0036)+float2(.0007,.0094)*Clock);
-float4 falls=Texture2DSample(Rafts,RaftsSampler,(streamUV+14.*(eddies.gb-.5))*float2(.064,.012)+float2(-.007,.056)*Clock);
+// Silt hangs in clouds: nothing in it is finer than half a metre. A drift
+// that turns faster than one metre per metre folds the chart over itself and
+// draws rings like wood grain, so bend it with long waves only. Ease between
+// texels, which are wide here, and give way to the usual mips far off.
+float2 eddyUV=streamUV*float2(.0091,.0036)+float2(.0007,.0094)*Clock;
+float2 meander=float2(3.1*sin(.071*streamUV.y+1.3*sin(.043*streamUV.x)+.05*Clock),
+                      4.2*sin(.057*streamUV.x-.9*sin(.031*streamUV.y)-.04*Clock));
+float2 fallUV=(streamUV+meander)*float2(.064,.012)+float2(-.007,.056)*Clock;
+float2 siltStep=max(abs(ddx(streamUV)),abs(ddy(streamUV)));
+float eddyLod=max(5.,log2(max(1.,1024.*max(siltStep.x*.0091,siltStep.y*.0036))));
+float fallLod=max(6.,log2(max(1.,2048.*max(siltStep.x*.064,siltStep.y*.012))));
+float2 eddyCell=eddyUV*32.+.5,fallCell=fallUV*32.+.5;
+float2 eddyIn=frac(eddyCell),fallIn=frac(fallCell);
+eddyUV=(floor(eddyCell)+eddyIn*eddyIn*(3.-2.*eddyIn)-.5)/32.;
+fallUV=(floor(fallCell)+fallIn*fallIn*(3.-2.*fallIn)-.5)/32.;
+float4 eddies=Texture2DSampleLevel(Films,FilmsSampler,eddyUV,eddyLod);
+float4 falls=Texture2DSampleLevel(Rafts,RaftsSampler,fallUV,fallLod);
 float stripes=sin(.178*streamUV.x+.023*streamUV.y+3.6*eddies.r+1.6*falls.g+.07*Clock);
 float sediment=columnMap.a*saturate(.72+.21*stripes+.49*(falls.b-.23)+.44*(eddies.r-.37));
 float2 cut=float2(dot(chute,float2(.998,.063)),dot(chute,float2(-.063,.998)));

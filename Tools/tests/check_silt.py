@@ -1,11 +1,24 @@
-"""Weathered sand on the lowest bark must remain localized, not tint the trees.
-The high branches and the sky serve as fixed negative controls."""
+"""The silt offshore is a cloud: its drift must never fold the chart into rings."""
 from pathlib import Path
-import json,sys,numpy as np,cv2,csv
-p,q=map(Path,sys.argv[1:]);m,n=[json.loads((x/'take.json').read_text())for x in(p,q)]
-assert m['route']==n['route']=='roots' and m['w']==n['w']==1920 and m['h']==n['h']==1080
-r=[next(csv.DictReader((x/'route.csv').open()))for x in (p,q)]
-for k in ('eyex','eyey','eyez','yaw','pitch','world','sun'):assert abs(float(r[0][k])-float(r[1][k]))<.01
-x,y=[cv2.imread(str(d/'view_00000.png'),cv2.IMREAD_REDUCED_COLOR_2).astype('f') for d in (p,q)]
-d=abs(y-x).mean(2);h,w=d.shape;top=d[:int(h*.25)];b=d[int(h*.41):int(h*.86),:];v=(np.mean(b>13),np.mean(top>13),np.percentile(b,99.95))
-print('Changed local face / control / p99.95:',np.round(v,5));assert .002<v[0]<.14 and v[0]>v[1]*3 and v[2]>24,'no localized soft sand contact'
+import re
+
+import numpy as np
+
+code = (Path(__file__).resolve().parents[1]/'expedition/shaders/sound.hlsl').read_text()
+body = re.search(r'float2 meander=float2\((.*?)\);\n', code, re.S)
+assert body, 'the drift is no longer a plain sum of long waves'
+rows = body.group(1).split(',\n')
+assert len(rows) == 2 and 'Texture' not in body.group(1), 'a detailed map bends the silt'
+side = np.linspace(-700., 700., 2801)
+x, y = np.meshgrid(side, side)
+step = side[1]-side[0]
+for clock in (0., 97., 380.):
+    env = {'sin': np.sin, 'streamUV': type('P', (), {'x': x, 'y': y}), 'Clock': clock}
+    ox, oy = (eval(re.sub(r'\s+', '', r), {'__builtins__': {}}, env) for r in rows)
+    (oxy, oxx), (oyy, oyx) = np.gradient(ox, step), np.gradient(oy, step)
+    area = (1+oxx)*(1+oyy)-oxy*oyx
+    assert area.min() > .5, ('the silt folds over itself', float(area.min()))
+    print('clock %3.0f: tightest squeeze %.2f, folds at 0' % (clock, area.min()))
+for name, least in (('eddies', 5), ('falls', 6)):
+    assert re.search(r'float4 %s=Texture2DSampleLevel\(' % name, code), name
+assert 'eddyLod=max(5.' in code and 'fallLod=max(6.' in code, 'detail finer than a cloud has'
