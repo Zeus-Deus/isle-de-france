@@ -104,6 +104,7 @@ private:
     bool InFrame(const FVector& Subject) const;
     float Height=159, Stride=0, Pace=0, DayAngle=11.4f, Sway=0, Clock=0;
     float Ground=0, Lean=0, Amount=1, Crouch=0;
+    FVector Shift=FVector::ZeroVector; // body and eyes together, off the root, while getting up from a swim
     float SkyScale=1.13f;
     // A second marine layer separates the lower forest and vertical clefts.
     // Keep the eye-level beach clear; the background sky retains its own light.

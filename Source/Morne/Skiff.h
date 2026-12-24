@@ -6,6 +6,7 @@
 #include "Footing.h"
 #include "Swimmer.h"
 #include "Homing.h"
+#include "Rising.h"
 #include "Refuge.h"
 #include "WorkLight.h"
 #include "ContactDial.h"
@@ -204,6 +205,10 @@ private:
     bool FarSide=false;  // on foot on her far side: the ladder is behind the hull
     bool Behind(const FVector& Point) const;
     Lemuria::FHoming Homing;
+    Lemuria::FRising Rising;
+    FVector RiseShift=FVector::ZeroVector;
+    void GetUp(const FVector& Head);
+    void Rise(float Dt);
     FRotator LastGaze=FRotator::ZeroRotator;
     EStop AlignTo=EStop::None;
     double LookTime=0.;
@@ -211,7 +216,7 @@ private:
     bool ClearDrop() const;
     void Fins(bool Show);
     bool LensIn=false,VisorIn=false;
-    double Aquatic=0.,WaterAudio=0.,RiseEase=0.,TrimYaw=0.,TrimPitch=0.;
+    double Aquatic=0.,WaterAudio=0.,TrimYaw=0.,TrimPitch=0.;
     bool PrepareSwim();
     bool SwimStep(float Dt,FVector Walk,bool Down,bool Up);
     void SwimPose(float Dt);

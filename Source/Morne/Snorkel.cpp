@@ -105,7 +105,7 @@ bool FSkiff::SwimStep(float Dt,FVector Walk,bool Down,bool Up)
         if(Depth<1.071 && W.Ground> -109.f)return false;
         const double Level=Wave(P.X*.01,P.Y*.01,W.GetWorld()->GetTimeSeconds());
         if(!Swimmer.Enter(P.X*.01,P.Y*.01,W.Eye.Z*.01,Depth,false,Level))return false;
-        W.Field->StopSteering();W.Touring=false;TrimYaw=W.Aim.Yaw;Aquatic=RiseEase=0.;
+        W.Field->StopSteering();W.Touring=false;TrimYaw=W.Aim.Yaw;Aquatic=0.;Rising.Stop();W.Shift=FVector::ZeroVector;
         if(Wade){ToLadder=SwimLook=true;LastGaze=W.Aim;Walk=FVector::ZeroVector;}
         W.Pace=0.f;W.FlatVelocity=FVector::ZeroVector;
         UE_LOG(LogTemp,Display,TEXT("LEMURIA lifted from the sand %.3f m"),Depth);
@@ -183,7 +183,7 @@ bool FSkiff::SwimStep(float Dt,FVector Walk,bool Down,bool Up)
         {
             Ground.Z=Z;W.SetActorLocation(Ground);W.Ground=Z;W.Pace=0.f;W.Stride=0.f;
             for(auto& Foot:W.Feet)Foot=ABeachWalker::FFoot();
-            HideGrips();Fins(false);StandShadow();DiveOff();ToRail=ToReef=false;RiseEase=.56;
+            HideGrips();Fins(false);StandShadow();DiveOff();ToRail=ToReef=false;GetUp(W.Eye);
             if(ToLadder){ToLadder=false;ToBoat=true;OffHold=0.;}
             UE_LOG(LogTemp,Display,TEXT("LEMURIA found the sand %.3f m"),-.01*Z);
             return true;

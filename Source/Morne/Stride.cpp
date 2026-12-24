@@ -105,7 +105,7 @@ void ABeachWalker::Land(int32 Index)
 void ABeachWalker::UpdateBody(float Dt)
 {
     if (!BodyLoaded) return;
-    const FVector Centre=GetActorLocation();
+    const FVector Centre=GetActorLocation()+Shift;
     const double Speed=FlatVelocity.Size2D();
     const bool Braking=Sail && Sail->RunningOut();
     const FRotator YawRot(0,Braking?Sail->Bearing():Aim.Yaw,0);

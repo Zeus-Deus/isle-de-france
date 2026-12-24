@@ -82,7 +82,7 @@ void FSkiff::Reset()
     ResetIntake();
     Receiver={};ResponseFrame=-1;
     if(W.Sound)W.Sound->EndResponse();
-    Swimmer=Lemuria::FSwimmer();Aquatic=RiseEase=WaterAudio=0.;WaterLens(false);Visor(9.);
+    Swimmer=Lemuria::FSwimmer();Aquatic=WaterAudio=0.;Rising.Stop();W.Shift=FVector::ZeroVector;WaterLens(false);Visor(9.);
     ToRail=ToReef=ToLadder=false;AirLeft=1.;LookTime=0.;Fins(false);StandShadow();DiveOff();
     Crew=FDriver();ToBoat=InPreview=Released=WasAboard=Sent=false;SeaCheck=DeckFoot=0;
     OffHold=Roof=Grip=Pencil=Film=Card=Telltale=Turn=TrailPeak=Lifting=0.;PreviousYaw=Crew.Hull.Yaw;Wash.Reset();
@@ -185,7 +185,7 @@ bool FSkiff::Plunge()
     if(!Swimmer.Enter(P.X,P.Y,Level+.01*Lemuria::FChannel::Eye,Garden.Depth(Chart,P.X,P.Y),Crew.Kit.Worn(),Level))return false;
     if(Swimmer.Equipped)Swimmer.Reserve=AirLeft;
     ChangeTrim();CastOff=.81;
-    Swimmer.Time=1.;Aquatic=1.;RiseEase=0.;TrimYaw=Sea.Rotator().Yaw+90.;
+    Swimmer.Time=1.;Aquatic=1.;Rising.Stop();W.Shift=FVector::ZeroVector;TrimYaw=Sea.Rotator().Yaw+90.;
     W.SetActorLocation(FVector(P.X,P.Y,Swimmer.Z-.48)*100.);
     W.Ground=Swimmer.Ground*100.;W.Pace=0.f;W.FlatVelocity=FVector::ZeroVector;
     if(W.Sound)W.Sound->Skiff(6);
@@ -216,7 +216,7 @@ FString FSkiff::Use()
     const auto Here=Waterline().InverseTransformPosition(W.GetActorLocation());
     if(!On())
     {
-        if(W.Field->AtRest() || W.Crouch>.25f || !Faces(FVector(-52.,-111.,65.),.45))return TEXT("out_of_reach");
+        if(W.Field->AtRest() || (W.Crouch>.25f && !Rising.Busy()) || !Faces(FVector(-52.,-111.,65.),.45))return TEXT("out_of_reach");
         if(Swimming())
         {
             if(Swimmer.Wet || !ClearDrop() || !Crew.ComeAboard(Chart,Here.X,Here.Y,100.*(Swimmer.Z-Swimmer.Surface)))return TEXT("out_of_reach");
@@ -414,9 +414,32 @@ bool FSkiff::PilotOnFoot(float Dt,const FVector& Walk)
     if((Gap<7. && End) || OffHold>1.55)Cancel();
     return true;
 }
-bool FSkiff::Step(float Dt,const FVector& Walk,bool Sink,bool Rise)
+void FSkiff::GetUp(const FVector& Head)
 {
-    if(!On() && SwimStep(Dt,Walk,Sink,Rise))return true;
+    // The head stays where the swim left it. Shoulders, hips and shoes are
+    // placed under it, and all of them come back over the root together.
+    const auto Root=W.GetActorLocation();
+    const double Bow=FMath::SmoothStep(26.,81.,-W.Aim.Pitch);
+    Rising.Start(Head.Z-Root.Z+3.*Bow);W.Crouch=float(Rising.Crouch());
+    const auto Pose=FRotator(0.,W.Aim.Yaw,0.).Vector()*(9.+21.*W.Crouch+15.*Bow);
+    RiseShift=FVector(Head.X-Root.X-Pose.X,Head.Y-Root.Y-Pose.Y,0.).GetClampedToMaxSize2D(45.);
+    W.Shift=Rising.Busy()?RiseShift:FVector::ZeroVector;
+}
+void FSkiff::Rise(float Dt)
+{
+    if(!Rising.Busy())return;
+    if(On() || Swimming())Rising.Stop();
+    else
+    {
+        Rising.Tick(Dt);
+        W.Crouch=FMath::Max(W.Crouch*(Rising.Busy()?0.f:1.f),float(Rising.Crouch()));
+    }
+    W.Shift=RiseShift*Rising.Share();
+}
+bool FSkiff::Step(float Dt,const FVector& Walk,bool Sink,bool Up)
+{
+    Rise(Dt);
+    if(!On() && SwimStep(Dt,Walk,Sink,Up))return true;
     if(!On())return PilotOnFoot(Dt,Walk);
     const bool Here=!W.StreamMix || W.Remote.Awake;
     const auto Old=Crew.State;const auto Stop=LookTime>0.?AlignTo:Crew.Destination;
@@ -737,11 +760,8 @@ void FSkiff::Pose(float Dt)
         SwimPose(Dt);
         ReadBars(!W.StreamMix || W.Remote.Awake?Dt:0.);
     }
-    if(!Swimming() && RiseEase>0.)
-    {
-        W.Eye.Z=FMath::Lerp(W.Eye.Z,Swimmer.Z*100.,FBoard::Ease(0.,.56,RiseEase));
-        W.Height=W.Eye.Z-W.Ground;RiseEase=FMath::Max(0.,RiseEase-Dt);
-    }
+    // The walk smooths its eye height, which would trail the chest here.
+    if(!Swimming() && Rising.Busy())W.Eye.Z=W.GetActorLocation().Z+W.Height-3.*FMath::SmoothStep(26.,81.,-W.Aim.Pitch);
     OutfitPose();ReefPose(Dt);WaterLens(Swimming());
     // The same two pulls that move the mask itself: down from the brow at
     // the rack, and back up on to it in the dry court.

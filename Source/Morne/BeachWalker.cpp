@@ -379,7 +379,7 @@ void ABeachWalker::Place(double X,double Y,double Yaw,double Pitch)
     View=Aim;
     Eye=GetActorLocation()+FVector(0,0,159);
     FlatVelocity=FVector::ZeroVector;
-    Stride=0; Pace=0; Height=159; Crouch=0;
+    Stride=0; Pace=0; Height=159; Crouch=0; Shift=FVector::ZeroVector;
     Rest=0; LastLanding=0; ArmLag=0;
     Lean=0;
     for (auto& Foot:Feet) Foot=FFoot();
@@ -634,7 +634,7 @@ void ABeachWalker::Tick(float Seconds)
     const FRotator Facing(0,Aim.Yaw,0);
     const double OldZ=Eye.Z;
     const double Bow=FMath::SmoothStep(26.,81.,-Aim.Pitch);
-    Eye=P+Facing.RotateVector(FVector(9.+Crouch*21+Bow*15.,Amount*1.64*Pace*StepSwing,Height+Rise-3.*Bow));
+    Eye=P+Shift+Facing.RotateVector(FVector(9.+Crouch*21+Bow*15.,Amount*1.64*Pace*StepSwing,Height+Rise-3.*Bow));
     Eye.Z=FMath::FInterpTo(OldZ,Eye.Z,Dt,18.f);
     View=Aim;
     View.Roll=Amount*(Lean+.64f*StepSwing*Pace+.06f*Breath);
