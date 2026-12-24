@@ -82,7 +82,7 @@ void FSkiff::Reset()
     ResetIntake();
     Receiver={};ResponseFrame=-1;
     if(W.Sound)W.Sound->EndResponse();
-    Swimmer=Lemuria::FSwimmer();Aquatic=RiseEase=WaterAudio=0.;WaterLens(false);
+    Swimmer=Lemuria::FSwimmer();Aquatic=RiseEase=WaterAudio=0.;WaterLens(false);Visor(9.);
     ToRail=ToReef=false;AirLeft=1.;LookTime=0.;Fins(false);StandShadow();DiveOff();
     Crew=FDriver();ToBoat=InPreview=Released=WasAboard=Sent=false;SeaCheck=DeckFoot=0;
     OffHold=Roof=Grip=Pencil=Film=Card=Telltale=Turn=TrailPeak=Lifting=0.;PreviousYaw=Crew.Hull.Yaw;Wash.Reset();
@@ -111,7 +111,7 @@ void FSkiff::Prewarm(int32 At)
     if(At==122)UE_LOG(LogTemp,Display,TEXT("LEMURIA off-clock port and helm"));
     if(At==SettleAt-2)
     {
-        WaterLens(false);
+        WaterLens(false);Visor(9.);
         InPreview=false;HideGrips();DiveOff();Spent->SetHiddenInGame(!Released);Cords->SetHiddenInGame(!Released);
     }
 }
@@ -641,7 +641,7 @@ void FSkiff::Pose(float Dt)
                     Scull[I]->SetHiddenInGame(false);
                 }
             }
-            ReefPose(Dt);WaterLens(W.Eye.Z<0.);return;
+            ReefPose(Dt);WaterLens(W.Eye.Z<0.);Visor(0.);return;
         }
         const auto Craft=FrameAtSea();
         // Off-clock detail views cover both hand materials, hull and dial.
@@ -718,6 +718,9 @@ void FSkiff::Pose(float Dt)
         W.Height=W.Eye.Z-W.Ground;RiseEase=FMath::Max(0.,RiseEase-Dt);
     }
     OutfitPose();ReefPose(Dt);WaterLens(Swimming());
+    // The same two pulls that move the mask itself: down from the brow at
+    // the rack, and back up on to it in the dry court.
+    Visor(5.2*(1.-Crew.Kit.Phase(3.47,3.95))+3.4*FBoard::Ease(.18,.76,MaskLift));
     if(Shelf.Branch.Street)IntakePose(Dt);
     if(W.Sound)
     {

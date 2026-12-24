@@ -76,6 +76,7 @@ private:
     UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> Bank;
     UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> Water;
     UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> WetPlate;
+    UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> Visor;
     UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> Beach;
     UPROPERTY() TObjectPtr<UTexture2D> ImpressionPage;
     UPROPERTY() TObjectPtr<UTexture2D> WakePage;

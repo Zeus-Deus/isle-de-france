@@ -205,12 +205,13 @@ private:
     bool Plunge();
     bool ClearDrop() const;
     void Fins(bool Show);
-    bool LensIn=false;
+    bool LensIn=false,VisorIn=false;
     double Aquatic=0.,WaterAudio=0.,RiseEase=0.,TrimYaw=0.,TrimPitch=0.;
     bool PrepareSwim();
     bool SwimStep(float Dt,FVector Walk,bool Down,bool Up);
     void SwimPose(float Dt);
     void WaterLens(bool Active);
+    void Visor(double Above);
     Lemuria::FGarden Garden;
     Lemuria::FVisitors Visitors;
     UStaticMeshComponent *Animals[Lemuria::FVisitors::Turtle+1]={},*Paddles[2]={};

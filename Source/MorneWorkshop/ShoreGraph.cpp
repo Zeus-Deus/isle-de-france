@@ -217,8 +217,8 @@ UMaterial* UShoreWorkshop::BuildMaterial(const FString& Specification)
     }
     M->GetExpressionCollection().Empty();
     const bool Ocean=Kind==TEXT("water"), Leaves=Kind==TEXT("leaves"), Dome=Kind==TEXT("sky");
-    const bool Projector=Kind==TEXT("sunbank"),Lens=Kind==TEXT("waterlens"),Silver=Kind==TEXT("silver"),Flame=Kind==TEXT("flame");
-    M->MaterialDomain=Lens ? MD_PostProcess : Projector ? MD_LightFunction : MD_Surface;
+    const bool Projector=Kind==TEXT("sunbank"),Lens=Kind==TEXT("waterlens"),Visor=Kind==TEXT("visor"),Silver=Kind==TEXT("silver"),Flame=Kind==TEXT("flame");
+    M->MaterialDomain=Lens || Visor ? MD_PostProcess : Projector ? MD_LightFunction : MD_Surface;
     if (Lens)
     {
         // Keep the game colour buffer in its native pre-exposed HDR units.
@@ -227,11 +227,18 @@ UMaterial* UShoreWorkshop::BuildMaterial(const FString& Specification)
         M->bDisablePreExposureScale=true;
         M->bIsBlendable=false;
     }
+    if (Visor)
+    {
+        // Fixed to the head: after the image is settled and developed, or
+        // the history would smear its edge whenever the head turned.
+        M->BlendableLocation=BL_SceneColorAfterTonemapping;
+        M->bIsBlendable=false;
+    }
     M->bIsSky=Dome;
     M->TwoSided=Spec->GetBoolField(TEXT("double"));
     M->BlendMode=Flame ? BLEND_Additive : Silver ? BLEND_Translucent : Spec->GetBoolField(TEXT("mask")) ? BLEND_Masked : BLEND_Opaque;
     M->OpacityMaskClipValue=.34f;
-    M->SetShadingModel(Dome || Projector || Lens || Flame ? MSM_Unlit : Leaves ? MSM_TwoSidedFoliage :
+    M->SetShadingModel(Dome || Projector || Lens || Visor || Flame ? MSM_Unlit : Leaves ? MSM_TwoSidedFoliage :
                        Ocean ? MSM_SingleLayerWater : Silver ? MSM_ThinTranslucent : MSM_DefaultLit);
     if (Silver)
     {

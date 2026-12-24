@@ -14,7 +14,8 @@
 bool FSkiff::PrepareSwim()
 {
     auto* Parent=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/LeMorne/Materials/M_WetPlate.M_WetPlate"));
-    if(!Parent)return false;
+    auto* Rim=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/LeMorne/Materials/M_Visor.M_Visor"));
+    if(!Parent || !Rim)return false;
     for(auto& Hand:Scull)
     {
         Hand=T.Piece(TEXT("SM_ScullHand"));
@@ -28,7 +29,8 @@ bool FSkiff::PrepareSwim()
     FaceShadow=T.Piece(TEXT("SM_SwimCrown"));if(!FaceShadow)return false;
     FaceShadow->SetHiddenInGame(true);FaceShadow->SetCastHiddenShadow(true);
     W.WetPlate=UMaterialInstanceDynamic::Create(Parent,&W);
-    return W.WetPlate!=nullptr && PrepareTools();
+    W.Visor=UMaterialInstanceDynamic::Create(Rim,&W);
+    return W.WetPlate!=nullptr && W.Visor!=nullptr && PrepareTools();
 }
 
 void FSkiff::StandShadow()
@@ -346,6 +348,25 @@ void FSkiff::SwimPose(float Dt)
         }
     }
     W.UpdateWake(Dt);
+}
+
+void FSkiff::Visor(double Above)
+{
+    // The mask itself is nearer than the near plane once it is on. Its rim
+    // is all the wearer sees of it, and all there is to say that it is on.
+    // Above is how far up the brow it still is, as the slope of a sight line.
+    if(!W.Visor)return;
+    const bool In=Above<2.1;
+    if(In!=VisorIn)
+    {
+        VisorIn=In;
+        if(In)W.Lens->AddOrUpdateBlendable(W.Visor.Get(),1.f);
+        else W.Lens->RemoveBlendable(W.Visor.Get());
+    }
+    if(!In)return;
+    // Looking closer is attention, not a longer lens: the rim leaves sight.
+    W.Visor->SetScalarParameterValue(TEXT("Above"),float(Above));
+    W.Visor->SetScalarParameterValue(TEXT("Reach"),float(FMath::Tan(FMath::DegreesToRadians(.5*W.Lens->FieldOfView))/FMath::Tan(FMath::DegreesToRadians(44.))));
 }
 
 void FSkiff::WaterLens(bool Active)
