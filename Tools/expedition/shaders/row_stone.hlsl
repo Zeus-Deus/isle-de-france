@@ -108,10 +108,10 @@ float2 rise=float2(Texture2DSample(Spill,SpillSampler,seat+float2(texel.x,0.)).r
 // there as a dotted line. Spread it over the pixel and let it go. The stone
 // holds the water higher in some places than in others.
 float foot=fwidth(plan.x)+fwidth(plan.y);
-float reachIn=max(.0052,.8*foot);
-float bend=exp(-pow((shore-.0062)/reachIn,2.))*(.0052/reachIn)*smoothstep(.30,.68,.6*lap.b+.4*tide.g)*lane;
+float reachIn=max(.0066,1.2*foot);
+float bend=exp(-pow((shore-.0062)/reachIn,2.))*(.0066/reachIn)*saturate(1.3-foot/.022)*smoothstep(.30,.68,.6*lap.b+.4*tide.g)*lane;
 float2 inward=rise/max(length(rise),.001);
-float2 lean=.40*bend*float2(-.92718385*inward.x+.37460659*inward.y,-.37460659*inward.x-.92718385*inward.y);
+float2 lean=.24*bend*float2(-.92718385*inward.x+.37460659*inward.y,-.37460659*inward.x-.92718385*inward.y);
 float salt=exp(-pow(abs(edge-climb-.065)/.062,2.))*smoothstep(.44,.60,.45*pore.b+.35*pore.g+.20*soak.g)*smoothstep(.45,.62,.6*soak.g+.4*tide.b)*upright*(1.-glazed);
 float grime=max(exp(-max(0.,above)/(.022+.035*ash.g))*upright,.8*exp(-max(0.,near)/.03)*saturate(face.z)*step(p.z,.36));
 // Point and chisel. One hand per course; the slow patches wear it away. The
@@ -119,14 +119,15 @@ float grime=max(exp(-max(0.,above)/(.022+.035*ash.g))*upright,.8*exp(-max(0.,nea
 float hand=frac(bed*7.31+.17)*2.-1.;
 float2 blow=normalize(float2(.45+.35*hand,hand<0.?-1.:1.));
 float2 onwall=float2(run,p.z)+.012*(ash.rg-.5);
-float2 swing=float2(dot(onwall,blow)*.085,dot(onwall,float2(-blow.y,blow.x))*.92)+bed*float2(.31,.77);
+// Short strokes, a hand long. Drawn out further they read as brushed fur.
+float2 swing=float2(dot(onwall,blow)*.21,dot(onwall,float2(-blow.y,blow.x))*.92)+bed*float2(.31,.77);
 float cutA=Texture2DSample(Flecks,FlecksSampler,swing).b;
 float cutB=Texture2DSample(Flecks,FlecksSampler,swing+float2(0.,.0032)).b;
 float2 tool=float2(cutA-.5,clamp((cutA-cutB)*3.4,-.5,.5));
 float dressed=upright*(1.-glazed)*struck*(1.-.55*damp)*smoothstep(.20,.46,ash.b+.25*(patchy.r-.5));
 float3 course=abs(normal2.y)>abs(normal2.x)?float3(-.92718385,-.37460659,0.):float3(.37460659,-.92718385,0.);
 float3 across=course*-blow.y+float3(0.,0.,blow.x);
-slope+=1.9*dressed*tool.y*float2(dot(across,Parameters.TangentToWorld[0]),dot(across,Parameters.TangentToWorld[1]));
+slope+=1.25*dressed*tool.y*float2(dot(across,Parameters.TangentToWorld[0]),dot(across,Parameters.TangentToWorld[1]));
 // The same cut face again, close to, for somebody standing at the wall.
 float close=dot(Texture2DSample(Lava,LavaSampler,float2(run,p.z)*4.3+bed).rgb,float3(.33,.34,.33))/.0345;
 float rub=(1.-smoothstep(.04,.22,abs(p.z-1.168+.026*(pore.r-.5))))*clay;
@@ -140,7 +141,7 @@ pigment*=lerp(float3(1.,1.,1.),float3(.88,.63,.39),ferric*(1.-.81*slip));
 pigment=lerp(pigment,float3(.43,.40,.33),crust*.30*smoothstep(.45,.58,.6*pore.g+.4*tide.b)*(1.-slip));
 pigment=lerp(pigment,float3(.358,.222,.134),.31*clay*chipped);
 pigment*=lerp(1.,clamp(.55+.45*close,.62,1.42),.55*upright*(1.-glazed));
-pigment*=1.+.31*dressed*tool.x;
+pigment*=1.+.20*dressed*tool.x;
 pigment*=lerp(float3(1.,1.,1.),float3(.27,.29,.26),saturate(damp*1.05));
 pigment*=lerp(float3(1.,1.,1.),float3(.66,.54,.42),limit*.7);
 pigment=lerp(pigment,float3(.50,.48,.43),salt*.48);
@@ -168,7 +169,7 @@ Spec=clamp(.27+.13*glaze+.04*wear+.19*film,.24,.46);
 // does here. Any more lays the lit ceiling over the stone like mist.
 Spec=lerp(Spec,.25,film*lies);
 // The bend is no mirror: a lamp runs along it as a soft glint.
-Rough=max(Rough,.13*saturate(1.6*bend));
+Rough=max(Rough,.21*saturate(1.6*bend));
 // Clear water is no darker than the soaked stone round it. Only the depth of
 // a joint or a hollow takes a little more.
 pigment*=1.-.10*film*lies;
