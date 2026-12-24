@@ -121,6 +121,12 @@ float shadowing=lerp(1.,saturate(effectiveFresnel/planeFresnel),shelfLod);
 // sun share the same specular pin; estimate their shares before applying
 // the bound. Keep the sky response away from the specular direction.
 float3 toLight=float3(-sunDirection*cos(Incidence),sin(Incidence));
+// Low light goes in through the faces turned towards it, so the lit water
+// just under the skin carries the ripples too, where the sky's reflection is
+// faint or in shade. At a low angle one looks along the skin and sees sky,
+// so there it is only a trace.
+float facing=clamp(dot(Nrm,toLight)/(Nrm.z*max(.12,toLight.z)),.25,2.25);
+Scatter*=lerp(1.,facing,FaceLight*atSea*(1.-frothing)*lerp(.3,1.,smoothstep(.2,.62,-inRay.z)));
 float3 wh=normalize(toLight-inRay);
 float nh=max(.01,dot(wh,Nrm));
 float tangent2=clamp(1./(nh*nh)-1.,0.,16.);

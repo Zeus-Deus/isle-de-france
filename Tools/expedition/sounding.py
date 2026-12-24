@@ -156,6 +156,7 @@ def sea(lib):
             node['code']=code;continue
         node['inputs']['Flush']='S:0'
         node['inputs']['Analyser']='S:0'
+        node['inputs']['FaceLight']='S:0.5'
         code=fitted(code,'+stepSlope;','+stepSlope+wakeSlope;')
         code=fitted(code,'float foam=saturate(',read('crests')+'\nfloat foam=saturate(wakeSkin+')
         code=fitted(code,'return lerp(column,float3(.87,.916,.928),sqrt(foam));',read('sound'))
