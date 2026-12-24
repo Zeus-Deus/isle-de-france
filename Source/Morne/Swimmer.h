@@ -48,17 +48,46 @@ struct FSwimmer
             Effort=Advance(Effort,std::min(1.,Force),3.7,H);
             const double Beat=1.+.093*std::sin(Stroke*2.)*Effort;
             U=Advance(U,Right*Speed*Beat+FlowX,3.8,H);V=Advance(V,Ahead*Speed*Beat+FlowY,3.8,H);
-            auto Try=[&](double A,double B)
+            const auto Free=[&](double A,double B)
             {
                 const double Depth=Column(X+A,Y+B,Z);
-                if(!(Depth>.55) || Z+Depth<.314)return false;
-                const double Travel=std::hypot(A,B);
-                X+=A;Y+=B;Ground=-Depth;Distance+=Travel;return true;
+                return Depth>.55 && Z+Depth>=.314?Depth:-1.;
+            };
+            const auto Try=[&](double A,double B)
+            {
+                const double Depth=Free(A,B);
+                if(Depth<0.)return false;
+                X+=A;Y+=B;Ground=-Depth;Distance+=std::hypot(A,B);return true;
             };
             if(!Try(U*H,V*H))
             {
-                if(!Try(U*H,0.))U=0.;
-                if(!Try(0.,V*H))V=0.;
+                // Slip along a hull or a ledge, whichever way it lies. Find
+                // the least turn that is clear, and lose only the part of
+                // the stroke that goes into it.
+                const auto Turned=[&](double Turn,double& A,double& B)
+                {
+                    const double C=std::cos(Turn),S=std::sin(Turn);
+                    A=C*(C*U-S*V);B=C*(S*U+C*V);
+                };
+                double A=0.,B=0.,Way=0.;
+                for(double Turn=.15;Turn<1.51 && Way==0.;Turn+=.15)
+                    for(const double Side:{1.,-1.})
+                    {
+                        Turned(Side*Turn,A,B);
+                        if(Free(A*H,B*H)>=0.){Way=Side*Turn;break;}
+                    }
+                if(Way!=0.)
+                {
+                    double Shut=Way-(Way>0.?.15:-.15);
+                    for(int K=0;K<6;++K)
+                    {
+                        const double Mid=.5*(Shut+Way);Turned(Mid,A,B);
+                        (Free(A*H,B*H)>=0.?Way:Shut)=Mid;
+                    }
+                    Turned(Way,A,B);
+                }
+                if(Way!=0. && Try(A*H,B*H)){U=A;V=B;}
+                else U=V=0.;
             }
             Surface=Wave(X,Y,T);
             const double Depth=Surface-Z;
