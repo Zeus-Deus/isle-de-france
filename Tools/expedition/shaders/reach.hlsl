@@ -8,38 +8,60 @@ float ownThick=1.;
 [branch] if(Reach>.5 && BendRay>.5 && travel>.03 && surfV.z>.02 && surfV.z<7.)
 {
     float2 toUV=.5*float2(ResolvedView.ViewToClip[0][0],-ResolvedView.ViewToClip[1][1]);
-    float clearTo=0.,metAt=-1.,metGap=0.;
-    [unroll] for(int stepIdx=1;stepIdx<=14;++stepIdx)
+    // Read whole texels. Blended depth puts a false wall between a finger and
+    // the bed behind it.
+    #define SEEN_AT(uv) (.01*MaterialExpressionSceneDepthWithoutWater((floor(ViewportUVToBufferUV(uv)*View.BufferSizeAndInvSize.xy)+.5)*View.BufferSizeAndInvSize.zw,1.e8))
+    #define RAY_UV(at) saturate(straightUV+(at.xy/max(.06,at.z)-surfRay)*toUV)
+    float clearTo=0.,slipAt=-1.,stopAt=-1.,lastGap=0.;
+    bool behind=false;
+    [loop] for(int stepIdx=1;stepIdx<=18 && stopAt<0.;++stepIdx)
     {
-        float part=float(stepIdx)/14.;
+        // Closer steps near the surface, where the hands are.
+        float part=pow(float(stepIdx)/18.,1.5);
         float3 rayAt=lerp(surfV,bedV,part);
-        float2 seenUV=saturate(straightUV+(rayAt.xy/max(.06,rayAt.z)-surfRay)*toUV);
-        float seen=.01*MaterialExpressionSceneDepthWithoutWater(ViewportUVToBufferUV(seenUV),1.e8);
+        float seen=SEEN_AT(RAY_UV(rayAt));
         // Nearer than the water itself is a hand held above it. The engine
         // already refuses those samples.
-        float gap=rayAt.z-seen;
-        bool stopped=metAt<0. && gap>.012 && seen>surfV.z;
-        if(stopped){metAt=part;metGap=gap;}
-        else if(metAt<0.)clearTo=part;
-    }
-    if(metAt>0.)
-    {
-        // Halve the last step to find the edge.
-        float from=clearTo,to=metAt;
-        [unroll] for(int halfIdx=0;halfIdx<4;++halfIdx)
+        lastGap=seen>surfV.z?rayAt.z-seen:-1.;
+        bool within=lastGap>.004;
+        [branch] if(within && !behind)
         {
-            float part=.5*(from+to);
-            float3 rayAt=lerp(surfV,bedV,part);
-            float2 seenUV=saturate(straightUV+(rayAt.xy/max(.06,rayAt.z)-surfRay)*toUV);
-            float gap=rayAt.z-.01*MaterialExpressionSceneDepthWithoutWater(ViewportUVToBufferUV(seenUV),1.e8);
-            if(gap>.012){to=part;metGap=gap;}else from=part;
+            // Halve the last step to find the edge.
+            float from=clearTo,to=part,metGap=lastGap;
+            [loop] for(int halfIdx=0;halfIdx<4;++halfIdx)
+            {
+                float halfway=.5*(from+to);
+                rayAt=lerp(surfV,bedV,halfway);
+                seen=SEEN_AT(RAY_UV(rayAt));
+                float gap=seen>surfV.z?rayAt.z-seen:-1.;
+                if(gap>.004){to=halfway;metGap=gap;}else from=halfway;
+            }
+            // Just inside is a finger. Deeper, the ray went by behind it and
+            // may still meet the next one, or come out beyond.
+            if(metGap<.014)stopAt=to;
+            else if(slipAt<0.)slipAt=from;
         }
-        // A limb is about a hand thick. Deeper than that the ray went by
-        // behind it, and only the water beside the edge is there to show.
-        float stopAt=metGap<.13?to:from;
+        behind=within;
+        if(!within)clearTo=part;
+    }
+    if(stopAt>=0.)
+    {
         float3 rayAt=lerp(surfV,bedV,stopAt);
         projected=rayAt.xy/max(.06,rayAt.z)-surfRay;
     }
+    else if(behind)
+    {
+        // The bed here is hidden by the hand itself. Fold the clear water
+        // before the edge back over it. Holding on to the edge would draw it
+        // out in stripes. Keep two pixels off, where the skin bleeds over.
+        float3 rayAt=lerp(surfV,bedV,slipAt);
+        float2 clearShift=rayAt.xy/max(.06,rayAt.z)-surfRay;
+        float whole=max(1.e-5,length(projected*toUV*ResolvedView.ViewSizeAndInvSize.xy));
+        float clearPart=length(clearShift*toUV*ResolvedView.ViewSizeAndInvSize.xy)/whole;
+        projected*=max(0.,2.*clearPart-1.-2./whole);
+    }
+    #undef SEEN_AT
+    #undef RAY_UV
     // The engine shrinks the shift by the water in front of this very pixel.
     // Give back what it takes on account of a limb, not of a shallow bed.
     float own=.01*MaterialExpressionSceneDepthWithoutWater(ViewportUVToBufferUV(straightUV),1.e8)-surfV.z;

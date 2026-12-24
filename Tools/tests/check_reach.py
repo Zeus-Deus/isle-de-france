@@ -12,51 +12,66 @@ sea = next(m for m in json.loads((Path(sys.argv[1])/'manifest.json').read_text()
 block = next(b for b in sea['blocks'] if 'Parallax' in b['outputs'])
 code = block['code']
 assert block['inputs']['Reach'] == 'S:1', 'the bent ray runs through whatever is in the water'
-steps, halves = (int(re.search(p, code).group(1)) for p in (r'stepIdx<=(\d+)', r'halfIdx<(\d+)'))
-thick = float(re.search(r'metGap<(\.\d+)\?to:from', code).group(1))
-slack = float(re.search(r'gap>(\.\d+) && seen>surfV\.z', code).group(1))
+steps, power = re.search(r'pow\(float\(stepIdx\)/(\d+)\.,([\d.]+)\)', code).groups()
+steps, power = int(steps), float(power)
+halves = int(re.search(r'halfIdx<(\d+)', code).group(1))
+thick = float(re.search(r'metGap<(\.\d+)\)stopAt=to', code).group(1))
+slack = float(re.search(r'bool within=lastGap>(\.\d+);', code).group(1))
 assert '(1.-liftFilm)*BendRay*permit*ownThick;' in code, 'the engine halves the shift over a limb'
+# A shift carried out in part lands beside what was searched for.
+low, high = map(float, re.search(r'max\(1\.-smoothstep\(8\.,21\.,-edge\),1\.-smoothstep\(([\d.]+),([\d.]+),length\(surfaceHit\)\)\)', code).groups())
+assert low >= 1.2, 'the bending is faded within reach of the hands'
+assert 'floor(ViewportUVToBufferUV(uv)*' in code, 'blended depth is a false wall round every finger'
 
-# The same march in a slice: camera at 0, water 0.35 down, sand 1.5 down, an
-# arm 9 cm thick between. Every sight line that ends on the arm must be one
-# that really bends on to it, and each part of the arm is met at most once.
-water, bed, arm, eta = .35, 1.5, (.05, .25, .62, .71), 1/1.333
+# The same search in a slice: camera at 0, water .18 down, sand 1.2 down, and
+# three fingers of 1.6 cm with gaps between them.
+water, bed, eta = .18, 1.2, 1/1.333
+fingers = [(.04+.028*i, .056+.028*i, .30, .316) for i in range(3)]
 
 
 def first(x):
     """depth of whatever stands along a straight sight line of slope x"""
-    lo, hi, top, _ = arm
-    return np.where((x*top >= lo) & (x*top <= hi), top, bed)
+    z = np.full_like(x, bed)
+    for lo, hi, top, _ in fingers:
+        z = np.where((x*top >= lo) & (x*top <= hi), top, z)
+    return z
 
 
-x = np.linspace(-.9, .9, 4001)
+x = np.linspace(-.4, 1.1, 6001)
 s = x/np.sqrt(1+x*x)*eta
 down = s/np.sqrt(1-s*s)
-at = lambda z: (x*water+down*(z-water))/z
-met = np.full_like(x, np.nan)
-clear = np.zeros_like(x)
 span = lambda p: water+(bed-water)*p
+at = lambda p: (x*water+down*(span(p)-water))/span(p)
+gap = lambda p: span(p)-first(at(p))
+stop, slip, clear = np.full_like(x, np.nan), np.full_like(x, np.nan), np.zeros_like(x)
+behind = np.zeros(x.shape, bool)
 for i in range(1, steps+1):
-    p = i/steps
-    gap = span(p)-first(at(span(p)))
-    hit = np.isnan(met) & (gap > slack)
-    clear = np.where(np.isnan(met) & ~hit, p, clear)
-    met = np.where(hit, p, met)
-to, frm, gaps = met.copy(), clear.copy(), span(np.nan_to_num(met, nan=1.))-first(at(span(np.nan_to_num(met, nan=1.))))
-for _ in range(halves):
-    mid = .5*(to+frm)
-    gap = span(np.nan_to_num(mid, nan=1.))-first(at(span(np.nan_to_num(mid, nan=1.))))
-    inside = gap > slack
-    to, frm, gaps = np.where(inside, mid, to), np.where(inside, frm, mid), np.where(inside, gap, gaps)
-stop = np.where(np.isnan(met), 1., np.where(gaps < thick, to, frm))
-shown = first(at(span(stop))) < bed-.01
-true = x*water+down*(arm[2]-water)
-true = (true >= arm[0]) & (true <= arm[1])
-runs = int(np.sum(np.diff(shown.astype(int)) == 1)+shown[0])
-wrong = np.mean(shown != true)
-old = first(at(bed)) < bed-.01
-print('arm seen in %d piece(s), %.1f%% of sight lines wrong; without the march %.1f%%' % (runs, 100*wrong, 100*np.mean(old != true)))
-assert runs == 1 and wrong < .02 < np.mean(old != true)
+    p = np.full_like(x, (i/steps)**power)
+    going = np.isnan(stop)
+    within = gap(p) > slack
+    new = going & within & ~behind
+    frm, to, met = clear.copy(), p.copy(), gap(p)
+    for _ in range(halves):
+        mid = .5*(frm+to)
+        g = gap(mid)
+        frm, to, met = np.where(g > slack, frm, mid), np.where(g > slack, mid, to), np.where(g > slack, g, met)
+    stop = np.where(new & (met < thick), to, stop)
+    slip = np.where(new & (met >= thick) & np.isnan(slip), frm, slip)
+    behind = np.where(going, within, behind)
+    clear = np.where(going & ~within, p, clear)
+hidden = np.isnan(stop) & behind
+shown = np.where(np.isnan(stop), False, first(at(np.nan_to_num(stop, nan=1.))) < bed-.01)
+shown |= np.isnan(stop) & ~hidden & (first(at(np.ones_like(x))) < bed-.01)
+true = np.zeros(x.shape, bool)
+for lo, hi, top, low_side in fingers:
+    for z in np.linspace(top, low_side, 9):
+        here = x*water+down*(z-water)
+        true |= (here >= lo) & (here <= hi)
+runs = lambda m: int(np.sum(np.diff(m.astype(int)) == 1)+m[0])
+wrong = np.sum(shown != true)/np.sum(true)
+old = first(at(np.ones_like(x))) < bed-.01
+print('three fingers seen as %d, %.0f%% wrong; without the search %.0f%%' % (runs(shown), 100*wrong, 100*np.sum(old != true)/np.sum(true)))
+assert runs(shown) == runs(true) and wrong < .3 < np.sum(old != true)/np.sum(true)
 
 # Coral a metre down does not foam.
 low, high = map(float, re.search(r'eddy\*=1\.-smoothstep\((\.\d+),(\.\d+),depth\);\nfloat edgeFoam=', code).groups())

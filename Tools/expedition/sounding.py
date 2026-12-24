@@ -166,6 +166,10 @@ def sea(lib):
         node['inputs']['SoftNear']='S:.52'
         node['inputs']['FaintNear']='S:.45'
         code=fitted(code,'float2 projected=bedV.xy/max(.06,bedV.z)-surfV.xy/max(.06,surfV.z);',read('reach'))
+        # The bending fades out offshore, where only a far view needs it to.
+        # Beside a swimmer a half-carried shift lands beside what was searched
+        # for, and draws the hands again as loose scraps.
+        code=fitted(code,'*(1.-smoothstep(8.,21.,-edge));','*max(1.-smoothstep(8.,21.,-edge),1.-smoothstep(1.8,3.6,length(surfaceHit)));')
         code=fitted(code,'(1.-liftFilm)*BendRay*permit;','(1.-liftFilm)*BendRay*permit*ownThick;')
         code=fitted(code,'return lerp(column,float3(.87,.916,.928),sqrt(foam));',read('sound'))
         node['code']=code
