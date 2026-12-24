@@ -625,13 +625,6 @@ HOOD = [(0, .172), (.004, .176), (.03, .148), (.062, .082), (.078, .03), (.094, 
         (.070, .024), (.054, .074), (.024, .142), (.002, .166)]
 
 
-def shades(k):
-    """The seven pendant hoods alone, never drawn, only to throw their shadow.
-    With the fittings in it the rim and wires lay a ring across the floor."""
-    for x, y, z in LAMPS:
-        turned(k, (x, y, z+.075), Z, HOOD, IRON, 36, True)
-
-
 def pendants(k, glow, fire):
     for i, (x, y, z) in enumerate(LAMPS):
         rod(k, (x, y, z+.15), (x, y, CEILING+.02), .0075, IRON, 10)
@@ -694,9 +687,6 @@ def build(lib):
     stock.write(lib, 'SM_MarketStock')
     awnings(lib, canvas)
     hoods.write(lib, 'SM_MarketHood')
-    shade = Smooth()
-    shades(shade)
-    shade.write(lib, 'SM_LampShade')
     loose = Smooth()
     guava(loose, np.zeros(3), .97*GUAVA/.060, np.random.default_rng(640))
     loose.write(lib, 'SM_Guava')

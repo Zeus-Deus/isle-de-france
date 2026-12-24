@@ -12,6 +12,7 @@ import numpy as np
 root = Path(sys.argv[2]) if len(sys.argv) > 2 else Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(root/'Tools/expedition'))
 from assets import load
+import market_stock as stock
 
 art = Path(sys.argv[1])
 assert (art/'SM_MarketStock.bin').is_file(), 'the counters are bare'
@@ -111,13 +112,11 @@ for b in stalls:
 cpp = (root/'Source/Morne/FreightWorks.cpp').read_text()
 assert all(n in cpp for n in ('SM_MarketStock', 'SM_MarketHood', 'SM_MarketGlow')), 'not mounted'
 assert 'TEXT("SM_MarketFire"),TEXT("M_MarketFlame")' in cpp and 'Lit->SetLightingChannels(false,false,true)' in cpp, 'bleached by their own light'
-# The hoods' shadow: over every hanging lamp, clear of its flame, and never drawn.
-s = load(art/'SM_LampShade.bin')[0][:, :3].astype(float)
-for b in bays:
-    near = s[np.hypot(*(s[:, :2]-b[:2]).T) < .2]
-    assert len(near) and .07 < near[:, 2].min()-b[2] < .08 and near[:, 2].max()-b[2] < .18, ('a lamp without its shade', b)
-assert len(s) == sum((np.hypot(*(s[:, :2]-b[:2]).T) < .2).sum() for b in bays), 'a shade with no lamp under it'
-assert 'Shade->SetCastHiddenShadow(true);Shade->SetVisibility(false);' in cpp, 'the shade is drawn over the hood'
+# The hoods' shade is carried by the light, and is the shade of the hood drawn.
+shade = (root/'Source/Morne/LampShade.h').read_text()
+bowl, rim, above = (float(re.search(n+r'=(\.\d+)', shade)[1]) for n in ('Bowl', 'Rim', 'Above'))
+assert abs(rim-max(r for _, r in stock.HOOD)) < 1e-9 and 'turned(k, (x, y, z+%s), Z, HOOD' % ('%.3f' % above).lstrip('0') in Path(stock.__file__).read_text(), 'the shade of another hood'
+assert 'SetIESTexture(Hood)' in cpp and 'SetWorldRotation(FRotator(-90.,0.,0.))' in cpp, 'light through the hoods'
 kinds = {m['name']: m['kind'] for m in json.loads((art/'manifest.json').read_text())['materials']}
 assert kinds['M_MarketFlame'] == 'flame' and kinds['M_MarketBowl'] == 'surface', 'a flame with a hard edge'
 assert 'Flame ? BLEND_Additive' in (root/'Source/MorneWorkshop/ShoreGraph.cpp').read_text(), 'the workshop paints flames solid'

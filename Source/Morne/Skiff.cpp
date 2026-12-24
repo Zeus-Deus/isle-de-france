@@ -345,7 +345,7 @@ FString FSkiff::Follow(const FString& Target)
         Next=To==ENext::Kit?EStop::Bottle:To==ENext::Rail?EStop::Rail:To==ENext::Wheel?EStop::Wheel:EStop::Case;
     }
     if(Next==EStop::None)return TEXT("unknown_target");
-    if(!Crew.Seek(Next))return TEXT("busy");
+    if(Crew.Reading()?!Crew.Shut(Next):!Crew.Seek(Next))return TEXT("busy");
     AlignTo=Next;LookTime=0.;return {};
 }
 FString FSkiff::Route() const
@@ -357,7 +357,7 @@ FString FSkiff::Route() const
     if(Crew.Pass.Guided && Crew.Pass.Cleaning)return TEXT("reef");
     if(Crew.Pass.Guided && Crew.Pass.Sounding)return TEXT("sounding");
     if(Crew.Pass.Guided)return Crew.Pass.Outbound?TEXT("pass"):TEXT("shore");
-    switch(LookTime>0.?AlignTo:Crew.Destination)
+    switch(LookTime>0.?AlignTo:Crew.Walking()?Crew.Destination:Crew.After)
     {
         case EStop::Wheel:return TEXT("wheel");
         case EStop::Case:return TEXT("case");

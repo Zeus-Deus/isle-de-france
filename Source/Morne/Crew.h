@@ -15,6 +15,7 @@ struct FCrew
     enum class EStop { None,Case,Wheel,Rail,Bottle };
     EState State=EState::Strand;
     EStop Destination=EStop::None;
+    EStop After=EStop::None; // where to go once the case is shut
     FLaunchHull Hull;
     FPassage Pass;
     FOutfit Kit;
@@ -34,7 +35,7 @@ struct FCrew
     }
     bool Operating() const {return State==EState::Start || State==EState::Helm || State==EState::Stop;}
     double Range(double A,double B) const {return std::hypot(X-A,Y-B);}
-    void Cancel(){Destination=EStop::None;Pass.Cancel();Stall=0.;}
+    void Cancel(){Destination=After=EStop::None;Pass.Cancel();Stall=0.;}
     void Suspend()
     {
         Cancel();Hull.Throttle=Hull.Wheel=0.;
@@ -102,6 +103,15 @@ struct FCrew
         if(State!=EState::Deck || CaseTime!=CaseTarget || !Kit.Stowed() || !AtCase())return false;
         Cancel();FromX=X;FromY=Y;HasPair=Plates==2;
         CaseTarget=CaseTarget==0.?1.78:CaseTarget<2.?2.96:0.;return true;
+    }
+    // Called away from the open case: shut it, then go. Asked on to the case
+    // itself, open it the rest of the way. A moving lid is let finish opening.
+    bool Shut(EStop Next)
+    {
+        if(State!=EState::Deck || !Reading())return false;
+        if(Next==EStop::Case){CaseTarget=CaseTarget>0.?2.96:0.;return true;}
+        if(CaseTime<CaseTarget)return true;
+        Cancel();CaseTarget=0.;After=Next;return true;
     }
     bool Guide(bool Out)
     {
@@ -233,7 +243,12 @@ struct FCrew
         else if(State==EState::Deck)
         {
             if(Kit.Busy())Kit.Advance(X,Y,Dt);
-            else if(Reading())Inspect(Dt);
+            else if(Reading())
+            {
+                Inspect(Dt);
+                if(std::hypot(Forward,Right)>.1)After=EStop::None;
+                if(!Reading()){Destination=After;After=EStop::None;Stall=0.;}
+            }
             else Stroll(Dt,Forward,Right);
         }
         else if(Operating())Power(Chart,Dt,Time,Forward,Right);

@@ -1,17 +1,38 @@
 #include "FreightWorks.h"
 #include "IntakeCrew.h"
 #include "RowLight.h"
+#include "LampShade.h"
 #include "Components/PointLightComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Dom/JsonObject.h"
+#include "Engine/TextureLightProfile.h"
 #include "GameFramework/Actor.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Materials/MaterialInterface.h"
+#include "TextureResource.h"
 
 namespace
 {
     using FHoist=Lemuria::FBrakeRig;
     FVector Along(FHoist::V At){return FVector(At.X,At.Y,At.Z)*100.;}
+    // What a hood leaves of its lamp, by elevation. Round, so one row does.
+    UTextureLightProfile* HoodProfile()
+    {
+        using FShade=Lemuria::FLampShade;
+        auto* Seen=NewObject<UTextureLightProfile>(GetTransientPackage(),NAME_None,RF_Transient);
+        auto* Data=new FTexturePlatformData;
+        Data->SizeX=FShade::Samples;Data->SizeY=1;Data->SetNumSlices(1);Data->PixelFormat=PF_FloatRGBA;
+        auto* Mip=new FTexture2DMipMap(FShade::Samples,1);Data->Mips.Add(Mip);
+        Mip->BulkData.Lock(LOCK_READ_WRITE);
+        auto* Out=reinterpret_cast<FFloat16Color*>(Mip->BulkData.Realloc(FShade::Samples*sizeof(FFloat16Color)));
+        for(int32 I=0;I<FShade::Samples;++I)
+        {
+            const float V=float(FShade::At(I));Out[I]=FFloat16Color(FLinearColor(V,V,V,1.f));
+        }
+        Mip->BulkData.Unlock();
+        Seen->SetPlatformData(Data);Seen->SRGB=false;Seen->NeverStream=true;Seen->TextureMultiplier=1.f;
+        Seen->UpdateResource();return Seen;
+    }
 }
 
 UStaticMeshComponent* FFreightWorks::Add(FPiece Piece,const TCHAR* Name,const TCHAR* Material,const FTransform& Frame)
@@ -115,10 +136,15 @@ bool FFreightWorks::OpenRow(FPiece Piece,const FTransform& Frame)
     // In the market the lamp itself hangs there, a bowl seven centimetres in
     // radius. A larger source smears its light over the wet floor like mist.
     const auto Hung=[](const auto& B){return B.X>26.7 && B.X<57.6;};
+    // The hoods keep it off the ceiling, which the water would mirror. That
+    // shade is in the light itself: cast by a mesh it was a disc or grain.
+    auto* Hood=HoodProfile();
     for(const auto& B:Lemuria::FRowLight::Bays)
     {
         if(!Return(FVector(B.X,B.Y,B.Z),B.Range,B.Candle,Hung(B)?7.f:24.f,B.Warm))return Refuse();
-        if(Hung(B))Lamps.Last()->SetSoftSourceRadius(0.f);
+        if(!Hung(B))continue;
+        auto* L=Lamps.Last();L->SetSoftSourceRadius(0.f);
+        L->SetWorldRotation(FRotator(-90.,0.,0.));L->SetIESTexture(Hood);
     }
     // The hood hangs a hand above a source that has to reach the floor. Lit by
     // that it is a white disc, so the metal answers to its own small flame.
@@ -153,13 +179,6 @@ bool FFreightWorks::OpenRow(FPiece Piece,const FTransform& Frame)
     if(auto* Hoods=Dress(TEXT("SM_MarketHood"),TEXT("M_SurveyMetal")))
     {
         Hoods->SetCastShadow(false);Hoods->SetLightingChannels(false,true,false);
-    }
-    // The hoods keep it off the ceiling, which the water would mirror. Only
-    // their shadow is wanted: drawn and lit they are part of the fittings.
-    if(auto* Shade=Dress(TEXT("SM_LampShade"),TEXT("M_SurveyMetal")))
-    {
-        Shade->SetCastHiddenShadow(true);Shade->SetVisibility(false);
-        Shade->SetVisibleInRayTracing(false);Shade->SetAffectDistanceFieldLighting(false);
     }
     // They give the light; none of it falls on them.
     for(auto* Lit:{Dress(TEXT("SM_MarketGlow"),TEXT("M_MarketBowl")),Dress(TEXT("SM_MarketFire"),TEXT("M_MarketFlame"))})

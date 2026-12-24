@@ -37,5 +37,29 @@ int main()
         FCrew C;C.State=FCrew::EState::Deck;C.X=49.;C.Y=-34.;assert(C.AtCase() && Far>100);
         C.X=-8.5;C.Y=29.2;assert(!C.AtCase());C.X=-52.;C.Y=-30.;assert(!C.AtCase());
     }
+    // The trail key at the case, pressed at any moment of opening or closing.
+    // It is never lost, never shuts a lid that is still opening, and ends at
+    // the wheel with the dial seen. A hand on the stick takes the walk back.
+    const FPilotChart Chart{};const FFetch Sea{};
+    for(int Rate:{15,28,60})for(int Press=0;Press<5*Rate;Press+=Rate/14+1)for(bool Hand:{false,true})
+    {
+        FCrew C;C.State=FCrew::EState::Deck;C.X=116.;C.Y=-39.;const double Dt=1./Rate;
+        const auto Run=[&](int N,double Push=0.){for(int I=0;I<N;++I)C.Tick(Chart,Sea,0.,Dt,Push,0.,true);};
+        bool Seen=false;
+        assert(C.ReadCase(2));Run(Press);
+        for(int N=0;C.Reading();++N)
+        {
+            assert(N<12);
+            const bool Opening=C.CaseTime<C.CaseTarget;Seen|=C.Draw>=1.;
+            assert(C.Shut(Seen?FCrew::EStop::Wheel:FCrew::EStop::Case));
+            if(Opening)assert(C.CaseTarget>0.);
+            if(Hand && C.After!=FCrew::EStop::None){Run(1,1.);assert(C.After==FCrew::EStop::None);Run(4*Rate);break;}
+            Run(Rate*2);
+        }
+        assert(!C.Reading() && Seen && C.Bearing);
+        Run(6*Rate);assert(!C.Walking());
+        assert(Hand || C.Range(-8.5,29.2)<.1);
+        assert(!Hand || C.Range(-8.5,29.2)>60.);
+    }
     std::puts("Step into reach before testing either catch.");
 }
