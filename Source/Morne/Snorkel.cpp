@@ -164,6 +164,10 @@ bool FSkiff::SwimStep(float Dt,FVector Walk,bool Down,bool Up)
     if(Court.Inside || Court.Following() || Lemuria::FRefuge::Near(S))
     {
         const double PreviousHead=Court.Gate.Head;
+        const auto* PC=Cast<APlayerController>(W.Controller);
+        W.Hurried=W.Remote.Is(FSurveyInput::Brisk) || (PC && PC->IsInputKeyDown(EKeys::LeftShift));
+        Court.Hurry=W.Hurried && !SpareCarry.Occupied() && Walk.SizeSquared()>.36 &&
+            FVector::DotProduct(Walk.GetSafeNormal2D(),FRotator(0.,W.Aim.Yaw,0.).Vector())>.35;
         const auto Line=Court.Step(S,Shelf,Chart,Wave,Crew.Hull,Now-Dt,Dt,Walk.X,Walk.Y,Down,Up,Here,MaskLift>0.);
         if(W.Sound && (PreviousHead<.5)!=(Court.Gate.Head<.5))W.Sound->Seal(5);
         if(!W.Aim.Equals(LastGaze,.01))SwimLook=false;

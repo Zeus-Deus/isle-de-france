@@ -23,7 +23,7 @@ export UE_ROOT=/path/to/UnrealEngine-5.9.0
 ./play.sh
 ```
 
-**WASD** to walk · **Mouse** to look · **C** to crouch · **P** for a guided walk · **Esc** to quit
+**WASD** to walk · **Mouse** to look · **Shift** to run · **C** to crouch · **P** for a guided walk · **Esc** for settings and quit
 
 The editable map is included. Run `./editor.sh` to open it. No art generation or MCP server is needed to play.
 

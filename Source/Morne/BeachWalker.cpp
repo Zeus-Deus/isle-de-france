@@ -383,6 +383,7 @@ void ABeachWalker::Place(double X,double Y,double Yaw,double Pitch)
     Stride=0; Pace=0; Height=159; Crouch=0; Shift=FVector::ZeroVector;
     Rest=0; LastLanding=0; ArmLag=0;
     Lean=0;
+    Sprint=Lemuria::FSprint();Running=Moved=0.f;
     for (auto& Foot:Feet) Foot=FFoot();
     ResetWake();
 }
@@ -469,11 +470,15 @@ void ABeachWalker::UpdateSun()
 void ABeachWalker::Move(float Seconds,FVector Dir)
 {
     const auto* PC=Cast<APlayerController>(Controller);
-    const bool Brisk=Remote.Is(FSurveyInput::Brisk) || (PC && PC->IsInputKeyDown(EKeys::LeftShift)) || (Spur && Spur->Brisk());
-    const float Speed=Crouch>.3f ? 65.f : Brisk ? 211.f : 133.f;
+    Hurried=Remote.Is(FSurveyInput::Brisk) || (PC && PC->IsInputKeyDown(EKeys::LeftShift));
     const FVector TravelDir=Dir.GetClampedToMaxSize(1.);
     const double Alignment=FVector::DotProduct(TravelDir.GetSafeNormal2D(),FRotator(0,Aim.Yaw,0).Vector());
-    const FVector Want=TravelDir*Speed*(Ground<0?.69:1.)*(.665+.335*FMath::Max(0.,Alignment));
+    // Shift is a run: ahead, on your own feet. A guide keeps to a brisk walk.
+    const bool Led=Touring || (Field && !Field->Route().IsEmpty()) || (Spur && Spur->Brisk());
+    const bool Run=Hurried && !Led && Alignment>.35 && TravelDir.SizeSquared()>.36;
+    const float Speed=Crouch>.3f ? 65.f : Run ? 480.f : Hurried || (Spur && Spur->Brisk()) ? 211.f : 133.f;
+    const double Drag=Ground>=0?1.:Run?FMath::Lerp(.69,.36,FMath::Clamp(-Ground/75.,0.,1.)):.69;
+    const FVector Want=TravelDir*Speed*Drag*(.665+.335*FMath::Max(0.,Alignment));
     FlatVelocity=FMath::VInterpTo(FlatVelocity,Want,Seconds,Want.IsNearlyZero()?14.f:7.6f);
     const FVector Old=GetActorLocation();
     FVector Delta=FlatVelocity*Seconds;
@@ -525,7 +530,8 @@ void ABeachWalker::Move(float Seconds,FVector Dir)
     }
     const float Travel=FVector::Dist2D(Old,GetActorLocation());
     Pace=FMath::FInterpTo(Pace,FMath::Clamp(Travel/FMath::Max(.0001f,Seconds)/137.f,0.f,1.2f),Seconds,9.f);
-    Stride+=Travel*PI/FMath::Lerp(68.f,45.f,Crouch);
+    Moved=Travel;
+    Stride+=Travel*PI/FMath::Lerp(FMath::Lerp(68.f,45.f,Crouch),float(.5*Sprint.Gait.Cycle),Running);
 }
 
 void ABeachWalker::ReadControls(float Dt,APlayerController& PC)
@@ -620,7 +626,7 @@ void ABeachWalker::Tick(float Seconds)
         PC->SetInputMode(FInputModeGameOnly());
         FirstFrame=false;
     }
-    if (!Recorder && !StreamMix && !FieldRelay && AdjustPreferences(*PC))
+    if (!Recorder && !StreamMix && !FieldRelay && (ChoosePlace(*PC) || AdjustPreferences(*PC)))
     {
         UpdateSound();
         return;
@@ -649,7 +655,7 @@ void ABeachWalker::Tick(float Seconds)
     const float Breath=FMath::Sin(Clock*1.41f);
     const float StepSwing=FMath::Sin(Stride);
     Height=FMath::Lerp(159.f,108.f,Crouch);
-    const float Rise=Amount*(Pace*(1.45f*FMath::Sin(2.f*Stride-.65f)+.23f*FMath::Cos(4.f*Stride))+.18f*Breath);
+    const float Rise=Amount*(Pace*(1.f+.9f*Running)*(1.45f*FMath::Sin(2.f*Stride-.65f)+.23f*FMath::Cos(4.f*Stride))+.18f*Breath);
     const FRotator Facing(0,Aim.Yaw,0);
     const double OldZ=Eye.Z;
     const double Bow=FMath::SmoothStep(26.,81.,-Aim.Pitch);

@@ -39,9 +39,16 @@ public:
     bool AtLens() const { return Notes.AtCamera(); }
     float ZoomScale() const;
     const Lemuria::FLogbook& Log() const { return Notes; }
+    // Test map. A visit has its own story; the player's book waits untouched.
+    bool Visit(int32 Id);
+    bool OnVisit() const { return Visiting; }
+    FVector PlaceAt(int32 Id) const;
 private:
     friend class FBeachRecorder;
     bool FilmGate=false;
+    bool Visiting=false,OwnSave=false;
+    Lemuria::FExpeditionState OwnStory;
+    int32 OwnPrints=0;
     double Gap=0.;
     ABeachWalker& W;
     Lemuria::FLogbook Notes;

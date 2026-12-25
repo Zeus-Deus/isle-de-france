@@ -1,4 +1,5 @@
 #pragma once
+#include "Running.h"
 #include "CoreMinimal.h"
 #include "LowView.h"
 #include "GameFramework/GameModeBase.h"
@@ -118,13 +119,23 @@ private:
     bool RinseStones=true, BeachFoam=true, PlantSoles=true;
     bool Refract=true, Crossflow=true, RaisedSand=true;
     float ArmLag=0.f;
+    Lemuria::FSprint Sprint;
+    float Running=0.f,Moved=0.f;
+    bool Hurried=false;
     bool Immerse=true, Wicking=true, StepLight=true;
     int32 RippleCount=0;
     bool FirstFrame=true;
     bool BodyLoaded=false;
     bool VisibleArms=true;
     Shore::FPreferences Preferences;
+    int32 PictureDetail=100;
+    bool Blur=true;
+    void ApplyBlur();
     TSharedPtr<SShoreSettings> Options;
+    TSharedPtr<class SPlaces> Chooser;
+    UPROPERTY() TArray<TObjectPtr<UTexture2D>> MapPages;
+    void OpenPlaces(APlayerController& PC);
+    bool ChoosePlace(APlayerController& PC);
     void LoadPreferences();
     void SavePreferences() const;
     bool AdjustPreferences(APlayerController& PC);

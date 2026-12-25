@@ -1,5 +1,6 @@
 #pragma once
 #include "Footing.h"
+#include "Running.h"
 #include "Overhang.h"
 #define LEMURIA_QUAY_SUPPORT 1
 #define LEMURIA_FREIGHT_FOOT 1
@@ -95,6 +96,21 @@ struct FQuay
         Rise=Landing;Width=Out;
     }
     double LastX=0.,LastY=0.,Angle=0.;
+    double Heel[2]={};
+    // A run lends its shoes to the walk, which takes over from where they are.
+    void Run(const FSprint& Way,double X,double Y,double Yaw,double Dt,double EyeHeight)
+    {
+        Eye=EyeHeight;LastX=X;LastY=Y;Angle=Yaw;
+        Gait.Swing=-1;
+        for(int I=0;I<2;++I)
+        {
+            const auto& F=Way.Foot[I];
+            Boot[I]={F.X,F.Y,Ground(F.X,F.Y)+F.Lift,Yaw,!F.Down};
+            Gait.Soles[I]={F.X,F.Y,16.5,Yaw,false};Heel[I]=F.Heel;
+        }
+        const double Want=FOverhang::WalkEye(.01*X,.01*Y,.01*Eye)*100.-76.+2.*Way.Gait.Bounce();
+        Ceiling=LastCeiling=std::clamp(Want,LastCeiling-Dt*144.,LastCeiling+Dt*102.);
+    }
     int Tick(double X,double Y,double Yaw,double U,double V,double Dt,double EyeHeight=194.)
     {
         // A step doesn't end on a frame boundary. Sample the swept hip

@@ -45,6 +45,8 @@ struct FRefuge
     bool Resealing=false,AtReturn=false,Laden=false;
     int Target=-1,Touch=-1;
     double Steps=0.,Rest=0.,Support=0.;
+    bool Hurry=false;   // set by the visitor: run where the floor is level
+    double Rush=0.;
     double GripTime=0.;
     bool Following() const {return Target>=0;}
     bool Standing() const {return Support>.5;}
@@ -385,7 +387,15 @@ struct FRefuge
                 const double Kick=FSwimmer::Ease(.084,.33,WetTop-S.Z);
                 Vertical=std::max(Vertical,-.29-.79*Kick);
             }
-            const double Speed=(1.19-.24*Weight)*std::sqrt(std::max(.31,1.-Vertical*Vertical*.42));
+            Rush=0.;
+            if(Hurry && !Following() && !Laden && Weight>=1. && Force>.5)
+            {
+                const double Fx=(East*FWeir::Cos+North*FWeir::Sin)/Force,Fy=(North*FWeir::Cos-East*FWeir::Sin)/Force;
+                bool Flat=true;
+                for(double D:{-.35,.4,.8,1.2})Flat=Flat && std::abs(FOverhang::WalkEye(A.X+D*Fx,A.Y+D*Fy,Z)-Lift)<.012;
+                Rush=Flat?1.:0.;
+            }
+            const double Speed=(1.19-.24*Weight+3.25*Rush)*std::sqrt(std::max(.31,1.-Vertical*Vertical*.42));
             // The tanks can travel lengthwise. Crossing the narrow stone
             // on a diagonal uses shorter strides to get both feet across.
             const double Across=FFreightStair::Flight(A.X) && A.Y> -1.32 && A.Y<8.34?
@@ -416,7 +426,7 @@ struct FRefuge
                 if(!Map.Free(Q.X,Q.Y,Height-FWeir::Level,true,Gate) ||
                    (Laden && !FHandRoad::Free(Q.X,Q.Y,Height-FWeir::Level)))return false;
                 const double Travel=std::hypot(Q.X-A.X,Q.Y-A.Y);
-                S.Distance+=Travel;Steps+=Weight*Travel;
+                S.Distance+=Travel;Steps+=Weight*Travel*(1.-.71*FSwimmer::Ease(1.3,3.2,std::hypot(S.U,S.V)));
                 A=Q;S.X=P.X;S.Y=P.Y;S.Z=Height;return true;
             };
             double Next=Z+S.Rise*H;
@@ -424,7 +434,13 @@ struct FRefuge
             if(!Try(A.X,A.Y,Next))S.Rise=0.;
             if(!Try(A.X+AX,A.Y+AY,S.Z-FWeir::Level))
             {
-                Try(A.X+AX,A.Y,S.Z-FWeir::Level);Try(A.X,A.Y+AY,S.Z-FWeir::Level);
+                const bool Slid=Try(A.X+AX,A.Y,S.Z-FWeir::Level);
+                if(!Try(A.X,A.Y+AY,S.Z-FWeir::Level) && !Slid && Rush>0.)
+                {
+                    // Brought up short: keep no more push than a walk has.
+                    const double Keep=std::min(1.,.95/std::max(.95,std::hypot(S.U,S.V)));
+                    S.U*=Keep;S.V*=Keep;
+                }
             }
             S.Surface=A.X<10.?Wave(S.X,S.Y,T):A.X>=72.55?Surface(A.X,A.Y,T):FWeir::Level*(A.X>21.?1.:Gate.Head);
             S.Ground=FWeir::Level+FOverhang::Floor(A.X,A.Y,S.Z-FWeir::Level);S.Clear=S.Z-S.Ground;

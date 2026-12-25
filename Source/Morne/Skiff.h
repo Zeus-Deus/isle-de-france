@@ -81,7 +81,8 @@ public:
     bool RehearseReef();
     bool RehearsePass();
     bool RehearseCourt();
-    bool RehearseCity(double X,double Y,double Yaw);
+    bool RehearseCity(double X,double Y,double Yaw,double Level=1.94);
+    double BedAt(double X,double Y) const {return Chart.Sand(X,Y);}
     void RecordCourt(FString& Rows,int32 Frame) const;
     bool InCourt() const {return Court.Inside;}
     int32 CourtLeg() const {return Court.Target;}
@@ -119,6 +120,7 @@ private:
     double GardenWet=0.,GardenCrust=0.;
     double Stowage=0.;
     Lemuria::FQuay QuayGait;
+    Lemuria::FSprint Dash;
     bool PrepareCourt();
     bool PrepareGarden();
     void WarmCourt(int32 At);

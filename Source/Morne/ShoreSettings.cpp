@@ -1,8 +1,11 @@
 #include "BeachWalker.h"
+#include "Camera/CameraComponent.h"
 #include "Brushes/SlateRoundedBoxBrush.h"
 #include "Engine/GameViewportClient.h"
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
+#include "HAL/IConsoleManager.h"
+#include "Kismet/KismetSystemLibrary.h"
 #include "Misc/ConfigCacheIni.h"
 #include "Styling/CoreStyle.h"
 #include "Widgets/Input/SButton.h"
@@ -21,12 +24,13 @@ public:
     SLATE_BEGIN_ARGS(SShoreSettings) {}
     SLATE_END_ARGS()
     Shore::FPreferences Values;
-    bool Finished=false;
-    TSharedPtr<SSlider> Volume,Look;
+    int32 Detail=100;
+    bool Finished=false,Leaving=false,Travel=false,Blur=true;
+    TSharedPtr<SSlider> Volume,Look,Sharp;
 
-    void Construct(const FArguments&,Shore::FPreferences Initial)
+    void Construct(const FArguments&,Shore::FPreferences Initial,int32 Picture,bool Smear)
     {
-        Values=Initial;
+        Values=Initial;Detail=Picture;Blur=Smear;
         // The default editor slider multiplies its dark bar texture by the
         // tint. Use solid brushes so the track stays visible over the grove.
         const FSlateRoundedBoxBrush Bar(FLinearColor(.24f,.30f,.27f),3.f);
@@ -54,17 +58,57 @@ public:
                             SNew(SVerticalBox)
                             +SVerticalBox::Slot().AutoHeight().Padding(0,0,0,22)
                             [Label(TEXT("Settings"),28)]
-                            +SVerticalBox::Slot().AutoHeight()[Row(false)]
-                            +SVerticalBox::Slot().AutoHeight().Padding(0,18,0,0)[Row(true)]
+                            +SVerticalBox::Slot().AutoHeight()[Row(0)]
+                            +SVerticalBox::Slot().AutoHeight().Padding(0,18,0,0)[Row(1)]
                             +SVerticalBox::Slot().AutoHeight()[Label(TEXT("Mouse and right stick"),13)]
+                            +SVerticalBox::Slot().AutoHeight().Padding(0,18,0,0)[Row(2)]
+                            +SVerticalBox::Slot().AutoHeight()[Label(TEXT("Lower is smoother, higher is sharper"),13)]
+                            +SVerticalBox::Slot().AutoHeight().Padding(0,18,0,0)
+                            [
+                                SNew(SHorizontalBox)
+                                +SHorizontalBox::Slot().VAlign(VAlign_Center)[Label(TEXT("Motion blur"),16)]
+                                +SHorizontalBox::Slot().AutoWidth()
+                                [
+                                    SNew(SBox).WidthOverride(86)
+                                    [
+                                        SNew(SButton).ButtonStyle(&Secondary).ContentPadding(FMargin(0,10)).HAlign(HAlign_Center)
+                                        .AccessibleText(FText::FromString(TEXT("Motion blur")))
+                                        .OnClicked_Lambda([this]{Blur=!Blur;return FReply::Handled();})
+                                        [SNew(STextBlock).ColorAndOpacity(Gold).Font(FCoreStyle::GetDefaultFontStyle("Regular",16))
+                                            .Text_Lambda([this]{return FText::FromString(Blur?TEXT("On"):TEXT("Off"));})]
+                                    ]
+                                ]
+                            ]
+#if !UE_BUILD_SHIPPING
+                            +SVerticalBox::Slot().AutoHeight().Padding(0,10,0,0)
+                            [
+                                SNew(SHorizontalBox)
+                                +SHorizontalBox::Slot().VAlign(VAlign_Center)[Label(TEXT("Test map (V)"),16)]
+                                +SHorizontalBox::Slot().AutoWidth()
+                                [
+                                    SNew(SBox).WidthOverride(86)
+                                    [
+                                        SNew(SButton).ButtonStyle(&Secondary).ContentPadding(FMargin(0,10)).HAlign(HAlign_Center)
+                                        .OnClicked_Lambda([this]{Travel=Finished=true;return FReply::Handled();})
+                                        [Label(TEXT("Open"),16)]
+                                    ]
+                                ]
+                            ]
+#endif
                             +SVerticalBox::Slot().AutoHeight().Padding(0,28,0,0)
                             [
                                 SNew(SHorizontalBox)
                                 +SHorizontalBox::Slot().AutoWidth()
                                 [
                                     SNew(SButton).ButtonStyle(&Secondary).ContentPadding(FMargin(8,12))
-                                    .OnClicked_Lambda([this]{Values={};return FReply::Handled();})
+                                    .OnClicked_Lambda([this]{Values={};Detail=100;Blur=true;return FReply::Handled();})
                                     [Label(TEXT("Reset defaults"),14)]
+                                ]
+                                +SHorizontalBox::Slot().AutoWidth().Padding(10,0,0,0)
+                                [
+                                    SNew(SButton).ButtonStyle(&Secondary).ContentPadding(FMargin(8,12))
+                                    .OnClicked_Lambda([this]{Leaving=Finished=true;return FReply::Handled();})
+                                    [Label(TEXT("Quit game"),14)]
                                 ]
                                 +SHorizontalBox::Slot().HAlign(HAlign_Right)
                                 [
@@ -98,6 +142,7 @@ public:
         {
             if(Volume->HasKeyboardFocus())Values.SetVolume(Key==EKeys::Home?0:100);
             else if(Look->HasKeyboardFocus())Values.SetSensitivity(Key==EKeys::Home?25:300);
+            else if(Sharp->HasKeyboardFocus())Detail=Key==EKeys::Home?50:100;
             return FReply::Handled();
         }
         return SCompoundWidget::OnPreviewKeyDown(Geometry,Event);
@@ -117,24 +162,26 @@ private:
         return SNew(STextBlock).Text(FText::FromString(Caption))
             .Font(FCoreStyle::GetDefaultFontStyle("Regular",Size)).ColorAndOpacity(Paper);
     }
-    TSharedRef<SWidget> Row(bool IsLook)
+    TSharedRef<SWidget> Row(int32 Kind)
     {
-        const TCHAR* Caption=IsLook?TEXT("Look sensitivity"):TEXT("Volume");
-        auto& Slider=IsLook?Look:Volume;
+        const bool IsLook=Kind==1,IsSharp=Kind==2;
+        const TCHAR* Caption=IsSharp?TEXT("Picture detail"):IsLook?TEXT("Look sensitivity"):TEXT("Volume");
+        auto& Slider=IsSharp?Sharp:IsLook?Look:Volume;
         auto Track=SNew(SHorizontalBox)
             +SHorizontalBox::Slot()
             [
                 SAssignNew(Slider,SSlider).Style(&Rail).IndentHandle(false)
-                .MinValue(IsLook?25.f:0.f).MaxValue(IsLook?300.f:100.f)
-                .StepSize(IsLook?5.f:1.f).MouseUsesStep(true).RequiresControllerLock(false)
+                .MinValue(IsSharp?50.f:IsLook?25.f:0.f).MaxValue(IsLook?300.f:100.f)
+                .StepSize(IsLook || IsSharp?5.f:1.f).MouseUsesStep(true).RequiresControllerLock(false)
                 .AccessibleText(FText::FromString(Caption))
-                .Value_Lambda([this,IsLook]{return float(IsLook?Values.Sensitivity():Values.Volume());})
-                .OnValueChanged_Lambda([this,IsLook](float V){
-                    if(IsLook)Values.SetSensitivity(FMath::RoundToInt(V/5)*5);
+                .Value_Lambda([this,IsLook,IsSharp]{return float(IsSharp?Detail:IsLook?Values.Sensitivity():Values.Volume());})
+                .OnValueChanged_Lambda([this,IsLook,IsSharp](float V){
+                    if(IsSharp)Detail=FMath::Clamp(FMath::RoundToInt(V/5)*5,50,100);
+                    else if(IsLook)Values.SetSensitivity(FMath::RoundToInt(V/5)*5);
                     else Values.SetVolume(FMath::RoundToInt(V));
                 })
             ];
-        if(!IsLook)Track->AddSlot().AutoWidth().VAlign(VAlign_Center).Padding(12,0,0,0)
+        if(Kind==0)Track->AddSlot().AutoWidth().VAlign(VAlign_Center).Padding(12,0,0,0)
         [
             SNew(SBox).WidthOverride(86)
             [
@@ -152,8 +199,8 @@ private:
                 +SHorizontalBox::Slot().AutoWidth()
                 [
                     SNew(STextBlock).Font(FCoreStyle::GetDefaultFontStyle("Regular",16)).ColorAndOpacity(Gold)
-                    .Text_Lambda([this,IsLook]{return FText::FromString(IsLook?
-                        FString::Printf(TEXT("%.2f×"),Values.Look()):FString::Printf(TEXT("%d%%"),Values.Volume()));})
+                    .Text_Lambda([this,IsLook,IsSharp]{return FText::FromString(IsLook?
+                        FString::Printf(TEXT("%.2f×"),Values.Look()):FString::Printf(TEXT("%d%%"),IsSharp?Detail:Values.Volume()));})
                 ]
             ]
             +SVerticalBox::Slot().AutoHeight()[SNew(SBox).HeightOverride(52)[Track]];
@@ -162,11 +209,29 @@ private:
 
 static constexpr const TCHAR* ShoreSection=TEXT("Morne.Player");
 
+// Share of the window's own resolution that is drawn before upscaling.
+static void DrawAt(int32 Detail)
+{
+    if(auto* Scale=IConsoleManager::Get().FindConsoleVariable(TEXT("r.ScreenPercentage")))Scale->Set(float(Detail),ECVF_SetByConsole);
+}
+
+void ABeachWalker::ApplyBlur()
+{
+    // The level asks for a little blur. The player's camera has the last word.
+    if(!Lens)return;
+    Lens->PostProcessSettings.bOverride_MotionBlurAmount=!Blur;
+    Lens->PostProcessSettings.MotionBlurAmount=0.f;
+}
+
 void ABeachWalker::LoadPreferences()
 {
     if(!GConfig || GGameUserSettingsIni.IsEmpty())return;
     auto Read=[](const TCHAR* Key){return GConfig->GetIntOrDefault(ShoreSection,Key,100,GGameUserSettingsIni);};
     Preferences.Restore(Read(TEXT("Volume")),Read(TEXT("LastAudible")),Read(TEXT("Sensitivity")));
+    PictureDetail=FMath::Clamp(Read(TEXT("PictureDetail")),50,100);
+    DrawAt(PictureDetail);
+    Blur=GConfig->GetIntOrDefault(ShoreSection,TEXT("MotionBlur"),1,GGameUserSettingsIni)!=0;
+    ApplyBlur();
 }
 
 void ABeachWalker::SavePreferences() const
@@ -175,6 +240,8 @@ void ABeachWalker::SavePreferences() const
     GConfig->SetInt(ShoreSection,TEXT("Volume"),Preferences.Volume(),GGameUserSettingsIni);
     GConfig->SetInt(ShoreSection,TEXT("LastAudible"),Preferences.Audible(),GGameUserSettingsIni);
     GConfig->SetInt(ShoreSection,TEXT("Sensitivity"),Preferences.Sensitivity(),GGameUserSettingsIni);
+    GConfig->SetInt(ShoreSection,TEXT("PictureDetail"),PictureDetail,GGameUserSettingsIni);
+    GConfig->SetInt(ShoreSection,TEXT("MotionBlur"),Blur?1:0,GGameUserSettingsIni);
     GConfig->Flush(false,GGameUserSettingsIni);
 }
 
@@ -183,13 +250,22 @@ bool ABeachWalker::AdjustPreferences(APlayerController& PC)
     if(Options)
     {
         Preferences=Options->Values;
-        if(Options->Finished)ClosePreferences();
+        if(PictureDetail!=Options->Detail)DrawAt(PictureDetail=Options->Detail);
+        if(Blur!=Options->Blur){Blur=Options->Blur;ApplyBlur();}
+        if(Options->Finished)
+        {
+            const bool Leaving=Options->Leaving,Travel=Options->Travel;
+            ClosePreferences();
+            if(Travel)OpenPlaces(PC);
+            if(Leaving)UKismetSystemLibrary::QuitGame(this,&PC,EQuitPreference::Quit,false);
+        }
         return true;
     }
-    if(!PC.WasInputKeyJustPressed(EKeys::O) && !PC.WasInputKeyJustPressed(EKeys::Gamepad_Special_Right))return false;
+    const bool Escape=PC.WasInputKeyJustPressed(EKeys::Escape) && GetWorld()->WorldType==EWorldType::Game;
+    if(!Escape && !PC.WasInputKeyJustPressed(EKeys::O) && !PC.WasInputKeyJustPressed(EKeys::Gamepad_Special_Right))return false;
     auto* Viewport=GetWorld()->GetGameViewport();
     if(!Viewport)return false;
-    Options=SNew(SShoreSettings,Preferences);
+    Options=SNew(SShoreSettings,Preferences,PictureDetail,Blur);
     Viewport->AddViewportWidgetContent(Options.ToSharedRef(),10);
     PC.FlushPressedKeys();
     PC.SetShowMouseCursor(true);
@@ -200,7 +276,7 @@ bool ABeachWalker::AdjustPreferences(APlayerController& PC)
 void ABeachWalker::ClosePreferences()
 {
     if(!Options)return;
-    Preferences=Options->Values;
+    Preferences=Options->Values;PictureDetail=Options->Detail;
     SavePreferences();
     if(auto* Viewport=GetWorld()->GetGameViewport())Viewport->RemoveViewportWidgetContent(Options.ToSharedRef());
     Options.Reset();

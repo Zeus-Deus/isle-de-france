@@ -329,8 +329,23 @@ void FSkiff::CourtStep(double Dt)
     if(!OnStair){QuayGait=Lemuria::FQuay();OnStair=true;}
     const double U=FWeir::Cos*S.U+FWeir::Sin*S.V;
     const double V=FWeir::Cos*S.V-FWeir::Sin*S.U;
-    const int32 Landing=QuayGait.Tick(100.*A.X,100.*A.Y,TrimYaw-FWeir::Heading,100.*U,100.*V,Dt,
-                                      100.*(S.Z-FWeir::Level));
+    const double Speed=100.*FMath::Sqrt(U*U+V*V),Course=TrimYaw-FWeir::Heading,EyeUp=100.*(S.Z-FWeir::Level);
+    int32 Landing;
+    const double Went=QuayGait.Loaded?FMath::Sqrt(FMath::Square(100.*A.X-QuayGait.LastX)+FMath::Square(100.*A.Y-QuayGait.LastY)):0.;
+    const double Covered=Dash.Cover(Went,Dt);
+    if(QuayGait.Loaded && Court.Hurry && Court.Standing() && Dt>0. && Lemuria::FSprint::Wanted(Dash.On,FMath::Min(Speed,Covered)))
+    {
+        const double X=100.*A.X,Y=100.*A.Y,Dx=100.*U/Speed,Dy=100.*V/Speed,Side=FMath::DegreesToRadians(Course);
+        const auto* Shoe=QuayGait.Boot;
+        if(!Dash.On)Dash.Start(Shoe[0].X,Shoe[0].Y,Shoe[1].X,Shoe[1].Y,Dx,Dy,Speed);
+        Landing=Dash.Step(X,Y,Dx,Dy,-FMath::Sin(Side),FMath::Cos(Side),Went,Speed,Dt);
+        QuayGait.Run(Dash,X,Y,Course,Dt,EyeUp);
+    }
+    else
+    {
+        Dash.Rest(Dt);QuayGait.Heel[0]=QuayGait.Heel[1]=0.;
+        Landing=QuayGait.Tick(100.*A.X,100.*A.Y,Course,100.*U,100.*V,Dt,EyeUp);
+    }
     if(Landing>=0 && Court.Standing())
     {
         ++W.Steps;
@@ -343,7 +358,7 @@ void FSkiff::CourtStep(double Dt)
 void FSkiff::QuayFoot(int32 Id,FVector& Ankle,FQuat& Shoe,double& TreadLift,bool& Planted) const
 {
     const auto& Foot=QuayGait.Boot[Id];
-    const FQuat Q=FRotator(0.,FWeir::Heading+Foot.Yaw,0.).Quaternion();
+    const FQuat Q=FRotator(-QuayGait.Heel[Id],FWeir::Heading+Foot.Yaw,0.).Quaternion();
     const auto At=AtWeir(.01*Foot.X,.01*Foot.Y,.01*Foot.Z)+Q.GetAxisZ()*10.;
     Ankle=FMath::Lerp(Ankle,At,Court.Support);
     Shoe=FQuat::Slerp(Shoe,Q,Court.Support);
@@ -649,9 +664,9 @@ bool FSkiff::RehearseCourt()
     return ClearDrop();
 }
 
-bool FSkiff::RehearseCity(double X,double Y,double Yaw)
+bool FSkiff::RehearseCity(double X,double Y,double Yaw,double Level)
 {
-    // Recorder-only start on dry paving, already through both gates. The
+    // Recorder and test map only: a start on dry paving, already through both gates. The
     // shift is mid-morning, not waiting for a visitor. Nothing is saved,
     // answered or witnessed here; walk on with the ordinary controls.
     if(!Shelf.Branch.OpenRow())return false;
@@ -661,7 +676,7 @@ bool FSkiff::RehearseCity(double X,double Y,double Yaw)
     Crew.Kit.Time=Crew.Kit.Aim=Lemuria::FOutfit::Length;
     Court.Gate.Phase=Lemuria::FSluice::EPhase::Inner;Court.Gate.Raise[1]=1.;
     Court.Gate.Head=1.;Court.Gate.Downstream=true;
-    const double Eye=Lemuria::FOverhang::WalkEye(X,Y);
+    const double Eye=Lemuria::FOverhang::WalkEye(X,Y,Level);
     if(!Shelf.Free(X,Y,Eye,true,Court.Gate))return false;
     const auto P=FWeir::World(X,Y);
     const double Ground=FWeir::Level+Lemuria::FOverhang::Floor(X,Y,Eye);

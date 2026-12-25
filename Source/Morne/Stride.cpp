@@ -114,6 +114,15 @@ void ABeachWalker::UpdateBody(float Dt)
     const float SpeedFactor=FMath::Clamp(float(Speed/145.),0.f,1.f);
     const float Width=11.8f+4.4f*Crouch+5.1f*FMath::Abs(FVector::DotProduct(Right,Motion))*SpeedFactor;
     const float PosBias=FMath::Lerp(6.f,.75f,SpeedFactor);
+    int32 Struck=-1;
+    const double Covered=Sprint.Cover(Moved,Dt);
+    if(!Braking && Hurried && Dt>0.f && Crouch<.3f && Lemuria::FSprint::Wanted(Sprint.On,FMath::Min(Speed,Covered)))
+    {
+        if(!Sprint.On)Sprint.Start(Feet[0].Down.X,Feet[0].Down.Y,Feet[1].Down.X,Feet[1].Down.Y,Motion.X,Motion.Y,Speed);
+        Struck=Sprint.Step(Centre.X,Centre.Y,Motion.X,Motion.Y,Right.X,Right.Y,Moved,Speed,Dt);
+    }
+    else Sprint.Rest(Dt);
+    Running=FMath::FInterpTo(Running,Sprint.On?1.f:0.f,Dt,7.f);
     FVector RestPose[2];
     int32 Candidate=-1;
     double Worst=0;
@@ -129,6 +138,14 @@ void ABeachWalker::UpdateBody(float Dt)
             Leg.Down=Centre+Right*Side*11.8+Ahead*(2.+Stop.Ahead);
             Leg.Yaw=YawRot.Yaw+Side*6.;Leg.Placed=true;Leg.Moving=false;
             Leg.Lift=Stop.Lift;Leg.Swing=Stop.Arc;
+            continue;
+        }
+        if(Sprint.On)
+        {
+            const auto& Shoe=Sprint.Foot[I];
+            Leg.Down.X=Shoe.X;Leg.Down.Y=Shoe.Y;Leg.Lift=Shoe.Lift;
+            if(!Shoe.Down || Struck==I)Leg.Yaw=Aim.Yaw+Side*3.;
+            Leg.Placed=true;Leg.Moving=false;Leg.Swing=0;
             continue;
         }
         if (!Leg.Placed)
@@ -168,14 +185,14 @@ void ABeachWalker::UpdateBody(float Dt)
         Leg.Swing=0;
     }
     FVector Ankles[2];
-    double HipZ=Ground+91.35-Crouch*26.-Pace*3.1+Pace*FMath::Sin(2.f*Stride-.65f)*.82;
+    double HipZ=Ground+91.35-Crouch*26.-Pace*3.1+Pace*FMath::Sin(2.f*Stride-.65f)*.82-Running*(5.-2.2*Sprint.Gait.Bounce());
     const FVector HipBase=Centre-Ahead*(3.+Crouch*16.)+Right*FMath::Sin(Stride)*Pace*1.35;
     for (int32 I=0;I<2;++I)
     {
         auto& Leg=Feet[I];
         const double Side=I==0 ? -1.:1.;
         const FVector Other=Feet[1-I].Down;
-        if(!Braking)Leg.Lift=0;
+        if(!Braking && !Sprint.On)Leg.Lift=Leg.Moving?0.f:float(Sprint.Foot[I].Lift);
         if (Leg.Moving)
         {
             // Retarget only the airborne foot. A stale prediction after a sharp turn can
@@ -229,6 +246,11 @@ void ABeachWalker::UpdateBody(float Dt)
         }
         if (Rim->IsVisible()!=Show) Rim->SetVisibility(Show);
         if(Braking && Sail->Footfall(I).Contact)Land(I);
+        if(Sprint.On)
+        {
+            Shoe=Shoe*FRotator(-Sprint.Foot[I].Heel,0.,0.).Quaternion();
+            if(Struck==I)Land(I);
+        }
         if (Leg.Moving)
         {
             Shoe=Shoe*FRotator(-9.f*FMath::Sin(2.f*PI*Leg.Swing),0.,0.).Quaternion();
@@ -269,7 +291,7 @@ void ABeachWalker::UpdateBody(float Dt)
     const auto Carry=Shore::RestPose(Clock,Pace,Crouch);
     const double Breath=FMath::Sin(Clock*1.41f-.18f);
     const double Tilt=FMath::SmoothStep(21.,79.,-Aim.Pitch);
-    const auto Torso=FRotator(-3.1-26.*Crouch-6.8*Tilt+.33*Breath,
+    const auto Torso=FRotator(-3.1-6.5*Running-26.*Crouch-6.8*Tilt+.33*Breath,
         YawRot.Yaw-4.2*ArmLag+Carry.Twist,1.36*Bob+Carry.Roll).Quaternion();
     Body[7]->SetWorldLocationAndRotation(Waist,Torso);
     for (int32 I=0;I<2;++I)
@@ -277,7 +299,7 @@ void ABeachWalker::UpdateBody(float Dt)
         const double Side=I==0?-1.:1.;
         const FVector Shoulder=Waist+Torso.RotateVector(FVector(.4,Side*19.67,48.1));
         const double Reach=-Side*ArmLag;
-        const double Swing=-5.3+Reach*21.+Crouch*25.+Carry.Pitch(Side)+.47*Breath;
+        const double Swing=-5.3+Reach*(21.+17.*Running)+15.*Running+Crouch*25.+Carry.Pitch(Side)+.47*Breath;
         const double Inward=4.4+Reach*3.2+Carry.Still*1.52;
         const double Roll=-Side*(Carry.Outside(Side)+Pace*.7)+Carry.Roll*.24;
         Body[8+I]->SetWorldLocationAndRotation(Shoulder,FRotator(Swing,YawRot.Yaw+.48*Carry.Twist-Side*Inward,Roll));
