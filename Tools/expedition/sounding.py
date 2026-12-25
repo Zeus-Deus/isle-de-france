@@ -163,6 +163,7 @@ def sea(lib):
         # a metre down, and froth over them hid the swimmer's own hands.
         code=fitted(code,'float edgeFoam=saturate(rim*lace','eddy*=1.-smoothstep(.32,.74,depth);\nfloat edgeFoam=saturate(rim*lace')
         node['inputs']['Reach']='S:1'
+        node['inputs']['Straight']='S:.62'
         node['inputs']['SoftNear']='S:.52'
         node['inputs']['FaintNear']='S:.45'
         node['inputs']['ShadeFill']='S:1.5'

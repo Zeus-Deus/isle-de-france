@@ -12,9 +12,21 @@ float ownThick=1.;
     // the bed behind it.
     #define SEEN_AT(uv) (.01*MaterialExpressionSceneDepthWithoutWater((floor(ViewportUVToBufferUV(uv)*View.BufferSizeAndInvSize.xy)+.5)*View.BufferSizeAndInvSize.zw,1.e8))
     #define RAY_UV(at) saturate(straightUV+(at.xy/max(.06,at.z)-surfRay)*toUV)
+    // The swimmer's own arms are drawn straight. Under a wave the bent ray sees
+    // mostly the side of a hand that the picture does not hold, so bending it
+    // cuts the fingers off, and so near the skin the true shift is slight. An
+    // arm is within its length of the eyes and not far below them. Tell it by
+    // where it stands alone: by the depth or the wave at each pixel, two of
+    // them may disagree and draw it twice.
+    float3 tiltZ=float3(ResolvedView.ViewRight.z,ResolvedView.ViewUp.z,ResolvedView.ViewForward.z);
+    #define ARM_AT(uv,seen) ((seen)*length(float3(((uv)-midUV)/toUV,1.))<1.1 && (seen)*dot(float3(((uv)-midUV)/toUV,1.),tiltZ)>-Straight)
+    // Straight ahead, which is off the middle while more is drawn below.
+    float2 midUV=straightUV-surfRay*toUV;
+    float ownSeen=SEEN_AT(straightUV);
+    bool ownArm=Straight>.01 && ownSeen>surfV.z && ARM_AT(straightUV,ownSeen);
     float clearTo=0.,slipAt=-1.,stopAt=-1.,lastGap=0.;
-    bool behind=false;
-    [loop] for(int stepIdx=1;stepIdx<=18 && stopAt<0.;++stepIdx)
+    bool behind=false,atArm=false;
+    [loop] for(int stepIdx=1;stepIdx<=18 && stopAt<0. && !ownArm;++stepIdx)
     {
         // Closer steps near the surface, where the hands are.
         float part=pow(float(stepIdx)/18.,1.5);
@@ -23,28 +35,34 @@ float ownThick=1.;
         // Nearer than this water counts as in the way too. The engine refuses
         // such a sample, but not the rim of it, and draws that as loose skin.
         lastGap=rayAt.z-seen;
-        bool within=lastGap>.004;
+        // An arm is in the way wherever it stands, even below the end of the
+        // ray: what lands on it would draw it a second time. A ray that comes
+        // out beyond it goes all the way, or the bed jumps at the fingertips.
+        bool within=lastGap>.004 || (Straight>.01 && ARM_AT(RAY_UV(rayAt),seen));
         [branch] if(within && !behind)
         {
             // Halve the last step to find the edge.
             float from=clearTo,to=part,metGap=lastGap,metSeen=seen;
+            atArm=Straight>.01 && ARM_AT(RAY_UV(rayAt),seen);
             [loop] for(int halfIdx=0;halfIdx<4;++halfIdx)
             {
                 float halfway=.5*(from+to);
                 rayAt=lerp(surfV,bedV,halfway);
                 seen=SEEN_AT(RAY_UV(rayAt));
                 float gap=rayAt.z-seen;
-                if(gap>.004){to=halfway;metGap=gap;metSeen=seen;}else from=halfway;
+                bool arm=Straight>.01 && ARM_AT(RAY_UV(rayAt),seen);
+                if(gap>.004 || arm){to=halfway;metGap=gap;metSeen=seen;atArm=arm;}else from=halfway;
             }
             // Just inside is a finger. Deeper, the ray went by behind it and
             // may still meet the next one, or come out beyond.
-            if(metGap<.014 && metSeen>surfV.z)stopAt=to;
+            if(metGap<.014 && metSeen>surfV.z && !atArm)stopAt=to;
             else if(slipAt<0.)slipAt=from;
         }
         behind=within;
         if(!within)clearTo=part;
     }
-    if(stopAt>=0.)
+    if(ownArm)projected=0.;
+    else if(stopAt>=0.)
     {
         float3 rayAt=lerp(surfV,bedV,stopAt);
         projected=rayAt.xy/max(.06,rayAt.z)-surfRay;
@@ -60,6 +78,7 @@ float ownThick=1.;
         float clearPart=length(clearShift*toUV*ResolvedView.ViewSizeAndInvSize.xy)/whole;
         projected*=max(0.,2.*clearPart-1.-2./whole);
     }
+    #undef ARM_AT
     #undef SEEN_AT
     #undef RAY_UV
     // The engine shrinks the shift by the water in front of this very pixel.

@@ -15,8 +15,8 @@ assert block['inputs']['Reach'] == 'S:1', 'the bent ray runs through whatever is
 steps, power = re.search(r'pow\(float\(stepIdx\)/(\d+)\.,([\d.]+)\)', code).groups()
 steps, power = int(steps), float(power)
 halves = int(re.search(r'halfIdx<(\d+)', code).group(1))
-thick = float(re.search(r'metGap<(\.\d+) && metSeen>surfV\.z\)stopAt=to', code).group(1))
-slack = float(re.search(r'bool within=lastGap>(\.\d+);', code).group(1))
+thick = float(re.search(r'metGap<(\.\d+) && metSeen>surfV\.z && !atArm\)stopAt=to', code).group(1))
+slack = float(re.search(r'bool within=lastGap>(\.\d+) \|\| \(Straight>\.01 && ARM_AT\(RAY_UV\(rayAt\),seen\)\);', code).group(1))
 assert '(1.-liftFilm)*BendRay*permit*ownThick;' in code, 'the engine halves the shift over a limb'
 # A shift carried out in part lands beside what was searched for.
 low, high = map(float, re.search(r'max\(1\.-smoothstep\(8\.,21\.,-edge\),1\.-smoothstep\(([\d.]+),([\d.]+),length\(surfaceHit\)\)\)', code).groups())
@@ -86,6 +86,17 @@ assert float(edge.group(4)) <= most/(2+most), 'the full shift is never reached'
 assert 'rays.y*=ResolvedView.ViewToClip[1][1]*unscaled.y' in code, 'bent too far up while the strip is drawn'
 for name in ('wetplate', 'visor'):
     assert 'ViewToClipNoAA[2][1]' in (Path(__file__).resolve().parents[1]/'expedition/shaders'/(name+'.hlsl')).read_text(), name+' takes the middle of the picture for straight ahead'
+
+# The swimmer's own arms are drawn where they are; legs, bed and boat are bent.
+assert 'if(ownArm)projected=0.;' in code, 'a wave cuts the fingers off'
+assert 'if(gap>.004 || arm)' in code, 'the shift lands on an arm and draws it twice'
+assert 'stopAt<0. && !ownArm;++stepIdx' in code, 'giving up at the first arm cuts the bed at the fingertips'
+low = float(block['inputs']['Straight'][2:])
+assert .45 <= low <= .8, 'a stroke reaches .3 m under eyes that are .2 m over the water, and rocks lie deeper'
+arm = re.search(r'#define ARM_AT\(uv,seen\) (.*)', code).group(1)
+span = float(re.search(r'<([\d.]+) &&', arm).group(1))
+assert .75 <= span <= 1.2, 'an arm is .6 m from the shoulder, and the eyes are above it'
+assert not re.search(r'surfV|surfaceHit|depth|waveZ|bedV', arm), 'pixels that disagree on what is an arm draw it twice'
 
 # Coral a metre down does not foam.
 low, high = map(float, re.search(r'eddy\*=1\.-smoothstep\((\.\d+),(\.\d+),depth\);\nfloat edgeFoam=', code).groups())
