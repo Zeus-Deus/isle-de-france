@@ -164,6 +164,7 @@ def sea(lib):
         code=fitted(code,'float edgeFoam=saturate(rim*lace','eddy*=1.-smoothstep(.32,.74,depth);\nfloat edgeFoam=saturate(rim*lace')
         node['inputs']['Reach']='S:1'
         node['inputs']['Straight']='S:.62'
+        node['inputs']['TurnBack']='S:1'
         node['inputs']['SoftNear']='S:.52'
         node['inputs']['FaintNear']='S:.45'
         node['inputs']['ShadeFill']='S:1.5'

@@ -24,12 +24,26 @@ float ownThick=1.;
     float2 midUV=straightUV-surfRay*toUV;
     float ownSeen=SEEN_AT(straightUV);
     bool ownArm=Straight>.01 && ownSeen>surfV.z && ARM_AT(straightUV,ownSeen);
+    // Looking level, a wave tipped towards the eyes bends the view past all that
+    // is drawn. Find where along the ray that happens. Only beside a swimmer:
+    // elsewhere the bending fades out before the edge.
+    float turnBack=TurnBack*(1.-smoothstep(1.8,3.6,length(surfaceHit)))*smoothstep(.04,.18,abs(ResolvedView.ViewToClipNoAA[2][1]));
+    float leaves=1.;
+    [branch] if(turnBack>.01)
+    {
+        float2 rim=2.*ResolvedView.ViewSizeAndInvSize.zw;
+        float2 lowRim=surfRay+(rim-straightUV)/toUV,highRim=surfRay+(1.-rim-straightUV)/toUV;
+        float4 inside=float4(surfRay-lowRim,surfRay-highRim)*surfV.z;
+        float4 beyond=float4(bedV.xy-lowRim*bedV.z,bedV.xy-highRim*bedV.z);
+        float4 crossing=inside*beyond<0.?inside/(inside-beyond):1.;
+        leaves=min(min(crossing.x,crossing.y),min(crossing.z,crossing.w));
+    }
     float clearTo=0.,slipAt=-1.,stopAt=-1.,lastGap=0.;
     bool behind=false,atArm=false;
     [loop] for(int stepIdx=1;stepIdx<=18 && stopAt<0. && !ownArm;++stepIdx)
     {
         // Closer steps near the surface, where the hands are.
-        float part=pow(float(stepIdx)/18.,1.5);
+        float part=leaves*pow(float(stepIdx)/18.,1.5);
         float3 rayAt=lerp(surfV,bedV,part);
         float seen=SEEN_AT(RAY_UV(rayAt));
         // Nearer than this water counts as in the way too. The engine refuses
@@ -67,16 +81,21 @@ float ownThick=1.;
         float3 rayAt=lerp(surfV,bedV,stopAt);
         projected=rayAt.xy/max(.06,rayAt.z)-surfRay;
     }
-    else if(behind)
+    else if(behind || leaves<1.)
     {
-        // The bed here is hidden by the hand itself. Fold the clear water
-        // before the edge back over it. Holding on to the edge would draw it
-        // out in stripes. Keep two pixels off, where the skin bleeds over.
-        float3 rayAt=lerp(surfV,bedV,slipAt);
+        // The bed here is hidden by the hand itself, or lies outside what is
+        // drawn. Fold the clear water before the edge back over it. Holding on
+        // to the edge would draw it out in stripes. Keep two pixels off, where
+        // the skin bleeds over.
+        float3 rayAt=lerp(surfV,bedV,behind?slipAt:leaves);
         float2 clearShift=rayAt.xy/max(.06,rayAt.z)-surfRay;
         float whole=max(1.e-5,length(projected*toUV*ResolvedView.ViewSizeAndInvSize.xy));
         float clearPart=length(clearShift*toUV*ResolvedView.ViewSizeAndInvSize.xy)/whole;
-        projected*=max(0.,2.*clearPart-1.-2./whole);
+        float folded=max(0.,2.*clearPart-1.-2./whole);
+        // Not onto an arm: that would draw it a second time.
+        float2 foldUV=saturate(straightUV+projected*folded*toUV);
+        if(leaves<1. && Straight>.01 && ARM_AT(foldUV,SEEN_AT(foldUV)))folded=0.;
+        projected*=behind?folded:lerp(1.,folded,turnBack);
     }
     #undef ARM_AT
     #undef SEEN_AT

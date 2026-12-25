@@ -98,6 +98,18 @@ span = float(re.search(r'<([\d.]+) &&', arm).group(1))
 assert .75 <= span <= 1.2, 'an arm is .6 m from the shoulder, and the eyes are above it'
 assert not re.search(r'surfV|surfaceHit|depth|waveZ|bedV', arm), 'pixels that disagree on what is an arm draw it twice'
 
+# Looking level, a tipped wave bends the view past all that is drawn. The view
+# turns back at the edge instead of drawing the last row out in stripes.
+assert block['inputs']['TurnBack'] == 'S:1' and 'else if(behind || leaves<1.)' in code, 'stripes at the foot of a level view'
+assert 'float part=leaves*pow(' in code, 'the search looks for hands where nothing is drawn'
+assert 'if(leaves<1. && Straight>.01 && ARM_AT(foldUV,SEEN_AT(foldUV)))folded=0.;' in code, 'the view turned back draws an arm twice'
+reach_past = np.linspace(.2, 3., 400)           # where the ray ends, in pictures' heights past this pixel
+room = .5
+part = np.minimum(1., room/reach_past)
+landed = reach_past*np.where(part < 1., np.maximum(0., 2.*part-1.), 1.)
+assert landed.max() <= room+1e-9 and np.abs(np.diff(landed)).max() < .02, 'jumps, or leaves the picture'
+assert np.mean(np.abs(np.diff(landed[(reach_past > room) & (reach_past < 2*room)])) > 1e-4) > .95, 'holds on to one row'
+
 # Coral a metre down does not foam.
 low, high = map(float, re.search(r'eddy\*=1\.-smoothstep\((\.\d+),(\.\d+),depth\);\nfloat edgeFoam=', code).groups())
 assert low >= .16 and high <= .9, 'foam over the drowned heads, or none at the shore'
