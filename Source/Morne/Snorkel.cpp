@@ -411,6 +411,7 @@ void FSkiff::WaterLens(bool Active)
     const double Z=Active?Level(Here.X,Here.Y):0.;
     const double Depth=Z-Here.Z;
     const bool In=Active && Depth>-.116;
+    W.LowView.Watch(Active && Swimming() && !Court.Inside,-Depth);
     WaterAudio=Active?FBoard::Ease(-.062,.034,Depth):0.;
     if(In!=LensIn)
     {

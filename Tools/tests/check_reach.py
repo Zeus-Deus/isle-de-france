@@ -74,6 +74,19 @@ old = first(at(np.ones_like(x))) < bed-.01
 print('three fingers seen as %d, %.0f%% wrong; without the search %.0f%%' % (runs(shown), 100*wrong, 100*np.sum(old != true)/np.sum(true)))
 assert runs(shown) == runs(true) and wrong < .3 < np.sum(old != true)/np.sum(true)
 
+# Beside a swimmer the shift is never faded towards the picture's edge. It is
+# carried out whole, or as far as there is picture.
+edge = re.search(r'float permit=lerp\(smoothstep\(\.22,2\.16,roomLeft\),saturate\(roomLeft\),\(1\.-smoothstep\(([\d.]+),([\d.]+),length\(surfaceHit\)\)\)\*smoothstep\((\.\d+),(\.\d+),abs\(ResolvedView\.ViewToClipNoAA\[2\]\[1\]\)\)\);', code)
+assert edge, 'a shift faded near the edge of the picture tears the hands'
+assert float(edge.group(1)) >= 1.2, 'the edge fade starts within reach of the hands'
+# The strip below the picture is what the whole shift reads. Its share sets
+# the view off centre by share/(2+share).
+most = float(re.search(r'Most=([\d.]+);', (Path(__file__).resolve().parents[2]/'Source/Morne/LowView.h').read_text()).group(1))
+assert float(edge.group(4)) <= most/(2+most), 'the full shift is never reached'
+assert 'rays.y*=ResolvedView.ViewToClip[1][1]*unscaled.y' in code, 'bent too far up while the strip is drawn'
+for name in ('wetplate', 'visor'):
+    assert 'ViewToClipNoAA[2][1]' in (Path(__file__).resolve().parents[1]/'expedition/shaders'/(name+'.hlsl')).read_text(), name+' takes the middle of the picture for straight ahead'
+
 # Coral a metre down does not foam.
 low, high = map(float, re.search(r'eddy\*=1\.-smoothstep\((\.\d+),(\.\d+),depth\);\nfloat edgeFoam=', code).groups())
 assert low >= .16 and high <= .9, 'foam over the drowned heads, or none at the shore'

@@ -702,5 +702,15 @@ void ABeachWalker::CalcCamera(float DeltaTime,FMinimalViewInfo& Out)
     Lens->GetCameraView(DeltaTime,Out);
     Out.Location=Eye;
     Out.Rotation=View;
+    LowView.Step(DeltaTime);
+    const auto* Client=GetWorld()?GetWorld()->GetGameViewport():nullptr;
+    if(LowView.Reach()<=.001 || !Client)return;
+    FVector2D Pixels(0.,0.);
+    Client->GetViewportSize(Pixels);
+    if(Pixels.X<=0. || Pixels.Y<=0.)return;
+    // The engine works out the strip from the picture's shape, so state it.
+    Out.AspectRatio=float(Pixels.X/Pixels.Y);
+    Out.bConstrainAspectRatio=true;
+    Out.ApplyAsymmetricOverscan(FVector4f(0.f,0.f,0.f,float(LowView.Reach())),false,true);
 }
 FRotator ABeachWalker::GetViewRotation() const { return View; }

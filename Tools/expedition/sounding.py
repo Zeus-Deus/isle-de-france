@@ -171,6 +171,16 @@ def sea(lib):
         # Beside a swimmer a half-carried shift lands beside what was searched
         # for, and draws the hands again as loose scraps.
         code=fitted(code,'*(1.-smoothstep(8.,21.,-edge));','*max(1.-smoothstep(8.,21.,-edge),1.-smoothstep(1.8,3.6,length(surfaceHit)));')
+        # A shift carried out in part lands beside what the search found. Near a
+        # swimmer go the whole way. That needs the strip drawn below the picture,
+        # which sets the view off centre. Without it the edge would smear.
+        code=fitted(code,'float permit=smoothstep(.22,2.16,min(slack.x,slack.y));',
+            'float roomLeft=min(slack.x,slack.y);\n'
+            'float permit=lerp(smoothstep(.22,2.16,roomLeft),saturate(roomLeft),(1.-smoothstep(1.8,3.6,length(surfaceHit)))*smoothstep(.04,.18,abs(ResolvedView.ViewToClipNoAA[2][1])));')
+        # The engine takes the picture's shape for the lens's. The two differ
+        # while more is drawn below the picture than is shown.
+        code=fitted(code,'float2 rays=.5*projected/(.00023*4.*unscaled);','float2 rays=.5*projected/(.00023*4.*unscaled);\n'
+            'rays.y*=ResolvedView.ViewToClip[1][1]*unscaled.y/max(.01,ResolvedView.ViewToClip[0][0]*unscaled.x);')
         code=fitted(code,'(1.-liftFilm)*BendRay*permit;','(1.-liftFilm)*BendRay*permit*ownThick;')
         code=fitted(code,'return lerp(column,float3(.87,.916,.928),sqrt(foam));',read('sound'))
         node['code']=code

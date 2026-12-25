@@ -3,7 +3,9 @@
 // require exposure. A dry pixel is returned unchanged.
 float2 screen=GetViewportUV(Parameters);
 float2 focal=float2(ResolvedView.ViewToClip[0][0],ResolvedView.ViewToClip[1][1]);
-float2 screenRay=(screen-.5)*float2(2.,-2.)/focal;
+// Off centre while more is drawn below the picture than is shown.
+float2 centre=float2(ResolvedView.ViewToClipNoAA[2][0],ResolvedView.ViewToClipNoAA[2][1]);
+float2 screenRay=((screen-.5)*float2(2.,-2.)-centre)/focal;
 float3 axis=ResolvedView.ViewForward;
 float3 east=ResolvedView.ViewRight;
 float3 north=ResolvedView.ViewUp;
@@ -302,7 +304,7 @@ received+=fluxBed*exp(-.055*pathLength)*smoothstep(.13,.74,depth)*(1.-exits)*(1.
     // Reproject visible cliffs, hull and limbs, never clamp an off-screen
     // projection to the nearest pixel. The same sky is the far boundary.
     float facing=dot(axis,outRay);
-    float2 uv=.5+float2(.5,-.5)*focal*float2(dot(east,outRay),dot(north,outRay))/max(.05,facing);
+    float2 uv=.5+float2(.5,-.5)*(focal*float2(dot(east,outRay),dot(north,outRay))/max(.05,facing)+centre);
     float2 border=min(uv,1.-uv);
     float available=smoothstep(.004,.033,min(border.x,border.y))*step(.15,facing);
     [branch] if(available>.001 && through>.001)
@@ -335,7 +337,7 @@ received+=fluxBed*exp(-.055*pathLength)*smoothstep(.13,.74,depth)*(1.-exits)*(1.
     float3 fromBelow=hdr*sandReturn*glitter;
     float3 link=mirrorHit-here;
     float axial=dot(link,axis);
-    float2 projection=.5+float2(.5,-.5)*focal*float2(dot(link,east),dot(link,north))/max(.05,axial);
+    float2 projection=.5+float2(.5,-.5)*(focal*float2(dot(link,east),dot(link,north))/max(.05,axial)+centre);
     float2 distanceIn=min(projection,1.-projection);
     float visible=smoothstep(.02,.11,min(distanceIn.x,distanceIn.y))*smoothstep(.16,.36,axial)*(1.-smoothstep(8.,18.,mirrorPath));
     [branch] if(visible>.001)

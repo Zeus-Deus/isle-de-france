@@ -1,5 +1,6 @@
 #pragma once
 #include "CoreMinimal.h"
+#include "LowView.h"
 #include "GameFramework/GameModeBase.h"
 #include "GameFramework/Pawn.h"
 #include "ShorePreferences.h"
@@ -99,6 +100,7 @@ private:
     TSharedPtr<FShoreSound> Sound;
     FVector FlatVelocity = FVector::ZeroVector;
     FVector Eye = FVector::ZeroVector;
+    Lemuria::FLowView LowView;
     FRotator Aim = FRotator(-5,-68,0);
     FRotator View = FRotator::ZeroRotator;
     bool InFrame(const FVector& Subject) const;
