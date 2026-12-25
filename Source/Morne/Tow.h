@@ -24,6 +24,15 @@ struct FTow
         if(X< -2.23 && std::abs(Y)>.96)return true;
         return X< -2.78 || X>4.1 || Y< -1.60 || Y>1.49;
     }
+    // The tapered hull itself, for somebody wading. Port toe room at the
+    // ladder is not the same as the outboard's swept volume.
+    static bool Beside(double X,double Y)
+    {
+        if(X< -2.73 || X>4.05 || std::abs(Y)>1.55)return true;
+        if(X< -1.99)return std::abs(Y)>.52;
+        const double Taper=std::clamp((X-1.16)/2.87,0.,1.);
+        return std::abs(Y)>1.21-Taper*Taper*.94 && !(Y<0. && std::abs(X+.52)<.58 && Y> -1.50);
+    }
     // How far inside that limit, by the shortest way out. Zero in open water.
     static double Inside(double X,double Y)
     {

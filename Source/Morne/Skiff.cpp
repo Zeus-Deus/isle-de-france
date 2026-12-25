@@ -134,12 +134,8 @@ bool FSkiff::Near() const
 }
 bool FSkiff::Allows(const FVector& Point) const
 {
-    // Port toe room is not the same as the outboard's swept volume.
-    const auto P=Waterline().InverseTransformPosition(Point);
-    if(P.X< -273. || P.X>405. || FMath::Abs(P.Y)>155.)return true;
-    if(P.X< -199.)return FMath::Abs(P.Y)>52.;
-    const double Width=121.-FMath::Square(FMath::Clamp((P.X-116.)/287.,0.,1.))*94.;
-    return FMath::Abs(P.Y)>Width && !(P.Y<0. && FMath::Abs(P.X+52.)<58. && P.Y> -150.);
+    const auto P=Waterline().InverseTransformPosition(Point)*.01;
+    return Lemuria::FTow::Beside(P.X,P.Y);
 }
 bool FSkiff::Floor(const FVector& Point,float& Z,FVector* Normal,bool* IsSand) const
 {

@@ -1,6 +1,7 @@
 #pragma once
 #include "PilotChart.h"
 #include "Fetch.h"
+#include "Sidle.h"
 
 namespace Lemuria
 {
@@ -61,32 +62,9 @@ struct FSwimmer
             };
             if(!Try(U*H,V*H))
             {
-                // Slip along a hull or a ledge, whichever way it lies. Find
-                // the least turn that is clear, and lose only the part of
-                // the stroke that goes into it.
-                const auto Turned=[&](double Turn,double& A,double& B)
-                {
-                    const double C=std::cos(Turn),S=std::sin(Turn);
-                    A=C*(C*U-S*V);B=C*(S*U+C*V);
-                };
-                double A=0.,B=0.,Way=0.;
-                for(double Turn=.15;Turn<1.51 && Way==0.;Turn+=.15)
-                    for(const double Side:{1.,-1.})
-                    {
-                        Turned(Side*Turn,A,B);
-                        if(Free(A*H,B*H)>=0.){Way=Side*Turn;break;}
-                    }
-                if(Way!=0.)
-                {
-                    double Shut=Way-(Way>0.?.15:-.15);
-                    for(int K=0;K<6;++K)
-                    {
-                        const double Mid=.5*(Shut+Way);Turned(Mid,A,B);
-                        (Free(A*H,B*H)>=0.?Way:Shut)=Mid;
-                    }
-                    Turned(Way,A,B);
-                }
-                if(Way!=0. && Try(A*H,B*H)){U=A;V=B;}
+                // Slip along a hull or a ledge, whichever way it lies.
+                double A=U,B=V;
+                if(FSidle::Find(A,B,[&](double P,double Q){return Free(P*H,Q*H)>=0.;}) && Try(A*H,B*H)){U=A;V=B;}
                 else U=V=0.;
             }
             Surface=Wave(X,Y,T);

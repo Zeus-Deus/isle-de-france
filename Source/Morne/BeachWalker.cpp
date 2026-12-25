@@ -4,6 +4,7 @@
 #include "Fieldwork.h"
 #include "Spur.h"
 #include "Downwind.h"
+#include "Sidle.h"
 #include "Skiff.h"
 #include "ShoreSound.h"
 #include "ShoreStand.h"
@@ -476,18 +477,21 @@ void ABeachWalker::Move(float Seconds,FVector Dir)
     FlatVelocity=FMath::VInterpTo(FlatVelocity,Want,Seconds,Want.IsNearlyZero()?14.f:7.6f);
     const FVector Old=GetActorLocation();
     FVector Delta=FlatVelocity*Seconds;
+    FVector Wall=FVector::ZeroVector;
+    bool Struck=false;
     FHitResult Hit;
     FCollisionQueryParams Query(SCENE_QUERY_STAT(ShoreWalk),false,this);
     if (!Delta.IsNearlyZero() && GetWorld()->SweepSingleByChannel(Hit,Old+FVector(0,0,80),Old+FVector(0,0,80)+Delta,FQuat::Identity,ECC_Pawn,FCollisionShape::MakeCapsule(24,56),Query))
     {
-        FVector N=FVector(Hit.Normal.X,Hit.Normal.Y,0).GetSafeNormal();
-        Delta-=FMath::Min(0.,FVector::DotProduct(N,Delta))*N;
+        Struck=true;
+        Wall=FVector(Hit.Normal.X,Hit.Normal.Y,0).GetSafeNormal();
+        Delta-=FMath::Min(0.,FVector::DotProduct(Wall,Delta))*Wall;
     }
     if (Delta.SizeSquared()>.000001)
     {
-        auto Try=[this,Old](FVector D)
+        const auto Free=[this,Old](double X,double Y,FVector& P)
         {
-            FVector P=Old+D;
+            P=Old+FVector(X,Y,0.);
             if(!Spur || P.Y<=1990.)P.X=FMath::Clamp(P.X,-5480.,5480.);
             P.Y=FMath::Clamp(P.Y,Launch?-2700.:-650.,Spur?85000.:1990.);
             if(Spur && !Spur->Allows(P))return false;
@@ -498,11 +502,26 @@ void ABeachWalker::Move(float Seconds,FVector Dir)
             FVector Normal;
             if (!GroundAt(P,Z,&Normal) || (Launch?!Launch->CanWade(P,Z):Z< -46.f) || Z-Ground>24 || Ground-Z>36) return false;
             if(Spur && P.Y>2250. && Normal.Z<.54 && Z>Ground+1.5)return false;
-            P.Z=Ground=Z;
-            SetActorLocation(P);
+            P.Z=Z;
             return true;
         };
-        if (!Try(Delta) && !Try(FVector(Delta.X,0,0))) Try(FVector(0,Delta.Y,0));
+        FVector To;
+        bool Clear=Free(Delta.X,Delta.Y,To);
+        if(!Clear)
+        {
+            // The launch and the rocks lie at any angle, so do not only try
+            // the two axes of the map. Never turn into what was just struck.
+            double X=Delta.X,Y=Delta.Y;
+            Clear=Lemuria::FSidle::Find(X,Y,[&](double A,double B)
+            {
+                return (!Struck || A*Wall.X+B*Wall.Y>-1.e-6) && Free(A,B,To);
+            }) && Free(X,Y,To);
+        }
+        if(Clear)
+        {
+            Ground=float(To.Z);
+            SetActorLocation(To);
+        }
     }
     const float Travel=FVector::Dist2D(Old,GetActorLocation());
     Pace=FMath::FInterpTo(Pace,FMath::Clamp(Travel/FMath::Max(.0001f,Seconds)/137.f,0.f,1.2f),Seconds,9.f);
