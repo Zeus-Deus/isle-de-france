@@ -157,6 +157,19 @@ Spec*=1.-FaintNear*swimmersReach;
 // turns to flat ink. Light also wanders in sideways from the lit sea around
 // it. Add that wandering light everywhere; in the sun it is a small part.
 float3 dims=max(1.e-5,Scatter+Absorb);
-float3 wander=(Scatter/dims)*(1.-exp(-200.*max(depth,atSea*realDepth)*dims));
+float column0=max(depth,atSea*realDepth);
+// Only the water in front of what is seen can glow. A hand just under the
+// surface has next to none before it, whatever the depth of the bed.
+[branch] if(surfV.z>.02 && surfV.z<7.)
+{
+    float2 seenUV=.5*float2(ResolvedView.ViewToClip[0][0],-ResolvedView.ViewToClip[1][1])*projected;
+    float inFront=.01*MaterialExpressionSceneDepthWithoutWater(ViewportUVToBufferUV(straightUV),1.e8)-surfV.z;
+    float carriedOut=visible*(1.-.91*foam)*(1.-liftFilm)*BendRay*permit*ownThick*saturate(inFront/.30);
+    float behindIt=.01*MaterialExpressionSceneDepthWithoutWater(ViewportUVToBufferUV(saturate(straightUV+seenUV*carriedOut)),1.e8)-surfV.z;
+    // The engine shows the unshifted view where the shifted one is nearer.
+    inFront=max(0.,behindIt>0.?behindIt:inFront)*length(surfV)/surfV.z;
+    column0=lerp(min(column0,inFront),column0,smoothstep(4.,7.,surfV.z));
+}
+float3 wander=(Scatter/dims)*(1.-exp(-200.*column0*dims));
 Glow+=ShadeFill*SolarGain*float3(520.,508.,476.)*wander*saturate(1.-foam)*saturate(1.-wakeSkin);
 return lerp(column,float3(.87,.916,.928),sqrt(foam));

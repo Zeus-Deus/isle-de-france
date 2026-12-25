@@ -14,6 +14,10 @@ assert 1. <= fill <= 2., 'ink in the shade, or a veil over the rocks'
 line = re.search(r'Glow\+=ShadeFill\*[^;]+;', code).group(0)
 assert 'saturate(1.-foam)' in line and 'saturate(1.-wakeSkin)' in line, 'foam must not glow'
 assert code.index(line) > code.rindex('Glow='), 'overwritten after it is added'
+# Skin a centimetre under must not be veiled like the bed a metre down.
+thin = code.index('column0=lerp(min(column0,inFront),column0,')
+assert thin < code.index('exp(-200.*column0*dims)') < code.index(line), 'the haze ignores what stands in the water'
+assert code.index('Parallax=') < code.index('float inFront='), 'measured before the shift is known'
 
 config = (Path(__file__).resolve().parents[2]/'Config/DefaultEngine.ini').read_text().splitlines()
 for key in ('ShadersSupportVSMFiltering', 'VSMFiltering'):
