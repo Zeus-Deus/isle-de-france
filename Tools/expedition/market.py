@@ -15,10 +15,12 @@ from PIL import Image
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from assets import Assets
 import glass_row
+import bakery_end
 import lifebuoy
 import market_spill
 import market_stock
 import measure_flow
+import pecked
 import roll
 import spillway
 import workers
@@ -34,6 +36,8 @@ def build(lib, suri, tavi, patch):
     measure_flow.water(lib, WEIR, SUMP)
     market_stock.build(lib)
     market_spill.build(lib, patch)
+    pecked.build(lib)
+    bakery_end.build(lib)
     body, lid = roll.Bench(), roll.Bench()
     roll.case(body, lid)
     lid.write(lib, 'SM_CaseLid')

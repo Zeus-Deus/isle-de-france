@@ -173,6 +173,9 @@ bool FFreightWorks::OpenRow(FPiece Piece,const FTransform& Frame)
     Dress(TEXT("SM_MarketStock"),TEXT("M_SurveyMetal"));
     Dress(TEXT("SM_MarketAwning"),TEXT("M_MarketCanvas"));
     Fruit=Dress(TEXT("SM_Guava"),TEXT("M_SurveyMetal"));
+    // Bread for the carrier, the morning's count, and what the oven lives on.
+    Dress(TEXT("SM_BakeryEnd"),TEXT("M_SurveyMetal"));
+    Dress(TEXT("SM_BakeryCloth"),TEXT("M_BakeryCloth"));
     // The porter's spills, where they lie in the joints of the floor.
     if(auto* Spill=Dress(TEXT("SM_MarketSpill"),TEXT("M_RowStone")))Spill->SetCastShadow(false);
     // Bulb and hood sit on the light they stand for. Neither may shade it.
