@@ -98,7 +98,15 @@ async function frames(){
 }
 function mask(){let m=joy;for(const code of held)m|=bits[code]||0;return m&~taps;}
 function key(code,on){
-  if(on){if(!held.has(code))pending|=bits[code];held.add(code);}else held.delete(code);
+  if(on){
+    if(!held.has(code)){
+      pending|=bits[code];
+      // Keep the return modifier with the tap even if a slow heartbeat
+      // outlives both keys. The next heartbeat still uses the live mask.
+      if(code==='KeyJ')pending|=mask()&bits.ShiftLeft;
+      held.add(code);
+    }
+  }else held.delete(code);
   pump();
 }
 // Scale before quantizing. pump() retains fractional counts for slow aiming.

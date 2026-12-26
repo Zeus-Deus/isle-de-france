@@ -40,6 +40,20 @@ async function exercise(){
     assert.equal(packets[0].keys,keys);assert.equal(packets[0].aux,aux,code);
     page.key(code,false);await flush();
   }
+  for(const shift of ['ShiftLeft','ShiftRight']){
+    // The Shift request is still in flight. By the time the queued route
+    // reaches the game, both physical keys and the old input have expired.
+    page.key(shift,true);
+    const pressed=packets.shift();assert.equal(pressed.aux,4);
+    page.key('KeyJ',true);page.key('KeyJ',false);page.key(shift,false);
+    assert.equal(packets.length,0);pressed.yes();await turn();
+    assert.equal(packets.length,1);
+    assert.equal(packets[0].aux,32768|4,'lost return direction: '+shift);
+    packets.shift().yes();await turn();
+    assert.equal(packets[0].aux,0,'return kept sprinting');await flush();
+    page.key('KeyJ',true);page.key('KeyJ',false);
+    assert.equal(packets[0].aux,32768,'next route inherited return');await flush();
+  }
   page.key('KeyE',true);packets.shift().no(new Error('412'));await turn();
   page.pump();assert.equal(packets[0].keys,'','never replay a choice made against stale video');
   await flush();
