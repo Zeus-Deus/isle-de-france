@@ -34,21 +34,25 @@ async def broker(code,out,check=False):
     out.mkdir(mode=0o700,parents=True,exist_ok=False)
     async with endpoint(code,'manage','--compose') as call:
         initial=await call('status');assert initial['backend']=='compose' and not initial['running'] and initial['framework']==release
-        start=await call('start');assert start['running'] and not start['attached']
-        assert start['framework']==release and start['backend']=='compose'
-        print('PlayRelay MCP',start['framework'],start['backend'],'ready',flush=True)
-        path=Path(start['adapter_ticket']);assert path.is_file()
-        (out/'location').write_text(str(path))
+        start=await call('start')
+        seat=start['seat']
         try:
+            assert start['running'] and not start['attached']
+            assert start['framework']==release and start['backend']=='compose'
+            print('PlayRelay MCP',start['framework'],start['backend'],'ready',flush=True)
+            path=Path(start['adapter_ticket']);assert path.is_file()
+            (out/'location').write_text(str(path))
             if not check:
                 while not (out/'stop').exists():
                     await asyncio.sleep(.8)
                     if not path.is_file():raise RuntimeError('PlayRelay closed')
             else:
-                assert not (await call('status'))['attached']
-                assert (await call('observe',expect_error=True))['code']=='no_game'
+                status=await call('status',seat=seat)
+                assert status['seat']==seat and status['running'] and not status['attached']
+                assert (await call('observe',seat=seat,expect_error=True))['code']=='no_game'
         finally:
-            status=await call('stop');assert not status['running']
+            status=await call('stop',seat=seat)
+            assert status['seat']==seat and not status['running']
             print('Stopped',flush=True)
 
 @asynccontextmanager

@@ -7,6 +7,9 @@ const sound=new FieldSound();
 const preferences=by('preferences'),volume=by('volume'),sensitivity=by('sensitivity');
 const bits={KeyW:1,KeyS:2,KeyA:4,KeyD:8,KeyE:16,KeyN:32,KeyR:64,ShiftLeft:128,ShiftRight:128,KeyC:256,ControlLeft:256,KeyQ:512,KeyP:1024,KeyG:2048,KeyT:4096,BracketRight:8192,BracketLeft:16384,ArrowLeft:32768,ArrowRight:65536,ArrowUp:131072,ArrowDown:262144,Space:524288,KeyL:1048576,KeyJ:4194304};
 const names=['up','down','left','right','interact','menu','restart'];
+// Tap actions travel in pending only. After a delayed reply the adapter may
+// have released every key; a heartbeat must not answer a second time.
+const taps=bits.KeyE|bits.KeyN|bits.KeyR|bits.KeyP|bits.KeyG|bits.KeyT|bits.KeyL|bits.KeyJ;
 const held=new Set();let pending=0,dx=0,dy=0,lastHeld=0,drag=null,thumb=0,joy=0;
 let session='',grant='',seq=0,after=-1,shown=-1,warm=0,ready=false,playing=false,played=false,locking=false;
 let active=false,dirty=false,epoch=0,frameAt=0,game=null,checkAt=0,hasAudio=false;
@@ -93,7 +96,7 @@ async function frames(){
     }
   }
 }
-function mask(){let m=joy;for(const code of held)m|=bits[code]||0;return m;}
+function mask(){let m=joy;for(const code of held)m|=bits[code]||0;return m&~taps;}
 function key(code,on){
   if(on){if(!held.has(code))pending|=bits[code];held.add(code);}else held.delete(code);
   pump();
@@ -145,7 +148,7 @@ async function pump(){
     lastHeld=bitsNow;
   }catch(e){
     // 412: the picture on screen is too old to steer by. Nothing moved;
-    // the regular beat sends what is still held once a new one arrives.
+    // a fresh picture can resume continuous input, never a choice or tap.
     if(e.message==='412')stale=true;
     else if(age===epoch)released('Connection interrupted. Click to rejoin.');
   }

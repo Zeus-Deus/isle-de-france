@@ -73,6 +73,8 @@ public:
     virtual bool SupportsFirstPerson() const override { return bFirstPerson; }
     virtual void HumanInput(const FHumanInput& Input) override;
     virtual void Cancel() override;
+    virtual bool IsInputBlocked() const override { return !CanAct(); }
+    virtual void Forget() override { Seen.Reset(); }
     virtual FObject Inspect() const override;
 
 private:
@@ -95,12 +97,25 @@ private:
     FString Stance;
     FString Walk;
     int32 Remaining = 0;
+    FString Look;
+    bool bLooked = false;
+    FVector2D ToTurn = FVector2D::ZeroVector, TurnRate = FVector2D::ZeroVector; // yaw, pitch
+    struct FSighting
+    {
+        TWeakObjectPtr<AActor> Actor;
+        FVector Place;
+        double Reach;
+    };
+    mutable TMap<FString, FSighting> Seen;
     FVector WalkOrigin = FVector::ZeroVector;
     FString Offer, Arrival;
     TSet<FString> VisibleIds() const;
     TArray<FPawnOffer> CurrentOffers(const TSet<FString>& InView) const;
     FEvent Move(uint8 Buttons);
-    void StopMotion();
+    void StopMotion(bool bBrake = true);
+    bool Recalled(const FPawnTarget& Target) const;
+    bool LooksEmpty(const FVector& Place) const;
+    void AdvanceLook();
     FEvent FirstPerson(const FString& Name, const FString& Choice);
     bool Turn(double Yaw, double Pitch, bool bLevel = false);
     FString Focus() const;

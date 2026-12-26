@@ -14,9 +14,9 @@ You can adjust the sound while listening in the game. The panel releases your mo
 
 ## Local PlayRelay station
 
-The browser shows the actual Unreal camera, not a WebGL scene or a recording. Use one tab on the same Linux machine as the game. The station uses PlayRelay 0.5.2, its Docker Compose broker and an isolated, offscreen Unreal 5.9 development player. It streams the game's stereo mix. No desktop, microphone or speaker capture is needed.
+The browser shows the actual Unreal camera, not a WebGL scene or a recording. Use one tab on the same Linux machine as the game. The station uses PlayRelay 0.8.0, its Docker Compose broker and an isolated, offscreen Unreal 5.9 development player. It streams the game's stereo mix. No desktop, microphone or speaker capture is needed.
 
-For a clean start, [set up the engine](../BUILDING.md) and use the real Git LFS objects. You need Python 3.12 with `Tools/relay/requirements.txt`, a trusted [PlayRelay 0.5.2 checkout](https://github.com/Zeus-Deus/playrelay/tree/v0.5.2), Docker Compose, the pinned images from the game, station and installed broker definitions, the NVIDIA Vulkan ICD and a `nvidia.com/gpu=0` CDI device. Building the project-local Vulkan upload layer needs a C++17 compiler and Vulkan headers.
+For a clean start, [set up the engine](../BUILDING.md) and use the real Git LFS objects. You need Python 3.12 with `Tools/relay/requirements.txt`, a trusted [PlayRelay 0.8.0 checkout](https://github.com/Zeus-Deus/playrelay/tree/v0.8.0), Docker Compose, the pinned images from the game, station and installed broker definitions, the NVIDIA Vulkan ICD and a `nvidia.com/gpu=0` CDI device. Building the project-local Vulkan upload layer needs a C++17 compiler and Vulkan headers.
 
 From the project directory, set `UE_ROOT` to the directory containing `Engine`, `RELAY` to the installed PlayRelay checkout and `PY` to the interpreter in your private virtual environment. For a new environment install the dependencies with `"$PY" -m pip install -r Tools/relay/requirements.txt`. Keep the store outside the project in a real directory owned by you, not a symlink.
 
