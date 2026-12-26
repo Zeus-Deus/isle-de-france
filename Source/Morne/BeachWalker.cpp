@@ -671,6 +671,8 @@ void ABeachWalker::Tick(float Seconds)
     if(Launch) Launch->Pose(Dt);
     if(Spur) Spur->TickRail(Dt,Rehearsal || (Recorder && !Recorder->Capturing()));
     if(Spur) Spur->TickStrand(Dt,Rehearsal || (Recorder && !Recorder->Capturing()));
+    if(Spur) Spur->TickSky(Dt,Rehearsal || (Recorder && !Recorder->Capturing()));
+    if(Spur) Spur->TickCanopy(Dt,Rehearsal || (Recorder && !Recorder->Capturing()));
     Lens->SetWorldLocationAndRotation(Eye,View);
     if (!Rehearsal) UpdateSound();
     if (FieldRelay && Sound && StreamMix && !Rehearsal) FieldRelay->AfterMix();

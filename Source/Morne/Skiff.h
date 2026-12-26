@@ -15,6 +15,7 @@
 #include "Garden.h"
 #include "DryGarden.h"
 #include "Visitors.h"
+#include "LagoonLife.h"
 #include "Knock.h"
 #include "WardDesk.h"
 #include "ProofWindow.h"
@@ -230,6 +231,17 @@ private:
     void SwimPose(float Dt);
     void WaterLens(bool Active);
     void Visor(double Above);
+    Lemuria::FLagoonLife Lagoon;
+    struct FLagoonView
+    {
+        int32 Site=-1;
+        UStaticMeshComponent* Fish[Lemuria::FLagoonLife::School+1]={};
+        UMaterialInstanceDynamic* Skin[Lemuria::FLagoonLife::School+1]={};
+    };
+    FLagoonView LagoonViews[2];
+    void PrepareLagoon();
+    void LagoonPose(double Dt);
+    void DescribeLagoon(FJsonObject& Out) const;
     Lemuria::FGarden Garden;
     Lemuria::FVisitors Visitors;
     UStaticMeshComponent *Animals[Lemuria::FVisitors::Turtle+1]={},*Paddles[2]={};

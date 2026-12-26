@@ -125,6 +125,21 @@ UStaticMesh* UShoreWorkshop::BuildMesh(const FString& Name, const FString& File,
         Mesh->bSupportRayTracing=false;
     // A flame is added light. No ray should ever hit it.
     if(Name==TEXT("SM_MarketFire"))Mesh->bSupportRayTracing=false;
+    if(Name==TEXT("SM_Tropicbird"))
+    {
+        // A flat rest mesh cannot bound a wingbeat. In local cm, cover
+        // both joint lengths about each pivot, including the tail fan.
+        // check_plume_bounds verifies these against every authored point.
+        Mesh->SetNegativeBoundsExtension(FVector(1.,3.,40.));
+        Mesh->SetPositiveBoundsExtension(FVector(27.,3.,41.));
+    }
+    if(Name==TEXT("SM_PicPic"))
+    {
+        // The wing unfolds from the UV chart. Its excursion about the
+        // foot fits in 12 cm; the supporting branches do not move.
+        Mesh->SetNegativeBoundsExtension(FVector(12.));
+        Mesh->SetPositiveBoundsExtension(FVector(12.));
+    }
     Mesh->GetNaniteSettings().bEnabled = Nanite;
     if (Nanite && (Name==TEXT("SM_Beach") || Name==TEXT("SM_Strand")))
     {
@@ -242,6 +257,14 @@ FString UShoreWorkshop::InspectSource(UObject* Asset)
             reinterpret_cast<const uint8*>(Positions.GetData()),uint64(Positions.Num())*sizeof(FVector3f)));
         Data->SetBoolField(TEXT("nanite"),Mesh->GetNaniteSettings().bEnabled);
         Data->SetBoolField(TEXT("support_ray_tracing"),Mesh->bSupportRayTracing);
+        if(Mesh->GetName()==TEXT("SM_Tropicbird") || Mesh->GetName()==TEXT("SM_PicPic"))
+        {
+            const FBox Box=Mesh->GetBoundingBox();
+            TArray<TSharedPtr<FJsonValue>> Limits;
+            for(const FVector& End:{Box.Min,Box.Max})
+                for(int32 Axis=0;Axis<3;++Axis)Limits.Add(MakeShared<FJsonValueNumber>(End[Axis]));
+            Data->SetArrayField(TEXT("flight_bounds_cm"),Limits);
+        }
         if(Mesh->GetName()==TEXT("SM_Strand"))
         {
             Data->SetNumberField(TEXT("position_precision"),Mesh->GetNaniteSettings().PositionPrecision);

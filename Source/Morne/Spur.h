@@ -4,6 +4,8 @@
 #include "WarmRail.h"
 #include "FieldMargin.h"
 #include "SandWatch.h"
+#include "TropicFlight.h"
+#include "PicPic.h"
 
 class ABeachWalker;
 class FJsonObject;
@@ -40,6 +42,10 @@ public:
     void AddStrandSight(TArray<TSharedPtr<FJsonValue>>& Entities) const;
     void TickStrand(double Dt,bool Rehearsal);
     void PreviewStrand(int32 At);
+    void TickSky(double Dt,bool Rehearsal);
+    void AddSkySight(TArray<TSharedPtr<FJsonValue>>& Entities) const;
+    void TickCanopy(double Dt,bool Rehearsal);
+    void AddCanopySight(TArray<TSharedPtr<FJsonValue>>& Entities) const;
     bool StudyingStrand() const {return StrandVisible && SandWatch.Ready();}
     bool SawSift() const {return SandWatch.Sifted();}
     bool Walk(float Dt,FVector& Intent);
@@ -75,6 +81,27 @@ private:
     Lemuria::FSandRunner Runner;
     Lemuria::FSandWatch SandWatch;
     bool NearStrand=false,StrandVisible=false;
+
+    void MountSky();
+    struct FPlumage
+    {
+        UStaticMeshComponent* Bird=nullptr;
+        UMaterialInstanceDynamic* Quills=nullptr;
+    } Plumage[Lemuria::FTropicFlight::Count];
+    Lemuria::FTropicFlight SkyFlight;
+    bool SkyMounted=false,SkyLive=false;
+
+    void MountCanopy();
+    void HearCanopy() const;
+    struct FCrown
+    {
+        explicit FCrown(int32 Site):Flock(Site){}
+        PicPic::Flock Flock;
+        UStaticMeshComponent* Spray=nullptr;
+        FPlumage Group[6];
+        bool Draw=false;
+    } Canopy[2]={FCrown(0),FCrown(1)};
+    bool CanopyLive=false;
 
     struct FFace
     {

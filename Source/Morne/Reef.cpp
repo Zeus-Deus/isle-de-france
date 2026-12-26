@@ -103,6 +103,7 @@ bool FSkiff::PrepareReef()
         Cleaner->SetBoundsScale(1.5f);
         Cleaner->SetEvaluateWorldPositionOffsetInRayTracing(true);
     }
+    PrepareLagoon();
     UE_LOG(LogTemp,Display,TEXT("LEMURIA reef %d fixed, %d swimming"),Garden.Count(),int32(Visitors.Swarm.size())+int32(Cleaner!=nullptr));
     return true;
 }
@@ -127,6 +128,7 @@ void FSkiff::ReefPose(double Dt)
     // the shoal, but all those off-clock views must not start a visit.
     const bool Preview=W.Rehearsal || (W.Recorder && !W.Recorder->Capturing());
     Visitors.Tick(Chart,Preview?0.:Dt,{P.X,P.Y,P.Z},{H.X,H.Y,H.Z},!Preview && Swimmer.Active && Swimmer.Wet);
+    LagoonPose(Preview || InPreview ? 0. : Dt);
     if(!Close && !AtReef)return;
     if(Cleaner)
     {
@@ -161,6 +163,7 @@ void FSkiff::ReefPose(double Dt)
 
 void FSkiff::DescribeReef(FJsonObject& Out) const
 {
+    DescribeLagoon(Out);
     // No beacon, future schedule, or state about a fish outside the mask.
     // Both animals must be readable before describing an exchange.
     if(!Swimming() || !Swimmer.Wet || !AtReef || InPreview || LiftGauge>.15)return;

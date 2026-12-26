@@ -28,6 +28,18 @@ In a Moorea study two of the most frequent clients were surgeonfish, *Ctenochaet
 
 In the game, watch for the pause in an otherwise busy feeding circuit. The striped visitor holds its head up, the much smaller fish works close to the shoulder and the two part. The pairing here, the crown, its depth and the length of the visit are inventions. This is not a record of the exact behaviour at Le Morne, a count of the local population or a simulation of parasite removal. The reference photographs are not game textures.
 
+## Between the palms and the reef
+
+The [Le Morne Heritage Trust Fund](https://lemorneheritage.govmu.org/lmh/?page_id=1304) records both white-tailed and red-tailed tropicbirds nesting on the mountain. The game models the white-tailed species (*Phaethon lepturus*). [Audubon](https://www.audubon.org/field-guide/bird/white-tailed-tropicbird) describes the black eye stripe, paired tail streamers, aerial display with one bird above the other and individual swoops or plunges for food. Look for an occasional follower near the rock face. The low passes over water are searches, not a nesting display or evidence of a catch. Flight paths, numbers and wind response are invented. The birds do not mark a real nest or a route to one.
+
+The [FishBase marine checklist for Mauritius](https://fishbase.se/country/CountryChecklist.php?c_code=480&cpresence=present&ext_pic=on&showAll=yes&sortby=alpha&trpp=50&vhabitat=saltwater&what=list) lists *Atherinomorus lacunosus* (hardyhead silverside) and *Caranx melampygus* (bluefin trevally) as native. That establishes occurrence in Mauritius, not an observed hunt at this beach. The banks, feeding patches, attack runs and escape distances are a gameplay model. Test by swimming slowly across the shallows, stopping, and then returning from another direction. A school may already be turning away from a trevally when you arrive.
+
+## Under the canopy
+
+The [Le Morne Heritage Trust Fund](https://lemorneheritage.govmu.org/lmh/?page_id=1304) describes the Pic-Pic (*Zosterops mauritianus*) as an endemic grey to brown bird about 9.5 cm long. It hunts insects in groups of five to fifteen and also takes fruit and nectar. The [Mauritian government](https://govmu.org/EN/Pages/National-Flower.aspx) lists both white-eyes among pollinators of *Trochetia*. The low trail branches here are not a claim about a stand of the national flower. Look for the birds working the leaf axils. Their choice of forks, alarm spreading through a group and the distance at which a runner disturbs it are game behaviour, not measured flight distances or mapped sightings.
+
+[Boesman’s comparison of the two Mascarene white-eyes](https://birdsoftheworld.org/bow/ornith-notes/JN100262) describes downward chirps on Mauritius. [Oiseaux-Birds](https://www.oiseaux-birds.com/card-mauritius-grey-white-eye.html) describes soft, slightly warbled contact notes while feeding and flying. The game synthesises an interpretation of these descriptions without using field recordings. The alarm, pitches, timing and individual variation are artistic choices. Listen before rounding a bend: a call comes from a bird, not from a trigger on the trail.
+
 ## Sources
 
 [1] https://h-net.org/reviews/showrev.php?id=10707 — H-Net · Review of Sumathi Ramaswamy, The Lost Land of Lemuria

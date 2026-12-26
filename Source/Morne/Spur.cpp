@@ -107,6 +107,8 @@ bool FSpur::Plant()
         if(Patch.Mesh->GetName()==TEXT("SM_FieldGate") && Patch.Rows.Num()==1)MountRail(Patch.Rows[0]);
     }
     MountStrand();
+    MountSky();
+    MountCanopy();
     UE_LOG(LogTemp,Display,TEXT("LEMURIA planted %d fixed beds / %d plants / %d stems. Approach %.2f m"),Beds,Plants,Roots,Arc.Last()*.01);
     return true;
 }
@@ -180,6 +182,8 @@ void FSpur::Reset()
     Cancel();OnLine=-1;Belt=SteppedOff=false;Transfer=0;Set=Hold=0;
     RailWatch={};RailVisible=false;
     SandWatch.Reset();StrandVisible=false;
+    SkyLive=false; // invalidate old eye, not the population
+    CanopyLive=false;
     Stow();
 }
 void FSpur::Cancel(){Direction=0;Target=-1;Bend=false;Stuck=0.;}

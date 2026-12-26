@@ -4,6 +4,7 @@
 #include "IntakeAudio.h"
 #include "BrakeAudio.h"
 #include "WindAudio.h"
+#include "CanopyAudio.h"
 
 class UAudioComponent;
 class USoundWaveProcedural;
@@ -20,6 +21,7 @@ public:
     Lemuria::FIntakeAudio Intake;
     Lemuria::FBrakeAudio BrakeSound;
     Lemuria::FWindAudio WindSound;
+    Lemuria::FCanopyAudio CanopySound;
     void Skiff(int32 Slot);
     void Seal(int32 Slot);
     void BeginResponse();

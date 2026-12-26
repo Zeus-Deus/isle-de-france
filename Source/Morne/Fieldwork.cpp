@@ -539,6 +539,8 @@ void FFieldwork::Describe(FJsonObject& Out) const
     }
     if(W.Spur && Display && !AtRest())W.Spur->AddRailSight(Entities);
     if(W.Spur && Display && !AtRest())W.Spur->AddStrandSight(Entities);
+    if(W.Spur && !AtRest())W.Spur->AddSkySight(Entities);
+    if(W.Spur && !AtRest())W.Spur->AddCanopySight(Entities);
     Out.SetArrayField(TEXT("entities"),Entities);
     if(W.Spur)W.Spur->Describe(Out);
     if(W.Sail)W.Sail->Describe(Out);
